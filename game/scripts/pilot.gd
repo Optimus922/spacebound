@@ -75,7 +75,7 @@ func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool) -> v
 		spend(dt * 33)
 		thrust = true
 	else:
-		velocity.y = minf(535, velocity.y + dt * (960 if not held and velocity.y < -40 else 695))
+		velocity.y = minf(535, velocity.y + dt * world.gravity() * (960 if not held and velocity.y < -40 else 695))
 	if hurt_time < .81:
 		velocity.x = move_toward(velocity.x, axis * 134.0, dt * (1200 if grounded else 730))
 	if grounded and axis and velocity.y >= 0:

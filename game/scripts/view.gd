@@ -32,6 +32,13 @@ const GLIDER = preload("res://art/ray.png")
 const INK = Color("13132a")
 const CYAN = Color("76fff1")
 const GOLD = Color("ffbf48")
+const POLAR = preload("res://art/polar_sky.png")
+const RINGS = preload("res://art/saturn.png")
+const ICE = [preload("res://art/ice_range0.png"), preload("res://art/ice_range1.png"),
+	preload("res://art/ice_range2.png")]
+const RIME = preload("res://art/rime.png")
+const GEODE = preload("res://art/geode.png")
+const FORK = preload("res://art/fork.png")
 
 var game
 var planet: Planet
@@ -129,6 +136,13 @@ func _sky() -> void:
 	var travel := cam.x - Planet.ORIGIN.x + 320
 	var dy := horizon - 219
 	var tint := Color.WHITE.lerp(Color("374589"), night)
+	if planet.frost:
+		draw_texture(POLAR,Vector2.ZERO,Color.WHITE.lerp(Color("adb4ed"),night))
+		draw_texture(RINGS,Vector2(roundf(210-travel*.036),-20+roundf(dy*.038)))
+		for i in 3:
+			var parallax: float = [.14,.28,.55][i]
+			_tiled(ICE[i],travel*parallax + 157*i,roundf(dy*parallax-7*i),Color.WHITE.lerp(Color("939bee"),night))
+		return
 	draw_texture(SKY, Vector2.ZERO, tint)
 	draw_texture(PLANET, Vector2(roundf(125 - travel * .025), -12 + roundf(dy * .04)),
 			Color.WHITE.lerp(Color("86bafa"), night))
@@ -168,6 +182,18 @@ func _caves() -> void:
 				draw_rect(Rect2(p,Vector2(3,16)), Color(0,0,.04,.25))
 
 func _plants() -> void:
+	if planet.frost:
+		for x in range(first_x,last_x):
+			var y := planet.surface[x]
+			if abs(x-Planet.HOME)<14 or planet.at(x,y)!=Planet.EARTH or planet.solid(x,y-1):
+				continue
+			var k := posmod(x*37+x*x*3,41)
+			var h := 111 if abs(x-Planet.HOME)==16 else 26+k*2 if k>32 else 6+k%9
+			var foot := Vector2(x*T+8,y*T)-cam
+			draw_texture_rect(GEODE,Rect2(foot.x-roundf(h*.43),foot.y-h,roundf(h*.86),h),false)
+			if h>48:
+				_glow(foot-Vector2(0,h*.63),h*.6,CYAN,.21+.09*sin(clock*2+x))
+		return
 	for x: int in planet.trees:
 		if x < first_x - 7 or x > last_x + 7:
 			continue
@@ -209,7 +235,7 @@ func _stations() -> void:
 		_glow(ship - Vector2(4,47), 17, GOLD, .32)
 		_glow(ship - Vector2(64,40), 14, CYAN, .4)
 	var b := Planet.BEACON - cam
-	if b.x > -50 and b.x < 690 and b.y > 0:
+	if not planet.frost and b.x > -50 and b.x < 690 and b.y > 0:
 		if game.repaired:
 			var p := b - Vector2(0, 76)
 			draw_rect(Rect2(p.x - 6, 0, 12, p.y), Color(.2,1,1,.13))
@@ -229,6 +255,21 @@ func _stations() -> void:
 	for i in planet.vaults.size():
 		var box := Planet.center(planet.vaults[i]) - cam - Vector2(0,8)
 		if box.x < -90 or box.x > 730 or box.y < 0 or box.y > 457:
+			continue
+		if planet.frost:
+			var lit: bool = planet.opened[i]
+			var hue := CYAN if lit else GOLD
+			var orb := box-Vector2(0,52)
+			draw_texture(FORK,box-Vector2(41,96))
+			_glow(orb,44,hue,.32+.13*sin(clock*4))
+			if lit:
+				draw_circle(orb,8,CYAN)
+				draw_circle(orb,4,Color.WHITE)
+			for j in 2:
+				var radius := fposmod(clock*16+j*20,40)
+				draw_arc(orb,15+radius,0,TAU,48,Color(hue,.65*(1-radius/40)))
+			for j in i+1:
+				draw_rect(Rect2(orb.x-i*5+j*10-2,orb.y-39,5,5),hue)
 			continue
 		draw_texture(VAULT,box-Vector2(88,96))
 		draw_texture(CHEST_OPEN if planet.opened[i] else CHEST,box-Vector2(24,32))
@@ -255,11 +296,16 @@ func _terrain() -> void:
 			var tint := Color.WHITE.lerp(Color("666299"),depth)
 			if id in [Planet.COPPER,Planet.CRYSTAL] or id >= Planet.ALLOY:
 				tint = Color.WHITE
-			_tile(x,y,id,p,tint)
+			if planet.frost and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+				_tile(x,y,Planet.ROCK if id==Planet.EARTH else id,p,Color(.63,1.06,1.32)*tint)
+			else:
+				_tile(x,y,id,p,tint)
 			if id == Planet.CRYSTAL:
 				_glow(p + Vector2(8,8), 22, CYAN, .26 + sin(clock * 3 + x) * .09)
 			if planet.at(x,y-1) in [Planet.AIR,Planet.LAMP]:
-				if id == Planet.EARTH and y <= planet.surface[x]+1:
+				if id == Planet.EARTH and planet.frost:
+					draw_texture_rect_region(RIME,Rect2(p,Vector2(16,16)),Rect2((x*7%12)*16,0,16,16))
+				elif id == Planet.EARTH and y <= planet.surface[x]+1:
 					draw_texture_rect_region(GRASS,Rect2(p.x,p.y-8,16,24),Rect2((x*7%16)*16,0,16,24))
 				else:
 					draw_rect(Rect2(p.x,p.y,16,1), Color("bbaaac",.47))
@@ -313,7 +359,7 @@ func _actors() -> void:
 		_glow(at,16,CYAN,.6)
 
 func _particles() -> void:
-	if horizon > 0:
+	if horizon > 0 and not planet.frost:
 		for i in 46:
 			var x := fposmod(136*i + sin(i*83)*48 + (5 + i%9)*clock - cam.x*.85, 680) - 20
 			var y := fposmod(271*i + cos(clock*1.7+i)*6 - clock*(4+i%3),172)
@@ -325,6 +371,38 @@ func _particles() -> void:
 	for part in game.dust:
 		var pos: Vector2 = part.pos - cam
 		draw_rect(Rect2(pos.round(),Vector2.ONE*part.size),Color(part.color, minf(1,part.life*5)))
+
+func _weather() -> void:
+	var force: float = game.storm()
+	var icy := planet.frost
+	if horizon < -90 or (not icy and force < .01):
+		return
+	var roofs := PackedInt32Array()
+	for x in range(first_x,last_x):
+		var roof := planet.roof(x,last_y)
+		roofs.append(360 if roof == -1 else int(roof*T-cam.y))
+	var shade := Color("a7edf6" if icy else "203663",force*(.09 if icy else .26))
+	for i in roofs.size():
+		if roofs[i] > 0:
+			var x := (first_x+i)*T-cam.x
+			draw_rect(Rect2(x,0,T,roofs[i]),shade)
+			if game.sound.flash > 0:
+				draw_rect(Rect2(x,0,T,roofs[i]),Color(.84,.92,1,.21*game.sound.flash))
+	var gust := 12.0*sin(clock*.9)
+	for i in int(force*258)+(55 if icy else 0):
+		var speed := 34+i%43 if icy else 293+i%131
+		var drift := clock*(44+i%28)+gust if icy else clock*97
+		var x := roundf(fposmod(i*97.8+sin(i*37.0)*57-cam.x-drift,658)-9)
+		var y := roundf(fposmod(i*189.2-cam.y+clock*speed,376)-8)
+		var col := floori((x+cam.x)/T)-first_x
+		if col<0 or col>=roofs.size() or y >= roofs[col]:
+			continue
+		if icy:
+			draw_rect(Rect2(x,y,1+i%3,1+i%2),Color(.88,1,1,.51+.26*sin(i+clock)))
+		else:
+			draw_line(Vector2(x+3,y-10),Vector2(x,y),Color(.73,.89,1,.28+.07*(i%5)))
+			if roofs[col]-y <= 6:
+				draw_rect(Rect2(x-2,roofs[col]-2,5,1),Color(.7,.94,1,.7))
 
 func _draw() -> void:
 	if not planet:
@@ -338,5 +416,6 @@ func _draw() -> void:
 	_stations()
 	_walls()
 	_terrain()
+	_weather()
 	_actors()
 	_particles()

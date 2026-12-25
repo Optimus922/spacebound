@@ -7,6 +7,10 @@ var boxes := {}
 
 func build(world: Planet) -> void:
 	planet = world
+	if not rows.is_empty():
+		for y in Planet.H:
+			refresh(y)
+		return
 	for y in Planet.H:
 		var row := StaticBody2D.new()
 		add_child(row)

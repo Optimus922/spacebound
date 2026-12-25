@@ -34,6 +34,19 @@ var vaults: Array[Vector2i] = []
 var opened := [false, false, false]
 var defeated := {}
 var nests: Array[Vector3i] = []
+var frost := false
+
+func gravity() -> float:
+	return .48 if frost else 1.0
+
+func title() -> String:
+	return "弦霜星" if frost else "霁潮星"
+
+func roof(x: int, end_y: int) -> int:
+	for y in range(1,mini(end_y+1,H)):
+		if solid(x,y):
+			return y
+	return -1
 
 static func cell(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / T), floori(p.y / T))
@@ -86,13 +99,17 @@ func _field(offset: int, frequency: float) -> FastNoiseLite:
 	field.fractal_octaves = 3
 	return field
 
-func generate(value: int) -> void:
+func generate(value: int, ice := false) -> void:
 	world_seed = value
+	frost = ice
 	cells.resize(W * H)
 	cells.fill(AIR)
 	walls.resize(W * H)
 	walls.fill(AIR)
 	surface.resize(W)
+	if frost:
+		_glacier()
+		return
 	var hills := _field(1, 0.016)
 	var veins := _field(17, 0.162)
 	var gems := _field(88, 0.129)
@@ -176,3 +193,50 @@ func generate(value: int) -> void:
 	for x in [0, W-1]:
 		for y in H:
 			write(x, y, BEDROCK)
+
+func _glacier() -> void:
+	var hills := _field(23,.026)
+	var veins := _field(57,.133)
+	var fissures := _field(83,.049)
+	for x in W:
+		var dx := x-HOME
+		var contour := 11*hills.get_noise_1d(x) + 4*sin(dx*.098)
+		surface[x] = SEA+roundi(contour*smoothstep(17,41,absf(dx)))
+		for y in range(surface[x],H-1):
+			var depth := y-surface[x]
+			if depth > 6 and absf(fissures.get_noise_2d(x*1.75,y)) < .16:
+				continue
+			var id := EARTH if depth < 2 else ROCK if depth < 19 else BASALT
+			var vein := veins.get_noise_2d(x,y)
+			if depth >= 2 and vein > .31:
+				id = CRYSTAL
+			elif depth >= 4 and vein < -.46:
+				id = COPPER
+			write(x,y,id)
+		write(x,H-1,BEDROCK)
+	# A ground tutorial, a low-gravity staircase and a buried resonator.
+	vaults.assign([Vector2i(HOME+7,SEA),Vector2i(HOME-46,SEA-14),Vector2i(HOME+62,SEA+17)])
+	for j in 3:
+		var base := Vector2i(HOME-19-9*j,SEA-4-3*j)
+		for x in range(base.x-3,base.x+4):
+			write(x,base.y,ROCK)
+			if abs(x-base.x) < 2:
+				write(x,base.y+1,CRYSTAL)
+	for v in vaults:
+		for x in range(v.x-4,v.x+5):
+			for y in range(v.y-6,v.y):
+				write(x,y,AIR)
+			write(x,v.y,ALLOY)
+	for i in range(27):
+		var x := HOME+62-i
+		var y := SEA+17-i
+		for dy in range(-5,0):
+			write(x,y+dy,AIR)
+		if i>4 and y>=surface[x]:
+			write(x,y,ROCK)
+	for x in range(12,W-8,17):
+		if abs(x-HOME)>22:
+			nests.append(Vector3i(x,surface[x]-4,1))
+	for x in [0,W-1]:
+		for y in H:
+			write(x,y,BEDROCK)

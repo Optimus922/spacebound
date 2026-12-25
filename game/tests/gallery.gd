@@ -67,4 +67,4 @@ func run() -> void:
 	for i in 12:
 		await physics_frame
 	await capture("forest")
-	quit()
+	g.finish()

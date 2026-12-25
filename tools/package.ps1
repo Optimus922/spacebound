@@ -7,7 +7,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $project = Join-Path $root 'game'
 $dist = Join-Path $root 'build\Tidewake'
 $exe = Join-Path $dist 'Tidewake.exe'
-$zip = Join-Path $root 'build\Tidewake-0.1.0-win64.zip'
+$zip = Join-Path $root 'build\Tidewake-0.2.0-win64.zip'
 New-Item -ItemType Directory -Path $dist -Force | Out-Null
 
 function Run-Godot {
@@ -20,9 +20,11 @@ function Run-Godot {
 
 Run-Godot --import --quiet
 Run-Godot --fixed-fps 60 --script res://tests/smoke.gd
+Run-Godot --fixed-fps 60 --script res://tests/voyage.gd
 Run-Godot --export-release Windows $exe --quiet
 if (!(Test-Path -LiteralPath $exe)) { throw 'Missing game executable' }
 Copy-Item -LiteralPath (Join-Path $root '试玩说明.txt') -Destination $dist -Force
+Copy-Item -LiteralPath (Join-Path $root 'tools\Voyage.cmd') -Destination $dist -Force
 Copy-Item -LiteralPath (Join-Path $root 'notices') -Destination $dist -Recurse -Force
 Compress-Archive -LiteralPath $dist -DestinationPath $zip -CompressionLevel Optimal -Force
 Get-FileHash -Algorithm SHA256 -LiteralPath $exe,$zip | Format-List Path,Hash

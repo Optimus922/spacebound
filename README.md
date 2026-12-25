@@ -1,13 +1,20 @@
 # 潮汐信标 / Tidewake
 
-原创 2D 像素探索沙盒，项目暂名。第一阶段是单星球、单人、离线的可玩原型，不是商店发行版。
+原创 2D 像素探索沙盒，项目暂名。第二阶段 **0.2.0 双星回声**，单人离线试玩版。
 
-- `build/Tidewake/Tidewake.exe`：Windows x86_64 试玩版，无需单独安装引擎。
+![弦霜星实机截图](preview/frost.png)
+
+[32 秒带声实机演示](preview/Glass-Orbit.mp4) · [双星航图](preview/orbit.png) · [音叉校准](preview/tuner.png) · [音量设置](preview/mixer.png)
+
+修复霁潮星信标后，在登陆艇旁按 `E` 再按回车，前往重力为 0.48 g 的弦霜星。用 `M` 找到三座音叉，靠近按 `E`，待“回传频谱”出现后用 `1` 至 `4` 或鼠标复奏。数字和灯光足以在静音时完成。全部校准后，离子枪每发耗能从 7 降至 4，返航后依然有效。
+
+- `build/Tidewake/Tidewake.exe`：本地导出的 Windows x86_64 试玩版，独立运行。支持读取 0.1.0 存档，保存后升级至 v2，升级前建议备份。
+- `build/Tidewake/Voyage.cmd`：试航模式，已修复信标、装备背包并在艇旁出生，不读取或覆盖正式存档和音量。构建目录和压缩包由打包脚本在本地生成。
 - `试玩说明.txt`：按键、任务、备份路径与操作提示。
-- `preview/`：Godot 实机截图、无声演示视频。`landing.png` 是正常开局；图集中的其他场景用测试脚本设置时间、物资及位置。视频通过游戏内的输入和交互逻辑录制。
+- `preview/`：Godot 截图与演示。`Glass-Orbit.mp4` 使用游戏实际混音和脚本输入，预置共振芯和天气时间；`Tidewake-Gameplay.mp4` 是第一阶段的无声录像。图集部分场景预置时间、物资和位置。
 - `game/project.godot`：Godot 4.6.3 工程，Compatibility 渲染器，640 x 360 基准分辨率。
-- `tools/`：项目像素画的 Python 源码。PNG 已随工程提供，游戏运行不依赖 Python。
-- `notices/`：引擎与字体许可，发布时一起保留。
+- `tools/`：像素画和声音的生成脚本。PNG、OGG 和 WAV 已随工程提供，运行游戏不依赖 Python。
+- `notices/`：引擎与字体许可、音频来源，发布时一起保留。
 - `PROJECT_CHATLOG.md`：项目需求、阶段成果和后续开发上下文，便于在其他机器继续工作。
 
 ## 开发
@@ -18,14 +25,27 @@
 $godot = 'H:\download\Chrome\Godot_v4.6.3-stable_win64.exe\Godot_v4.6.3-stable_win64_console.exe'
 & $godot --headless --path game --import
 & $godot --path game -- --isolated
+& $godot --path game -- --voyage
 & $godot --headless --path game --fixed-fps 60 --script res://tests/smoke.gd
+& $godot --headless --path game --fixed-fps 60 --script res://tests/voyage.gd
+& $godot --path game --fixed-fps 60 --script res://tests/voyage.gd -- "--out=$PWD/preview"
 & $godot --headless --path game --fixed-fps 30 --script res://tests/reel.gd
 & $godot --path game --fixed-fps 60 --script res://tests/gallery.gd -- "--out=$PWD/preview"
 ```
 
-`--isolated` 不读写正常存档。`smoke.gd` 在独立临时文件中验证存读档和损坏恢复。`reel.gd` 以键鼠事件走完采集、制作、修复、下矿、解码首个信号舱及召回。录制时去掉 `--headless` 并传入 `-- --frames=已有目录的绝对路径`。在 30 fps 下将 `f%05d.png` 用最近邻放大到 1280 x 720 后编码为 H.264。
+`--isolated` 从头开始但不读写正常存档，`--voyage` 直接试航。`smoke.gd` 验证基础玩法、存读档和损坏恢复。`voyage.gd` 验证双星往返、地貌和任务持久化、旧档迁移、天气和音频切换、音叉及奖励。提供 `--out` 时还会录制七张截图，需启用渲染。`reel.gd` 以键鼠事件走完采集、制作、修复、下矿、解码首个信号舱及召回。
+
+重录第二阶段带声演示（在仓库根目录运行，需 FFmpeg）：
+
+```powershell
+New-Item -ItemType Directory -Force .cache | Out-Null
+& $godot --path game --write-movie "$PWD/.cache/glass-orbit.avi" --fixed-fps 30 --script res://tests/listening.gd
+ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1280:720:flags=neighbor -pix_fmt yuv420p -c:v libx264 -preset fast -crf 17 -c:a aac -b:a 192k -movflags +faststart preview/Glass-Orbit.mp4
+```
 
 生成图像：`python tools/art.py`。本机验证环境为 Python 3.13、Pillow 12.2.0。使用固定种子及像素绘制指令，不下载任何美术资源。改图请修改对应的 `tools/*.py`，直接修改导出的同名 PNG 会在重建时被覆盖。
+
+生成声音：安装 NumPy（本机 2.5.5），确保支持 `libvorbis` 的 `ffmpeg` 在 PATH 上，再执行 `python tools/soundtrack.py`。完成后重新导入 Godot 工程。此操作会覆盖同名声音。仅玩游戏或编辑 GDScript 时无需执行。
 
 导出：`powershell -NoProfile -File tools/package.ps1`。本机缓存位于 `.cache/templates/`。迁移机器时，从与编辑器完全匹配的官方模板包中提取 `templates/windows_release_x86_64.exe` 和 `templates/windows_debug_x86_64.exe` 到 `.cache/templates/`，或将预设中的两个自定义模板路径清空并安装官方模板。
 
@@ -37,12 +57,15 @@ $godot = 'H:\download\Chrome\Godot_v4.6.3-stable_win64.exe\Godot_v4.6.3-stable_w
 | `pilot.gd` / `foe.gd` | Godot 角色物理、移动、喷射、两类敌人 |
 | `actions.gd` / `inventory.gd` | 采集、建造、拆除、枪械、道具、配方及材料结算 |
 | `view.gd` / `darkness.gdshader` | 分层视差、角色帧、昼夜、动态灯光、粒子 |
-| `hud.gd` | 中文状态栏、任务、制作、地表地图和暂停界面 |
-| `game.gd` / `save.gd` | 主循环、任务、输入、单槽存档、版本校验和备份 |
+| `hud.gd` / `tuner.gd` | 中文界面、地图、航图、音叉出题与复奏、音量设置 |
+| `game.gd` / `save.gd` | 主循环、航行、单槽双星存档、版本迁移和备份 |
+| `sound.gd` / `default_bus_layout.tres` | 分轨混音、方位与衰减、天气和洞穴环境、星球主题切换、限幅 |
 
 ## 资产记录
 
-角色、装备、地貌、界面像素图、建筑和敌人均由本项目脚本绘制，未提取或描摹参考游戏的贴图、代码、角色、地图或剧情。未使用 Unity 或外部生成式图像服务。当前不含音轨。
+角色、装备、地貌、界面像素图、建筑和敌人均由本项目脚本绘制，未提取或描摹参考游戏的贴图、代码、角色、地图或剧情。未使用 Unity 或外部生成式图像服务。
+
+霁潮星使用 [《红叶潮间》](game/audio/red_canopy.ogg)（80 秒），弦霜星使用 [《玻璃轨道》](game/audio/glass_orbit.ogg)（120 秒）。两首曲子、7 个环境与机械循环、48 个短音效均由[项目合成脚本](tools/soundtrack.py)生成，无外部录音、音色包或 MIDI 输入。制作记录见 [AUDIO.txt](notices/AUDIO.txt)。`Esc` → 声音设置可分开调整背景音乐、环境天气、动作音效，正式模式保存至 `user://tidewake_mix.cfg`。
 
 | 组件 | 来源 | 版本与记录 |
 | --- | --- | --- |
@@ -58,7 +81,7 @@ $godot = 'H:\download\Chrome\Godot_v4.6.3-stable_win64.exe\Godot_v4.6.3-stable_w
 
 ## 后续里程碑
 
-1. 试玩反馈：先核对移动手感、矿物辨识、制作节奏和洞穴难度。当前只有一个活动存档，新世界会替换旧进度；未做联网和手柄支持。
-2. 航行原型：登陆艇内部、航图、第二颗不同引力的星球、跨星球持久化、可放置工作站和仓储。
-3. 内容扩展：更多生物行为、遗迹事件、装备分支、生态与任务线。补齐来源可追溯的音效及配乐。
+1. 试玩反馈：核对两星音量平衡、长期聆听感受、低重力手感与音叉难度。当前只有一个活动存档，新世界会替换两星进度。
+2. 基地与航行：登陆艇内部、可放置工作站和仓储。
+3. 内容扩展：更多生物行为、遗迹事件、装备分支、生态与任务线。
 4. 商业化准备：核查最终名称和资产许可、键位自定义、手柄、多语言、存档迁移、性能与兼容性测试、外部试玩、发行构建和商店材料。当前没有上传、签名或接入 Steam 服务。

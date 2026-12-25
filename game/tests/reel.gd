@@ -145,4 +145,4 @@ func play() -> void:
 	tap(KEY_1)
 	await wait_frames(30)
 	print("Recording: ",frame," frames")
-	quit()
+	g.finish()

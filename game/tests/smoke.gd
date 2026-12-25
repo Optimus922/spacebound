@@ -193,4 +193,4 @@ func run() -> void:
 		await physics_frame
 	check(g.menu=="pause" and before==g.elapsed,"Pause stops time")
 	print("TIDEWAKE: ",checks-failed,"/",checks," checks passed")
-	quit(1 if failed else 0)
+	g.finish(1 if failed else 0)

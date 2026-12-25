@@ -10,6 +10,7 @@ var facing := 1
 var flash := 0.0
 var cooldown := 0.0
 var elapsed := 0.0
+var alarm := 0.0
 
 func start(i: int, spawn: Vector3i) -> void:
 	index = i
@@ -30,7 +31,7 @@ func start(i: int, spawn: Vector3i) -> void:
 func core() -> Vector2:
 	return position - Vector2(0, 11)
 
-func step(dt: float, pilot: Pilot) -> bool:
+func step(dt: float, pilot: Pilot, sound, gravity: float) -> bool:
 	var offset := pilot.core() - core()
 	var dist := offset.length()
 	if dist > 510:
@@ -39,6 +40,10 @@ func step(dt: float, pilot: Pilot) -> bool:
 	cooldown -= dt
 	flash = maxf(0, flash - dt)
 	var aggro := dist < 176 and absf(pilot.position.x - Planet.ORIGIN.x) > 240
+	alarm -= dt
+	if aggro and alarm <= 0:
+		sound.play("ray_call" if flying else "shell_call", core(), -8)
+		alarm = 3.7 + (index%7)*.31
 	var goal := pilot.core() if aggro else nest + Vector2(33 * sin(elapsed), 0)
 	if absf(goal.x - position.x) > 3:
 		facing = 1 if goal.x > position.x else -1
@@ -47,7 +52,7 @@ func step(dt: float, pilot: Pilot) -> bool:
 			goal.y += 14 * sin(elapsed * 3.6)
 			velocity = velocity.move_toward((goal - core()).limit_length(88) * 1.1, 370 * dt)
 	else:
-		velocity.y = minf(435, velocity.y + dt * 578)
+		velocity.y = minf(435, velocity.y + dt * 578 * gravity)
 		if is_on_floor():
 			velocity.x = move_toward(velocity.x, 0, dt * 640)
 			if cooldown <= 0:
