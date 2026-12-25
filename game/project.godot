@@ -1,0 +1,35 @@
+; Tidewake: an original single-player exploration sandbox.
+config_version=5
+
+[application]
+config/name="Tidewake"
+config/description="潮汐信标"
+config/version="0.1.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.6", "GL Compatibility")
+config/icon="res://art/icon.png"
+boot_splash/bg_color=Color(0.05, 0.065, 0.13, 1)
+boot_splash/show_image=false
+boot_splash/minimum_display_time=0
+
+[display]
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+window/dpi/allow_hidpi=true
+window/vsync/vsync_mode=1
+
+[physics]
+common/physics_ticks_per_second=60
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.046, 0.05, 0.11, 1)
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
