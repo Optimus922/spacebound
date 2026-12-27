@@ -370,7 +370,7 @@ func _hit(enemy: Foe, dir: Vector2, damage: int, hue: Color) -> void:
 			enemy.velocity = Vector2.ZERO
 			game.sound.play("warden_split",enemy.core(),0)
 			game.burst(enemy.core(),Color("ff6852"),44,170)
-			game.note(tr("WARDEN_FAN"),2.4)
+			game.note(tr(world.trial.warning),2.4)
 	else:
 		game.sound.play(("ray_" if enemy.flying else "shell_") + ("fall" if enemy.hp<=0 else "wound"),enemy.core())
 		enemy.velocity = dir*168

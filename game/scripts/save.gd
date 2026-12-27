@@ -109,9 +109,10 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 			return false
 	if version>=6:
 		var prize = state.get("prize",Vector2i.ZERO)
-		if not prize is Vector2i:
+		var claimed = state.get("prize_claimed",false)
+		if not prize is Vector2i or not claimed is bool:
 			return false
-		if prize!=Vector2i.ZERO and (world_id!=Planet.FOREST or prize.x<2 or prize.x>=width-2 or prize.y<Planet.CORE_TOP or prize.y>=Planet.POOL):
+		if prize!=Vector2i.ZERO and (claimed or prize.x<2 or prize.x>=width-2 or prize.y<Planet.CORE_TOP or prize.y>=Planet.POOL):
 			return false
 		if not state.get("caches") is Dictionary or state.caches.size()>512:
 			return false
@@ -164,6 +165,7 @@ func _restore_world(state: Dictionary, world_id: int, version: int) -> Planet:
 	world.defeated = state.defeated
 	world.attuned = not small and state.attuned
 	world.prize = state.get("prize",Vector2i.ZERO) if version>=6 else Vector2i.ZERO
+	world.prize_claimed = version>=6 and state.get("prize_claimed",false)
 	if not small:
 		world.cells = state.cells
 		world.walls = state.get("walls",world.walls)
@@ -210,6 +212,12 @@ func restore(game, state: Dictionary) -> void:
 	game.panels = state.get("panels",1)
 	game.shaking = state.shake and state.get("shake_opt_in",false)
 	game.bag.hybrids = version>=6 and state.get("hybrids",false)
+	# Older v6 saves only tracked the Warden reward in the shared inventory.
+	if game.bag.hybrids:
+		var forest: Planet = game.planet if id==Planet.FOREST else game.visited[Planet.FOREST]
+		var record: Dictionary = state if id==Planet.FOREST else state.visited[Planet.FOREST]
+		if not record.has("prize_claimed") and forest.prize==Vector2i.ZERO and forest.attuned and not forest.opened.has(false):
+			forest.prize_claimed = true
 	game.elapsed = state.time
 	game.slot = state.slot
 	if state.hp > 0:
@@ -224,7 +232,7 @@ func restore(game, state: Dictionary) -> void:
 	game.pilot.boosted = state.counts[13] > 0
 
 func _snapshot(w: Planet) -> Dictionary:
-	return {"prize":w.prize,"attuned":w.attuned,"heritage":w.heritage,"seed":w.world_seed,"generation":w.generation,"cells":w.cells,"walls":w.walls,"trees":w.trees,
+	return {"prize":w.prize,"prize_claimed":w.prize_claimed,"attuned":w.attuned,"heritage":w.heritage,"seed":w.world_seed,"generation":w.generation,"cells":w.cells,"walls":w.walls,"trees":w.trees,
 		"herbs":w.herbs,"caches":w.caches,"opened":w.opened,"defeated":w.defeated}
 
 func commit(game) -> bool:

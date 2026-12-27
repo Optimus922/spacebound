@@ -148,7 +148,6 @@ func _ready() -> void:
 			bag.make(idx,true)
 		note(tr("MINE_DEMO"),8)
 	if trial_demo:
-		planet.opened.fill(true)
 		elapsed = 39
 		bag.weapons[2] = true
 		bag.equipped = 2
@@ -203,6 +202,8 @@ func cycle_language() -> void:
 			note(tr("LANG_ERROR"))
 
 func _bind_world() -> void:
+	if trial_demo:
+		planet.opened.fill(true)
 	pilot.gear = bag.gear
 	ground.build(planet,pilot.position)
 	for foe in foes:
@@ -488,9 +489,9 @@ func nearby() -> Dictionary:
 		var lid := prize_floor()-Vector2(0,18)
 		var offset := lid-pilot.core()
 		if offset.length()<61 and (offset.length()<1 or work._trace(pilot.core(),offset.normalized(),offset.length(),0).is_equal_approx(lid)):
-			return {"type":"prize","text":tr("PRIZE_OPEN"),"at":lid-Vector2(0,61)}
+			return {"type":"prize","text":tr("CHEST_OPEN").format({"chest":tr(planet.trial.chest)}),"at":lid-Vector2(0,61)}
 	if boss_ready() and pos.distance_to(heart)<68:
-		return {"type":"trial","text":tr("TRIAL_CALL"),"at":heart-Vector2(0,135)}
+		return {"type":"trial","text":tr(planet.trial.call_key),"at":heart-Vector2(0,135)}
 	for i in planet.vaults.size():
 		var at := Planet.center(planet.vaults[i]) - Vector2(0,8)
 		if planet.ocean:
@@ -531,16 +532,8 @@ func interact() -> void:
 		"prize":
 			var at := prize_floor()
 			planet.prize = Vector2i.ZERO
-			bag.hybrids = true
-			var gun := 0
-			for id in range(Inventory.FIRST_HYBRID,Inventory.GUNS.size()):
-				if not bag.weapons[id]:
-					gun = id
-					bag.weapons[id] = true
-					break
-			loot = {"boss":true,"tier":2,"weapon":gun,"salvaged":false,"items":{20:6,19:4,11:8 if gun else 20}}
-			for item: int in loot.items:
-				bag.counts[item] += loot.items[item]
+			planet.prize_claimed = true
+			loot = bag.boss_loot(planet.kind)
 			burst(at-Vector2(0,20),Color("ffd479"),42,110)
 			toast_time = 0
 			show_menu("loot")
@@ -551,17 +544,17 @@ func interact() -> void:
 			warden.start(-1,Vector3i(Planet.HOME+7,Planet.HEART.y-6,Foe.GLIDER),6)
 			warden.warden = true
 			boss_kind = planet.kind
-			if boss_kind==Planet.ICE or boss_kind==Planet.OCEAN:
-				warden.sentinel = Sentinel.new(boss_kind==Planet.ICE)
+			if planet.kind!=Planet.FOREST:
+				warden.sentinel = Sentinel.new(planet.frost)
 			var body := warden.get_child(0) as CollisionShape2D
 			body.shape.radius = 30
 			warden.elapsed = 0
-			warden.max_hp = 1450 if boss_kind==Planet.FOREST else 1250 if boss_kind==Planet.ICE else 1350
+			warden.max_hp = [1450,1250,1350][planet.kind]
 			warden.hp = warden.max_hp
 			foes.append(warden)
 			add_child(warden)
 			sound.play("ray_call",warden.core())
-			note(tr("TRIAL_DODGE"),3)
+			note(tr(planet.trial.hint),3)
 		"cache":
 			loot = bag.collect(planet,target.id)
 			if loot.is_empty():
@@ -641,7 +634,7 @@ func interact() -> void:
 
 func arm(id: int) -> void:
 	if bag.sealed(id):
-		var forest: Planet = planet
+		var forest: Planet = planet if planet.kind==Planet.FOREST else visited.get(Planet.FOREST)
 		note(tr("PRIZE_DROP" if forest and forest.prize!=Vector2i.ZERO else "TRIAL_LOCK"))
 		sound.play("deny")
 		return
@@ -897,11 +890,8 @@ func _exposure(dt: float) -> void:
 		burst(pilot.core(),Color("7adaff" if cold else "ff783d"),12,48)
 
 func boss_ready() -> bool:
-	if planet.kind==Planet.FOREST:
-		return repaired and planet.attuned and planet.opened.count(true)==3 and not bag.hybrids and not warden and planet.prize==Vector2i.ZERO
-	# The first boss gates the hybrid arsenal. The later planetary bosses have
-	# their own trials and must remain available after that reward is claimed.
-	return planet.attuned and planet.opened.count(true)==3 and not warden and planet.prize==Vector2i.ZERO
+	return (planet.kind!=Planet.FOREST or repaired) and planet.attuned and not planet.opened.has(false) \
+		and not warden and not planet.prize_claimed and planet.prize==Vector2i.ZERO
 
 func trial_ready() -> bool:
 	return boss_ready()
@@ -966,7 +956,7 @@ func _prize_site(at: Vector2i, build: bool) -> bool:
 	return not build or not pilot.bounds().intersects(Rect2(Vector2(at-Vector2i.RIGHT)*Planet.T,Vector2(48,16)))
 
 func drop_prize(origin: Vector2) -> void:
-	if planet.prize!=Vector2i.ZERO or bag.hybrids:
+	if planet.prize!=Vector2i.ZERO or planet.prize_claimed:
 		return
 	# Prefer a walkable ledge below the kill, then a new shelf in empty space.
 	var cell := Planet.cell(origin)
@@ -991,5 +981,5 @@ func drop_prize(origin: Vector2) -> void:
 	prize_start = origin
 	prize_fall = .9
 	sound.play("warden_split",origin,-4,.72)
-	note(tr("PRIZE_DROP"),3)
+	note(tr("CHEST_DROP").format({"chest":tr(planet.trial.chest)}),3)
 	save_game()

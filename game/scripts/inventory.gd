@@ -152,6 +152,26 @@ func contents(world: Planet, point: Vector2i) -> Dictionary:
 		weapon = 0
 	return {"items":items,"weapon":weapon}
 
+func boss_loot(kind: int) -> Dictionary:
+	if kind==Planet.FOREST:
+		hybrids = true
+	# The two outer worlds can be visited in either order, even before the Warden.
+	var items: Dictionary = [{20:6,19:4},{21:6,19:4},{ELECTROCYTE:4,18:6}][kind]
+	var preferred: int = [FIRST_HYBRID,8,7][kind]
+	var pool := range(FIRST_HYBRID,GUNS.size()) if hybrids else range(1,FIRST_HYBRID)
+	if hybrids and not weapons[preferred]:
+		pool.push_front(preferred)
+	var gun := 0
+	for id in pool:
+		if not weapons[id]:
+			gun = id
+			weapons[id] = true
+			break
+	items[11] = 8 if gun else 20
+	for item: int in items:
+		counts[item] += items[item]
+	return {"boss":true,"tier":2,"weapon":gun,"salvaged":false,"items":items}
+
 func collect(world: Planet, point: Vector2i) -> Dictionary:
 	if not world.caches.has(point) or world.caches[point].opened:
 		return {}

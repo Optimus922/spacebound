@@ -177,12 +177,11 @@ ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1280:720:flags=neighbor -pix_fmt y
 ```
 
 
-其他星球的星核 Boss：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段转为旋转光束，颜色从青白改成橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。第一阶段收缩漩涡环并牵引玩家，第二阶段保留环形缺口，玩家要穿过缺口躲避水压切线，颜色从碧绿改成珊红。两者击败后都掉落独立 Boss 宝箱，宝箱位置按各星球分别保存。
+其他星球的星核 Boss：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段转为旋转光束，颜色从青白改成橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。它是侧身游动的深海裂颚巨兽：第一阶段张口吸水牵引，第二阶段张开上下颚，用两道水压刃交替扑咬，颜色从碧绿改成珊红。两者击败后都掉落独立 Boss 宝箱，宝箱位置按各星球分别保存，冰箱给霜髓晶，沉盐箱给电鳗囊。
 
-Other core bosses: the Rime Crown seals the arena with timed ice columns, then becomes a rotating beam in phase two. The Brine Maw pulls the player into a shrinking vortex ring, then leaves moving gaps in the ring. Both drop their own persistent boss chest.
+Other core bosses: the Rime Crown uses timed ice columns, then becomes a rotating beam after its shell changes from cyan-white to amber. The Brine Maw is a side-swimming splitjaw predator: it inhales water in phase one, then snaps two pressure blades across the arena in phase two. Each boss drops a persistent local chest with planet-specific materials.
 
-
-**三颗星球的最终 Boss**：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段改为旋转光束，颜色从青白切到橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。第一阶段收缩漩涡环并牵引玩家，第二阶段改为带缺口的环形水压切线，颜色从碧绿切到珊红。两颗星球的 Boss 都会在击败后掉落本星独立宝箱，靠近按 `E` 开箱领取。
+**三颗星球的最终 Boss**：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段改为旋转光束，颜色从青白切到橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。它改为侧身游动的裂颚巨兽，第一阶段张口吸水，第二阶段张开上下颚并交替发射两道水压刃，颜色从碧绿切到珊红。两颗星球的 Boss 都会在击败后掉落本星独立宝箱，靠近按 `E` 开箱领取。
 
 The Rime Crown uses timed ice columns, then a rotating beam after its shell changes from cyan-white to amber. The Brine Maw pulls the player into a shrinking vortex, then leaves moving gaps in a coral-red pressure ring. Each boss drops a persistent local chest.
 

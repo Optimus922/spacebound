@@ -311,16 +311,16 @@ func _mission() -> void:
 	elif g.repaired:
 		objective = tr("ROUTE") if g.visited.is_empty() else tr("PODS") if count < 3 else tr("LINKED")
 		sub = tr("STATUS_POD").format({"count":count})
-		if count==3 and not bag.hybrids:
-			objective = tr("TRIAL_NAME" if planet.attuned else "TRIAL_GO")
-			sub = tr("TRIAL_AT")
-			if planet.prize!=Vector2i.ZERO:
-				objective = tr("PRIZE_GO")
-				sub = tr("PRIZE_POS").format({"x":planet.prize.x-Planet.HOME,"depth":planet.prize.y-Planet.SEA})
 	elif bag.counts[12] > 0:
 		sub = tr("INSTALL")
 	elif bag.can_make(0,false):
 		sub = tr("CORE")
+	if planet.prize!=Vector2i.ZERO:
+		objective = tr(planet.trial.chest)
+		sub = tr("PRIZE_POS").format({"x":planet.prize.x-Planet.HOME,"depth":planet.prize.y-Planet.SEA})
+	elif count==3 and not planet.prize_claimed and (g.repaired or planet.kind!=Planet.FOREST):
+		objective = tr(planet.trial.name if planet.attuned else "TRIAL_GO")
+		sub = tr("TRIAL_AT")
 	draw_colored_polygon(PackedVector2Array([Vector2(498,60),Vector2(503,66),
 		Vector2(498,72),Vector2(493,66)]),TEAL if g.repaired else GOLD)
 	draw_rect(Rect2(497,64,2,4),BODY)
@@ -646,8 +646,8 @@ func _loot() -> void:
 	frame(Rect2(149,68,342,221),color)
 	flat(Rect2(154,73,332,37),Color("23314d"))
 	if boss:
-		PrizeView.coffer(self,Vector2(182,109),true)
-		text(tr("PRIZE_TITLE"),215,83,color)
+		PrizeView.coffer(self,Vector2(182,109),true,planet.kind)
+		text(tr(planet.trial.title),215,83,color)
 	else:
 		draw_texture_rect_region(CASES,Rect2(162,74,40,34),Rect2((2*loot.tier+1)*40,0,40,34))
 		text(tr(Planet.CACHE_NAMES[loot.tier]),215,83,color)
@@ -729,13 +729,6 @@ func _map() -> void:
 				if entry.style:
 					label = tr("CACHE_ROOM").format({"type":label})
 				tip = tr("CACHE_PIN").format({"type":label,"x":point.x-Planet.HOME,"depth":point.y-Planet.SEA})
-	if planet.prize!=Vector2i.ZERO:
-		var prize_pin := chart_point(planet.prize)
-		if CHART.has_point(prize_pin):
-			draw_rect(Rect2(prize_pin-Vector2(5,5),Vector2(10,8)),INK)
-			draw_rect(Rect2(prize_pin-Vector2(4,4),Vector2(8,6)),GOLD)
-			if prize_pin.distance_to(g.pointer)<8:
-				tip = tr("PRIZE_GO")
 	if CHART.has_point(base):
 		draw_line(base,base-Vector2(0,13),PAPER)
 		flat(Rect2(base.x-1,base.y-15,9,6),GOLD,1)
@@ -747,6 +740,13 @@ func _map() -> void:
 		draw_circle(heart,2,glow)
 		if g.pointer.distance_to(heart)<8:
 			tip = tr("HEART_DONE" if planet.attuned else "HEART_PIN")
+	if planet.prize!=Vector2i.ZERO:
+		var prize_pin := chart_point(planet.prize)
+		if CHART.has_point(prize_pin):
+			draw_rect(Rect2(prize_pin-Vector2(5,5),Vector2(10,8)),INK)
+			draw_rect(Rect2(prize_pin-Vector2(4,4),Vector2(8,6)),GOLD)
+			if prize_pin.distance_to(g.pointer)<8:
+				tip = tr(planet.trial.chest)
 	if g.repaired:
 		for i in planet.vaults.size():
 			var v := chart_point(planet.vaults[i])
@@ -781,7 +781,7 @@ func _map() -> void:
 	if Planet.mineral(id):
 		text(tr(Inventory.NAMES[Planet.DROPS[id]]),445,246,PAPER)
 	if g.biome_demo:
-		text(tr("DIVE_SURVEY" if planet.ocean else "SURVEY_HINT"),320,305,GOLD,true)
+		text(tr("TRIAL_MAP" if g.trial_demo else "DIVE_SURVEY" if planet.ocean else "SURVEY_HINT"),320,305,GOLD,true)
 	else:
 		text(tr("DIVE_MAP" if planet.ocean else "MAP_ORES"),320,305,GRAY,true)
 
@@ -1185,7 +1185,7 @@ func _draw() -> void:
 		_panels()
 		if g.warden:
 			frame(Rect2(200,8,240,29))
-			text(tr("WARDEN_OPEN" if g.warden.exposed else "TRIAL_NAME"),320,9,GOLD,true)
+			text(tr(planet.trial.phase if g.warden.exposed else planet.trial.name),320,9,GOLD,true)
 			if g.warden.hit_time>0:
 				var pt: Vector2 = g.warden.core()-g.view.cam
 				text(str(g.warden.hit_amount),clampf(pt.x+53,20,610),clampf(pt.y-57+g.warden.hit_time*40,40,285),PAPER,true,18)

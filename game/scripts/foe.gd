@@ -6,7 +6,6 @@ const Sentinel = preload("res://scripts/sentinel.gd")
 enum { WALKER, GLIDER, EEL, JELLY, SCHOOL }
 var warden := false
 var sentinel: Sentinel
-var boss_kind := -1
 var exposed := false
 var bolts: Array[Dictionary] = []
 var volley := 0

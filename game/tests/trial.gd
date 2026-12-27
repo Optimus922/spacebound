@@ -191,6 +191,16 @@ func run() -> void:
 	expect(g.bag.hybrids and g.trial_ready(),"Frost boss remains available after hybrid unlock")
 	g.interact()
 	expect(g.warden and g.warden.sentinel and g.boss_kind==Planet.ICE,"Frost boss summons")
+	var frost_boss := g.warden
+	g.warden = null
+	g.drop_prize(frost_boss.core())
+	expect(g.planet.prize!=Vector2i.ZERO and not g.planet.prize_claimed,"Frost boss drops a local chest")
+	g.pilot.position = g.prize_floor()-Vector2(35,0)
+	g._encounters(.9)
+	expect(g.nearby().get("type")=="prize","Frost chest is interactable")
+	g.interact()
+	expect(g.loot.get("boss",false) and g.loot.items.has(21) and g.bag.hybrids,"Frost chest gives frost loot without changing hybrid unlock")
+	g.show_menu("")
 	g.home()
 	g._prepare(Planet.OCEAN)
 	g._arrive()
@@ -200,6 +210,16 @@ func run() -> void:
 	expect(g.bag.hybrids and g.trial_ready(),"Ocean boss remains available after hybrid unlock")
 	g.interact()
 	expect(g.warden and g.warden.sentinel and g.boss_kind==Planet.OCEAN,"Ocean boss summons")
+	var ocean_boss := g.warden
+	g.warden = null
+	g.drop_prize(ocean_boss.core())
+	expect(g.planet.prize!=Vector2i.ZERO and not g.planet.prize_claimed,"Ocean boss drops a local chest")
+	g.pilot.position = g.prize_floor()-Vector2(35,0)
+	g._encounters(.9)
+	expect(g.nearby().get("type")=="prize","Ocean chest is interactable")
+	g.interact()
+	expect(g.loot.get("boss",false) and g.loot.items.has(Inventory.ELECTROCYTE) and g.bag.hybrids,"Ocean chest gives sea loot without changing hybrid unlock")
+	g.show_menu("")
 	g.home()
 	g._prepare(Planet.ICE)
 	g._arrive()
@@ -220,6 +240,7 @@ func run() -> void:
 		node.free()
 	DirAccess.remove_absolute(store.file)
 	g.bag.hybrids = false
+	g.planet.prize_claimed = false
 	var void_at := Planet.HEART+Vector2i(12,-7)
 	for x in range(void_at.x-11,void_at.x+12):
 		for y in range(void_at.y-3,Planet.POOL):

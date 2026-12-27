@@ -12,6 +12,7 @@ var split := false
 var active := false
 var lanes: Array[float] = []
 var warned := false
+var sweep := 0.0
 
 func _init(frost: bool) -> void:
 	ice = frost
@@ -34,6 +35,7 @@ func step(dt: float, boss, pilot, sound) -> bool:
 		warned = false
 		origin = pilot.core()
 		direction = CENTER.angle_to_point(origin)+(.7 if cycle%2==0 else -.7)
+		sweep = direction
 		lanes.clear()
 		for j in range(-2,3):
 			lanes.append(origin.x+j*78)
@@ -57,15 +59,22 @@ func step(dt: float, boss, pilot, sound) -> bool:
 		var distance := absf(delta.cross(beam()))
 		danger = distance<14 and delta.length()<340
 	elif not split:
-		active = age>=1.75 and age<2.2
+		active = age>=1.45 and age<2.15
 		var pull := origin-p
-		if age<1.75 and pull.length()<145:
-			pilot.velocity += pull.normalized()*minf(2.0,dt*76)*clampf(pull.length()/24,0,1)
-		danger = pull.length()<51
+		if age<1.45 and pull.length()<185:
+			pilot.velocity += pull.normalized()*minf(2.4,dt*92)*clampf(pull.length()/24,0,1)
+		danger = pull.length()<58
 		kick = -pull.normalized()*175
 	else:
-		active = age>=1.1 and age<4.1
-		danger = absf(delta.length()-radius())<12 and absf(angle_difference(direction,delta.angle()))>GAP
+		active = age>=1.0 and age<4.1
+		if ice:
+			var distance := absf(delta.cross(beam()))
+			danger = distance<14 and delta.length()<340
+		else:
+			sweep = direction + sin(age*1.65+cycle*.9)*.85
+			for side in [-1,1]:
+				var ray := Vector2.RIGHT.rotated(sweep+side*.24)
+				danger = danger or (absf(delta.cross(ray))<17 and delta.dot(ray)>42 and delta.length()<340)
 		kick = delta.normalized()*180
 	if active and not warned:
 		warned = true
@@ -94,16 +103,23 @@ func draw(canvas: Node2D, cam: Vector2, boss) -> void:
 		else:
 			canvas.draw_dashed_line(center-span,center+span,c,3,7)
 	elif not ice and not split and age<2.2:
-		var at := origin-cam
-		canvas.draw_circle(at,51,Color(c,.56 if active else .13))
-		canvas.draw_circle(at,51,c,false,2)
-		for i in 5:
-			var a := age*4+i*TAU/5
-			canvas.draw_arc(at,13+i*9,a,a+3,24,c,3)
-	elif not ice and split and age<4.1:
-		var r := radius()
+		var at := center
+		var mouth := CENTER.angle_to_point(origin)
+		canvas.draw_arc(at,35+age*28,mouth-.8,mouth+.8,32,Color(c,.56 if active else .13),7 if active else 2)
+		canvas.draw_arc(at,58+age*22,mouth-.62,mouth+.62,32,c,3)
 		for side in [-1,1]:
-			var ray := Vector2.RIGHT.rotated(direction+side*GAP)
-			canvas.draw_dashed_line(center+ray*31,center+ray*310,Color("7dfde5"),2,5)
-		canvas.draw_arc(center,r,direction+GAP,direction+TAU-GAP,100,c,9 if active else 2)
-		canvas.draw_arc(center,r+4,direction+GAP,direction+TAU-GAP,100,Color.WHITE,1)
+			var ray := Vector2.RIGHT.rotated(mouth+side*.48)
+			canvas.draw_line(at+ray*22,at+ray*(112+age*30),c,5 if active else 2)
+			canvas.draw_line(at+ray*22,at+ray*(112+age*30),Color.WHITE,.8 if active else .4)
+		canvas.draw_circle(at,22,Color("ff638f") if active else Color(c,.35))
+		canvas.draw_circle(at,10,Color("fff2b0") if active else c)
+	elif not ice and split and age<4.1:
+		for side in [-1,1]:
+			var jaw := Vector2.RIGHT.rotated(sweep+side*.24)
+			var edge := Vector2.RIGHT.rotated(sweep+side*.38)
+			canvas.draw_dashed_line(center+jaw*30,center+jaw*310,Color("7dfde5"),2,5)
+			canvas.draw_line(center+edge*35,center+edge*245,c,8 if active else 2)
+			canvas.draw_line(center+edge*35,center+edge*245,Color.WHITE,1)
+		var r := 54+age*24
+		canvas.draw_arc(center,r,sweep-.85,sweep+.85,32,c,8 if active else 2)
+		canvas.draw_arc(center,r,sweep+PI-.85,sweep+PI+.85,32,c,8 if active else 2)

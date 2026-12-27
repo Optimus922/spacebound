@@ -303,9 +303,9 @@ func _walls() -> void:
 				draw_rect(Rect2(p,Vector2(16,5)),Color(INK,.4))
 
 # Original basalt coffer; the same seal opens in the reward panel.
-static func coffer(canvas: CanvasItem, p: Vector2, opened: bool) -> void:
-	var gold := Color("ffb449")
-	var rim := Color("49233c")
+static func coffer(canvas: CanvasItem, p: Vector2, opened: bool, kind: int) -> void:
+	var gold: Color = [Color("ffb449"),Color("8beaff"),Color("60ffce")][kind]
+	var rim: Color = [Color("49233c"),Color("27337c"),Color("134864")][kind]
 	var lid := p-Vector2(0,8 if opened else 0)
 	canvas.draw_rect(Rect2(p-Vector2(19,20),Vector2(38,20)),Color("15132b"))
 	canvas.draw_rect(Rect2(p-Vector2(17,17),Vector2(34,14)),rim)
@@ -315,8 +315,17 @@ static func coffer(canvas: CanvasItem, p: Vector2, opened: bool) -> void:
 	canvas.draw_rect(Rect2(p-Vector2(18,18),Vector2(36,3)),Color("fffac0") if opened else gold)
 	for side in [-1,1]:
 		canvas.draw_rect(Rect2(p+Vector2(side*14-2,-15),Vector2(4,13)),gold)
-		canvas.draw_rect(Rect2(lid+Vector2(side*14-2,-25),Vector2(4,8)),Color("fa6844"))
+		canvas.draw_rect(Rect2(lid+Vector2(side*14-2,-25),Vector2(4,8)),Color("fa6844") if kind==Planet.FOREST else GOLD)
 	var center := p-Vector2(0,15)
+	if kind==Planet.OCEAN:
+		for r in [9,7,4]:
+			canvas.draw_circle(center,r,rim if r==9 else Color("ff7186") if r==7 else Color("fffac0"))
+		canvas.draw_circle(center-Vector2(2,2),2,Color.WHITE)
+		return
+	if kind==Planet.ICE:
+		for a in 3:
+			var point := Vector2.UP.rotated(a*PI/3)*12
+			canvas.draw_line(center-point,center+point,Color.WHITE,2)
 	for r in [9,7,4]:
 		canvas.draw_colored_polygon(PackedVector2Array([center+Vector2.UP*r,center+Vector2.RIGHT*r,center+Vector2.DOWN*r,center+Vector2.LEFT*r]),rim if r==9 else gold if r==7 else Color("fffac0"))
 
@@ -337,7 +346,7 @@ func _prize() -> void:
 		var tip := p-Vector2(0,38+roundf(sin(clock*4)*3))
 		for side in [-1,1]:
 			draw_line(tip,tip+Vector2(6*side,-6),GOLD,3)
-	coffer(self,p,false)
+	coffer(self,p,false,planet.kind)
 
 func _caches() -> void:
 	for point in visible_caches:
@@ -475,7 +484,7 @@ func _draw_sentinel(foe: Foe) -> void:
 	if not foe.sentinel:
 		return
 	var at := (foe.core()-cam).round()
-	var frame := (0 if foe.boss_kind==Planet.ICE else 2)+(1 if foe.exposed else 0)
+	var frame := (0 if planet.frost else 2)+(1 if foe.exposed else 0)
 	var tint := Color.WHITE.lerp(Color(2.0,1.7,1.5),foe.flash/.13)
 	draw_texture_rect_region(SENTINELS,Rect2(at-Vector2(80,56),Vector2(160,112)),Rect2(frame*160,0,160,112),tint)
 	foe.sentinel.draw(self,cam,foe)

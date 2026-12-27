@@ -377,9 +377,10 @@ GE_OFF,卸下,Unequip
 GE_HINT,上下选择   回车确认   L 语言   V 关闭,Up/down: select   Enter: confirm   L: language   V: close
 GE_DEMO,临时试玩 · 防具与饰品,Temporary run · Armor & charms
 TRIAL_CALL,挑战熔潮守望者,Challenge the Tide Warden
-TRIAL_DEMO,临时试玩 · M 后按 K 前往星核，按 E 同步再挑战,Trial: M then K to reach the core. E to link and E again to fight.
+TRIAL_DEMO,试炼 · M 打开地图，Tab 换星，K 到星核，按两次 E 挑战,Trial: M for map / Tab to switch / K for core / E twice to fight
+TRIAL_MAP,Tab 换星  ·  K 前往星核  ·  E 同步后再按 E 挑战,Tab: switch planet   K: go to core   E: link then challenge
 TRIAL_DODGE,避开冲刺线 · 留在星核平台附近,Dodge the marked charge. Stay near the core.
-TRIAL_RETRY,守望者已撤离 · 回到星核按 E 重试,Warden withdrew. Press E at the core to retry.
+TRIAL_RETRY,已脱离战斗 · 回到星核按 E 重试,Left combat. Press E at the core to retry.
 TRIAL_WIN,守望者已击败 · 组合武器制作与掉落已解锁,Warden defeated. Hybrid recipes and drops unlocked.
 TRIAL_LOCK,击败熔潮守望者后解锁,Defeat the Tide Warden first
 TRIAL_NAME,熔潮守望者,Tide Warden
@@ -406,5 +407,13 @@ FROST_TRIAL,挑战霜冠巡礼者,Challenge the Rime Crown
 OCEAN_TRIAL,挑战沉盐吞潮者,Challenge the Brine Maw
 FROST_NAME,霜冠巡礼者,Rime Crown
 OCEAN_NAME,沉盐吞潮者,Brine Maw
-FROST_HINT,随冰柱间歇移动 · 二阶段沿旋转光束走位,Move between falling ice columns. Follow the rotating beam in phase two.
-OCEAN_HINT,离开收缩漩涡环 · 二阶段穿过缺口,Leave the shrinking vortex ring. Cross its gaps in phase two.
+FROST_HINT,冰柱即将坠落 · 移到光柱之间,Icefall incoming. Stand between the marked columns.
+OCEAN_HINT,吞潮者正在吸水 · 游出旋涡，躲开扑咬,Swim out of the whirlpool before the jaws snap shut.
+FROST_PHASE,霜冠巡礼者 · 日轮,Rime Crown / Solar Wheel
+OCEAN_PHASE,沉盐吞潮者 · 裂颚,Brine Maw / Splitjaw
+FROST_BEAM,霜冠展开 · 跟随光束旋转，避开光线,Move with the rotating beam and stay clear of its path.
+OCEAN_RING,裂颚激浪 · 从两条碧绿虚线之间穿过水压环,Swim through the gap between the two green lines.
+FROST_CHEST,霜冠宝箱,Rime Crown chest
+OCEAN_CHEST,沉盐宝箱,Brine Maw chest
+CHEST_OPEN,开启{chest},Open {chest}
+CHEST_DROP,{chest}已掉落 · 靠近按 E 开启,{chest} dropped. Approach and press E.

@@ -3,6 +3,11 @@ extends RefCounted
 const Biomes = preload("res://scripts/biomes.gd")
 enum { FOREST, ICE, OCEAN }
 const TITLES = ["ESTUARY","FROST","OCEAN"]
+const TRIALS = [
+	{name="TRIAL_NAME",call_key="TRIAL_CALL",hint="TRIAL_DODGE",phase="WARDEN_OPEN",warning="WARDEN_FAN",chest="PRIZE_GO",title="PRIZE_TITLE"},
+	{name="FROST_NAME",call_key="FROST_TRIAL",hint="FROST_HINT",phase="FROST_PHASE",warning="FROST_BEAM",chest="FROST_CHEST",title="FROST_CHEST"},
+	{name="OCEAN_NAME",call_key="OCEAN_TRIAL",hint="OCEAN_HINT",phase="OCEAN_PHASE",warning="OCEAN_RING",chest="OCEAN_CHEST",title="OCEAN_CHEST"},
+]
 const SEED_MASK = [0,0x3ab1,0x716d]
 const SITES = ["HATCHERY","OBSERVATORY","ARCHIVE"]
 const GENERATOR = 2
@@ -54,6 +59,9 @@ var mid := HOME
 var heritage := -1
 var attuned := false
 var prize := Vector2i.ZERO
+var prize_claimed := false
+var trial: Dictionary:
+	get: return TRIALS[kind]
 var world_seed: int
 var generation: int
 var biomes: Biomes
@@ -176,6 +184,7 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	heritage = -1
 	attuned = false
 	prize = Vector2i.ZERO
+	prize_claimed = false
 	cols = W if revision == GENERATOR else OLD_W
 	rows = H if revision == GENERATOR else OLD_H
 	mid = cols >> 1
