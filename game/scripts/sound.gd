@@ -7,7 +7,7 @@ const THEMES = ["red_canopy", "glass_orbit", "blue_current"]
 const AMBIENCE = ["leaves", "polar", "rain", "sleet", "depth", "surf"]
 const MOTORS = ["jet", "drill"]
 const MATERIALS = ["soil", "rock", "wood", "metal", "glass", "snow"]
-const CUES = ["ion","jump","bounce","hurt","switch","deny","heal","craft","signal",
+const CUES = ["warden_hit","warden_split","warden_fire","ion","jump","bounce","hurt","switch","deny","heal","craft","signal",
 	"recall","reward","launch","thunder","shard","key0","key1","key2","key3",
 	"ray_call","ray_wound","ray_fall","shell_call","shell_wound","shell_fall","splash","bubbles"]
 var levels := [70, 65, 80]

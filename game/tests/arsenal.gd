@@ -68,7 +68,7 @@ func check_planet(p: Planet) -> void:
 			safe = safe and pt.distance_to(vault)>16
 	print(p.title()," caches=",p.caches.size()," bays=",bays," surface=",surface," deep=",deep," guns=",guns.keys())
 	expect(safe and surface>0 and deep>0,"Clear floors away from objectives")
-	expect(styles.size()==3 and guns.has(0) and guns.has(5) and guns.has(6),"Wilderness, two bay designs and both hybrids")
+	expect(styles.size()==3 and guns.has(0) and guns.has(5) and guns.has(6) and guns.has(7) and guns.has(8),"Wilderness, two bay designs and all hybrids")
 
 func check_bench() -> void:
 	g.arm(0)
@@ -77,7 +77,11 @@ func check_bench() -> void:
 	click(g.hud.WORK_TAB.get_center())
 	expect(g.menu=="arsenal","Mouse switches from bag to armory")
 	key(KEY_UP)
-	expect(g.hud.choice==6,"Keyboard wraps to last weapon")
+	expect(g.hud.choice==8,"Keyboard wraps to last weapon")
+	await snap("orbit-ray")
+	key(KEY_UP)
+	await snap("veil-dart")
+	key(KEY_UP)
 	await snap("rift")
 	var old := g.bag.counts.duplicate()
 	g.bag.counts[Inventory.ELECTROCYTE] = 0
@@ -92,8 +96,8 @@ func check_bench() -> void:
 	key(KEY_Q)
 	expect(g.bag.equipped==0,"Cycle skips locked weapons")
 	key(KEY_G)
-	key(KEY_UP)
-	key(KEY_UP)
+	for i in 4:
+		key(KEY_UP)
 	key(KEY_ENTER)
 	expect(g.menu=="" and g.bag.equipped==5 and old==g.bag.counts,"Reequip for free")
 	for i in range(1,Inventory.GUNS.size()):
@@ -189,7 +193,28 @@ func check_combat() -> void:
 	await snap("beam")
 	g.work.bullets(.2)
 	expect(g.shots.is_empty() and far.hp==301 and g.planet.at(wall.x,wall.y)==Planet.ROCK,"Laser trace expires without extra damage")
-	g.planet.write(wall.x,wall.y,Planet.AIR)
+	behind.position.y -= 42
+	far.position.x += 500
+	for y in range(wall.y-3,wall.y):
+		g.planet.write(wall.x,y,Planet.ROCK)
+	fire(8)
+	expect(behind.hp==247 and g.shots[0].pos.y==g.pilot.core().y,"Orbit cannot acquire through rock")
+	fire(7)
+	g.work.bullets(1.0/60)
+	expect(g.shots[0].dir.y<0,"Dart turns before entering wall")
+	for i in 35:
+		g.work.bullets(1.0/60)
+	expect(behind.hp==183 and g.shots.is_empty(),"Dart crosses wall and hits off-axis foe once")
+	for y in range(wall.y-3,wall.y+1):
+		g.planet.write(wall.x,y,Planet.AIR)
+	fire(8)
+	expect(behind.hp==115 and g.pilot.energy==83,"Beam acquires visible off-axis foe")
+	behind.position.y += 42
+	far.position.x -= 500
+	fire(8,Vector2(180,-45))
+	expect(behind.hp==47 and far.hp==233 and jelly.hp==400,"Pulse reacquires and pierces enemies only")
+	behind.hp = 247
+	far.hp = 301
 	fire(2)
 	expect(behind.hp==194 and far.hp==248,"Unobstructed laser pierces")
 	fire(1,Vector2(200,-100))
@@ -246,6 +271,13 @@ func check_saves(first: Vector2i) -> void:
 	expect(clone.planet.caches==p.caches and clone.bag.collect(clone.planet,first).is_empty(),"No reroll on reload")
 	for id in g.visited:
 		expect(clone.visited[id].caches==g.visited[id].caches,"Restore offworld chests")
+	state.weapons = state.weapons.slice(0,7)
+	expect(store.valid(state),"Accept seven-gun v6 save")
+	store.restore(clone,state)
+	expect(clone.bag.equipped==6 and clone.bag.weapons.size()==9 and not clone.bag.weapons[7] and not clone.bag.weapons[8],"Keep old gun and lock additions")
+	state.equipped = 8
+	expect(not store.valid(state),"Reject missing gun in legacy array")
+	state.equipped = 6
 	state.weapons[6] = false
 	expect(not store.valid(state),"Reject equipped weapon not owned")
 	state.version = 5

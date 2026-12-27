@@ -292,6 +292,10 @@ GUN_KITE,逐风追踪枪,Windseeker
 GUN_SHUNT,幽径相位枪,Ghostpath
 GUN_FLOCK,星群蜂巢炮,Star swarm
 GUN_RIFT,断层光矛,Rift lance
+GUN_WISP,幽潮猎针,Veil dart
+GUN_ORBIT,巡星光束,Orbit ray
+ARM_WISP,穿墙 + 追踪 · 隔墙转向，命中首个敌人,Homes through rock. Hits one foe.
+ARM_ORBIT,追踪 + 激光 · 锁定可见敌人，遇墙停止,Auto-aim beam. Pierces foes but not walls.
 ARM_ION,单发脉冲 · 按住左键连续射击,Single pulses. Hold fire to repeat.
 ARM_BLOOM,五发散射 · 贴近目标可集中命中,Five pellets. Close in for a full hit.
 ARM_PRISM,瞬发激光 · 贯穿直线上的敌人,Instant beam through enemies. Walls stop it.
@@ -352,3 +356,55 @@ MINE_TEMP,采掘试玩  /  退出后不保留进度,Mining demo  /  Progress is 
 MINE_BATCH,采掘 {blocks} 格   /   {item} +{amount},Mined {blocks} blocks   /   {item} +{amount}
 MINE_MIX,采掘 {blocks} 格   /   获得 {ores} 份矿物,Mined {blocks} blocks   /   {ores} ore collected
 MINE_PAIR,{first} +{a}   /   {second} +{b},{first} +{a}   /   {second} +{b}
+GE_TITLE,防具与饰品  [V],Armor & charms  [V]
+GE_IRON_HEAD,铁壳头盔,Iron helm
+GE_IRON_BODY,铁壳胸甲,Iron cuirass
+GE_IRON_LEGS,铁壳护腿,Iron greaves
+GE_SEA_HEAD,潜潮面罩,Dive mask
+GE_SEA_BODY,潜潮胸甲,Dive vest
+GE_SEA_LEGS,潜潮护腿,Dive greaves
+GE_COIL,回流线圈,Flux coil
+GE_SEAL,星核护符,Core seal
+GE_GUARD,当前接触减伤 {n}%,Contact resistance: {n}%
+GE_PIECE,接触减伤 +{n}%,+{n}% contact resistance
+GE_IRON,铁壳 {n}/3   满套额外减伤 10%,Iron {n}/3   Full: +10% contact resistance
+GE_DIVE,潜潮 {n}/3   满套耗氧减半,Dive {n}/3   Full: half oxygen use
+GE_FLUX,饰品  /  每秒额外回复 10 点能量,Charm  /  +10 energy per second during regen
+GE_POOL,饰品  /  星核液伤害减半,Charm  /  Half damage from core pools
+GE_BUILD,制作并装备,Craft & equip
+GE_WEAR,装备,Equip
+GE_OFF,卸下,Unequip
+GE_HINT,上下选择   回车确认   L 语言   V 关闭,Up/down: select   Enter: confirm   L: language   V: close
+GE_DEMO,临时试玩 · 防具与饰品,Temporary run · Armor & charms
+TRIAL_CALL,挑战熔潮守望者,Challenge the Tide Warden
+TRIAL_DEMO,临时试玩 · M 后按 K 前往星核，按 E 同步再挑战,Trial: M then K to reach the core. E to link and E again to fight.
+TRIAL_DODGE,避开冲刺线 · 留在星核平台附近,Dodge the marked charge. Stay near the core.
+TRIAL_RETRY,守望者已撤离 · 回到星核按 E 重试,Warden withdrew. Press E at the core to retry.
+TRIAL_WIN,守望者已击败 · 组合武器制作与掉落已解锁,Warden defeated. Hybrid recipes and drops unlocked.
+TRIAL_LOCK,击败熔潮守望者后解锁,Defeat the Tide Warden first
+TRIAL_NAME,熔潮守望者,Tide Warden
+TRIAL_PODS,霁潮星 · 修复信标并解码信号舱 {n}/3,Breaktide: repair beacon and decode pods {n}/3
+TRIAL_CORE,前往霁潮星星核同步 · X 0 / 深度 371 米,Link Breaktide core at X 0 / depth 371 m
+TRIAL_BOSS,在霁潮星星核按 E 挑战守望者,Press E at Breaktide core to fight the Warden
+TRIAL_TAG,试炼,Trial
+TRIAL_GO,同步星核,Link core
+TRIAL_AT,X 0 · 深度 371 米,X 0 / 371 m deep
+RAIN_HUNT,雨翎鳐现身 · 击败可得 3 根感应须,Rainfin nearby. Defeat it for 3 sensor barbs.
+HUD_MAP,地图,Map
+HUD_AREA,地区,Area
+HUD_JOB,任务,Quest
+HUD_LEGEND,白：自己  红：敌人  金：首领  青：友方,White: you   Red: foes   Gold: boss   Teal: allies
+WARDEN_OPEN,熔潮守望者 · 裂壳,Tide Warden / Exposed
+WARDEN_FAN,裂壳散射 · 从弹幕间隙穿过,Shell burst: slip between the bolts
+PRIZE_OPEN,开启守望者宝箱,Open Warden chest
+PRIZE_DROP,守望者宝箱已掉落 · 靠近按 E 开启,Warden chest dropped. Approach and press E.
+PRIZE_TITLE,守望者宝箱 · 组合武器已解锁,Warden chest / Hybrids unlocked
+PRIZE_GO,守望者宝箱,Warden chest
+PRIZE_FIND,霁潮星 · X {x} / 深度 {depth} 米,Breaktide: X {x} / {depth} m deep
+PRIZE_POS,X {x} · {depth} 米,X {x} / {depth} m
+FROST_TRIAL,挑战霜冠巡礼者,Challenge the Rime Crown
+OCEAN_TRIAL,挑战沉盐吞潮者,Challenge the Brine Maw
+FROST_NAME,霜冠巡礼者,Rime Crown
+OCEAN_NAME,沉盐吞潮者,Brine Maw
+FROST_HINT,随冰柱间歇移动 · 二阶段沿旋转光束走位,Move between falling ice columns. Follow the rotating beam in phase two.
+OCEAN_HINT,离开收缩漩涡环 · 二阶段穿过缺口,Leave the shrinking vortex ring. Cross its gaps in phase two.

@@ -27,6 +27,8 @@ def main():
                              ("macOS Biomes", "Tidewake-Biomes.app"),
                              ("macOS Ocean", "Tidewake-Ocean.app"),
                              ("macOS Arsenal", "Tidewake-Arsenal.app"),
+                             ("macOS Trial", "Tidewake-Trial.app"),
+                             ("macOS Gear", "Tidewake-Gear.app"),
                              ("macOS Mining", "Tidewake-Mining.app")):
             app = Path(stage)/name
             run_godot("--export-release", preset, str(app), "--quiet")

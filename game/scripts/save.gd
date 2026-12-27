@@ -61,16 +61,22 @@ func valid(state) -> bool:
 			return false
 	var slots := Inventory.NAMES.size() if state.version>=6 else 24 if state.version>=4 else 16
 	if state.version>=6:
-		if not state.get("weapons") is Array or state.weapons.size()!=Inventory.GUNS.size():
+		if not state.get("weapons") is Array or state.weapons.size() not in [7,Inventory.GUNS.size()]:
 			return false
 		for owned in state.weapons:
 			if not owned is bool:
 				return false
-		if not state.get("equipped") is int or state.equipped not in range(Inventory.GUNS.size()):
+		if not state.get("equipped") is int or state.equipped not in range(state.weapons.size()):
 			return false
 		if not state.weapons[0] or not state.weapons[state.equipped]:
 			return false
 	if state.counts.size() != slots or state.slot not in range(10):
+		return false
+	if not state.get("panels",1) is int or state.get("panels",1) not in range(8):
+		return false
+	if not state.get("hybrids",false) is bool or not state.get("shake_opt_in",false) is bool:
+		return false
+	if state.version>=6 and state.has("gear") and not Inventory.Gear.valid(state.gear):
 		return false
 	if state.version>=6 and state.has("pick_width"):
 		var widest := Inventory.pick_tier(state.counts)+1
@@ -102,6 +108,11 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 		if typeof(state.get(key)) != types[key]:
 			return false
 	if version>=6:
+		var prize = state.get("prize",Vector2i.ZERO)
+		if not prize is Vector2i:
+			return false
+		if prize!=Vector2i.ZERO and (world_id!=Planet.FOREST or prize.x<2 or prize.x>=width-2 or prize.y<Planet.CORE_TOP or prize.y>=Planet.POOL):
+			return false
 		if not state.get("caches") is Dictionary or state.caches.size()>512:
 			return false
 		for p in state.caches:
@@ -152,6 +163,7 @@ func _restore_world(state: Dictionary, world_id: int, version: int) -> Planet:
 	world.opened = state.opened
 	world.defeated = state.defeated
 	world.attuned = not small and state.attuned
+	world.prize = state.get("prize",Vector2i.ZERO) if version>=6 else Vector2i.ZERO
 	if not small:
 		world.cells = state.cells
 		world.walls = state.get("walls",world.walls)
@@ -181,14 +193,23 @@ func restore(game, state: Dictionary) -> void:
 			game.visited[key] = _restore_world(state.visited[key],key,version)
 	elif version>=2 and not state.other.is_empty():
 		game.visited[1-id] = _restore_world(state.other,1-id,version)
+	game.bag.gear = Inventory.Gear.new()
+	if version>=6 and state.has("gear"):
+		game.bag.gear.owned = state.gear.owned
+		game.bag.gear.worn = state.gear.worn.duplicate()
+	game.pilot.gear = game.bag.gear
 	game.bag.weapons = state.weapons.duplicate() if version>=6 else Inventory.new().weapons
+	while game.bag.weapons.size()<Inventory.GUNS.size():
+		game.bag.weapons.append(false)
 	game.bag.equipped = state.equipped if version>=6 else 0
 	game.bag.counts = state.counts.duplicate()
 	game.bag.counts.resize(Inventory.NAMES.size())
 	# Original saves already record the pick. Grant its full footprint on first load.
 	game.bag.pick_width = state.get("pick_width",game.bag.max_width()) if version>=6 else game.bag.max_width()
 	game.repaired = state.repaired
-	game.shaking = state.shake
+	game.panels = state.get("panels",1)
+	game.shaking = state.shake and state.get("shake_opt_in",false)
+	game.bag.hybrids = version>=6 and state.get("hybrids",false)
 	game.elapsed = state.time
 	game.slot = state.slot
 	if state.hp > 0:
@@ -203,7 +224,7 @@ func restore(game, state: Dictionary) -> void:
 	game.pilot.boosted = state.counts[13] > 0
 
 func _snapshot(w: Planet) -> Dictionary:
-	return {"attuned":w.attuned,"heritage":w.heritage,"seed":w.world_seed,"generation":w.generation,"cells":w.cells,"walls":w.walls,"trees":w.trees,
+	return {"prize":w.prize,"attuned":w.attuned,"heritage":w.heritage,"seed":w.world_seed,"generation":w.generation,"cells":w.cells,"walls":w.walls,"trees":w.trees,
 		"herbs":w.herbs,"caches":w.caches,"opened":w.opened,"defeated":w.defeated}
 
 func commit(game) -> bool:
@@ -215,8 +236,9 @@ func commit(game) -> bool:
 		visited[id] = _snapshot(game.visited[id])
 	state.merge({"version":VERSION,"world_id":game.planet.kind,"oxygen":game.pilot.oxygen,
 		"intro_pending":game.intro_pending,"guide_enabled":game.guide.enabled,"guide_moved":game.guide.moved,
-		"pick_width":game.bag.pick_width,
+		"pick_width":game.bag.pick_width,"gear":{"owned":game.bag.gear.owned,"worn":game.bag.gear.worn},
 		"visited":visited,"counts":game.bag.counts,"weapons":game.bag.weapons,"equipped":game.bag.equipped,
+		"panels":game.panels,"hybrids":game.bag.hybrids,"shake_opt_in":true,
 		"repaired":game.repaired,"shake":game.shaking,"time":game.elapsed,"slot":game.slot,
 		"pos":game.pilot.position,"hp":game.pilot.hp,"energy":game.pilot.energy})
 	var temp := file + ".tmp"

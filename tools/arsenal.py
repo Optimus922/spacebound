@@ -2,7 +2,7 @@
 from pixels import INK, sheet, mix, bevel, disk, stroke, put, strip, star
 
 STEEL, LIGHT, DARK, WHITE = '#657d9b', '#b5cada', '#283554', '#fff8df'
-PALETTE = ['#61eafb', '#ffac55', '#ff6d8d', '#77ff9e', '#bf95ff', '#ffe67b', '#5bffdf']
+PALETTE = ['#61eafb', '#ffac55', '#ff6d8d', '#77ff9e', '#bf95ff', '#ffe67b', '#5bffdf', '#f592ff', '#73bcff']
 
 
 def gun(i):
@@ -43,6 +43,21 @@ def gun(i):
             bevel(d, (9, 1, 21, 5), INK, 1)
             d.rectangle((12, 2, 20, 3), STEEL)
             d.rectangle((19, 2, 20, 3), c)
+    elif i == 7:
+        for sign in (-1, 1):
+            line = [(15, 9), (21, 9+sign*6), (29, 9+sign*4), (33, 9+sign*2)]
+            stroke(d, line, INK, 4)
+            stroke(d, line, c, 1)
+        d.polygon([(18, 9), (24, 7), (35, 9), (24, 11)], WHITE)
+        disk(d, 24, 9, 2, 2, low)
+    elif i == 8:
+        bevel(d, (12, 6, 34, 12), INK, 1)
+        d.rectangle((20, 8, 34, 10), c)
+        for x, radius in [(21, 8), (27, 6), (32, 4)]:
+            disk(d, x, 9, 3, radius, INK)
+            disk(d, x, 9, 2, radius-1, STEEL)
+            disk(d, x, 9, 1, radius-2, c)
+        stroke(d, [(19, 9), (35, 9)], WHITE)
     elif i == 3:
         d.polygon([(15, 9), (31, 1), (29, 7), (24, 9), (32, 16), (19, 14)], INK)
         for y in (3, 15):
@@ -170,7 +185,7 @@ def shelter(i):
     return im
 
 
-put(strip([gun(i) for i in range(7)]), 'sidearms')
+put(strip([gun(i) for i in range(len(PALETTE))]), 'sidearms')
 put(strip([material(i) for i in range(3)]), 'bio_parts')
 put(strip([case(i, opened) for i in range(3) for opened in (False, True)]), 'caches')
 put(strip([shelter(i) for i in range(2)]), 'salvage_bays')

@@ -2,7 +2,28 @@ extends CharacterBody2D
 
 const Planet = preload("res://scripts/planet.gd")
 const Pilot = preload("res://scripts/pilot.gd")
+const Sentinel = preload("res://scripts/sentinel.gd")
 enum { WALKER, GLIDER, EEL, JELLY, SCHOOL }
+var warden := false
+var sentinel: Sentinel
+var boss_kind := -1
+var exposed := false
+var bolts: Array[Dictionary] = []
+var volley := 0
+var impact := Vector2.ZERO
+var hit_amount := 0
+var hit_time := 0.0
+
+func fan() -> Array[Vector2]:
+	var rays: Array[Vector2] = []
+	var n := 5 if volley%2==0 else 6
+	for i in n:
+		rays.append(charge.rotated((i-(n-1)*.5)*.34))
+	return rays
+
+var rain_only := false
+var charge := Vector2.ZERO
+var warning := false
 var species := WALKER
 var index: int
 var flying: bool
@@ -48,6 +69,11 @@ func step(dt: float, pilot: Pilot, sound, world: Planet) -> bool:
 	elapsed += dt
 	cooldown -= dt
 	flash = maxf(0, flash - dt)
+	if warden:
+		hit_time = maxf(0,hit_time-dt)
+		if sentinel:
+			return sentinel.step(dt,self,pilot,sound)
+		return _warden(dt,pilot,offset,dist,sound,world)
 	if species>=EEL:
 		return _swim(dt,pilot,dist,sound,world)
 	var aggro := dist < 176 + 8*depth_rank and pilot.position.distance_to(Planet.ORIGIN) > 240
@@ -72,7 +98,7 @@ func step(dt: float, pilot: Pilot, sound, world: Planet) -> bool:
 				cooldown = .93 if aggro else 2.0
 	move_and_slide()
 	if dist < 24 and aggro:
-		return pilot.hit(damage, Vector2(signf(offset.x) * 155, -167))
+		return pilot.contact_hit(damage, Vector2(signf(offset.x) * 155, -167))
 	return false
 
 func _swim(dt: float, pilot: Pilot, dist: float, sound, world: Planet) -> bool:
@@ -92,7 +118,7 @@ func _swim(dt: float, pilot: Pilot, dist: float, sound, world: Planet) -> bool:
 	elif species==EEL and nearby and world.shelter(pilot.core())<0:
 		target = pilot.core()+Vector2(0,11)
 		speed = 112
-		if dist<25 and pilot.hit(damage,Vector2(signf(pilot.position.x-position.x)*168,-90)):
+		if dist<25 and pilot.contact_hit(damage,Vector2(signf(pilot.position.x-position.x)*168,-90)):
 			return true
 	target.y = maxf(target.y,Planet.WATER*Planet.T+30)
 	if flash<=0:
@@ -102,3 +128,42 @@ func _swim(dt: float, pilot: Pilot, dist: float, sound, world: Planet) -> bool:
 	move_and_slide()
 	position.y = maxf(position.y,Planet.WATER*Planet.T+24)
 	return false
+
+func _warden(dt: float, pilot: Pilot, offset: Vector2, dist: float, sound, world: Planet) -> bool:
+	if cooldown<=0:
+		cooldown = 2.65 if exposed else 3.2
+		warning = false
+	if cooldown>1.18:
+		var anchor := Planet.center(Planet.HEART)-Vector2(0,115)
+		var perch := anchor+Vector2(134*sin(elapsed*1.9),21*cos(elapsed*3))
+		velocity = (perch-position).limit_length(126)*1.4
+	elif cooldown>.55:
+		if not warning:
+			charge = (offset.normalized() if dist>1 else Vector2.DOWN)*(166 if exposed else 405)
+			sound.play("ray_call",core(),-7,.72)
+		warning = true
+		velocity = Vector2.ZERO
+	elif exposed:
+		if warning:
+			for ray in fan():
+				bolts.append({"pos":core(),"v":ray,"life":3.2})
+			volley += 1
+			sound.play("warden_fire",core(),-2)
+		warning = false
+		velocity = Vector2.ZERO
+	else:
+		warning = false
+		velocity = charge
+	move_and_slide()
+	var hit := false
+	for i in range(bolts.size()-1,-1,-1):
+		var bolt := bolts[i]
+		bolt.life -= dt
+		bolt.pos += bolt.v*dt
+		var tile := Planet.cell(bolt.pos)
+		if bolt.life<=0 or world.solid(tile.x,tile.y):
+			bolts.remove_at(i)
+		elif pilot.bounds().grow(5).has_point(bolt.pos):
+			hit = pilot.contact_hit(21,bolt.v*.65) or hit
+			bolts.remove_at(i)
+	return hit or (dist<39 and pilot.contact_hit(23, Vector2(signf(offset.x)*175,-155)))

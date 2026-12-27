@@ -59,6 +59,7 @@ func bind(game) -> void:
 	planet = g.planet
 	pilot = g.pilot
 	bag = g.bag
+	radar_texture = null
 
 func reset_focus() -> void:
 	choice = 0
@@ -175,7 +176,107 @@ func _dive_info() -> void:
 	for side in [-1,1]:
 		draw_line(origin+dir*6,origin-dir.rotated(.7*side)*6,GOLD,2)
 
-func _mission() -> void:
+const PrizeView = preload("res://scripts/view.gd")
+const RADAR = Rect2(503,9,126,70)
+const RADAR_SIZE = Vector2i(61,33)
+const TOGGLES = ["HUD_MAP","HUD_AREA","HUD_JOB"]
+var radar_image := Image.create(61,33,false,Image.FORMAT_RGB8)
+var radar_texture: ImageTexture
+var radar_center := Vector2i(-100,-100)
+var radar_tick := -100
+var radar_colors := _palette()
+
+func _toggle_rect(i: int) -> Rect2:
+	return Rect2(504+i*42,81 if g.panels & 1 else 9,41,16)
+
+func _region_rect() -> Rect2:
+	return Rect2(485,_toggle_rect(0).end.y+3,144,40)
+
+func _quest_rect() -> Rect2:
+	return Rect2(485,_region_rect().position.y+(43 if g.panels & 2 else 0),144,43)
+
+func _panel_at(p: Vector2) -> int:
+	for i in 3:
+		if _toggle_rect(i).has_point(p):
+			return i
+	if (g.panels & 1 and RADAR.has_point(p)) or (g.panels & 2 and _region_rect().has_point(p)):
+		return 3
+	if g.panels & 4 and _quest_rect().has_point(p):
+		return 4
+	return -1
+
+func _marker(pos: Vector2, color: Color, radius := 2, ally := false) -> void:
+	var offset := Planet.cell(pos)-radar_center
+	if absi(offset.x)>29 or absi(offset.y)>15:
+		return
+	var p := RADAR.get_center()+Vector2(offset)*2
+	draw_circle(p,radius+1,INK)
+	if ally:
+		draw_rect(Rect2(p-Vector2(2,0),Vector2(5,1)),color)
+		draw_rect(Rect2(p-Vector2(0,2),Vector2(1,5)),color)
+	else:
+		draw_circle(p,radius,color)
+
+func _radar() -> void:
+	var center := Planet.cell(pilot.core())
+	if not radar_texture or center!=radar_center or g.ticks-radar_tick>=8:
+		radar_center = center
+		radar_tick = g.ticks
+		for y in RADAR_SIZE.y:
+			for x in RADAR_SIZE.x:
+				var tile := center+Vector2i(x-30,y-16)
+				var id := planet.at(tile.x,tile.y)
+				var col: Color = radar_colors[id]
+				if Planet.inside(tile.x,tile.y):
+					if id==Planet.AIR:
+						col = Color("194663") if planet.ocean and tile.y>=Planet.WATER else Color("25415e") if tile.y<planet.surface[tile.x] else INK
+					elif tile.y==planet.surface[tile.x]:
+						col = Biomes.ACCENT[planet.biome(tile.x,tile.y).kind]
+				radar_image.set_pixel(x,y,col)
+		if radar_texture:
+			radar_texture.update(radar_image)
+		else:
+			radar_texture = ImageTexture.create_from_image(radar_image)
+	frame(RADAR,EDGE,INK)
+	draw_texture_rect(radar_texture,RADAR.grow(-2),false,Color(1,1,1,.92))
+	for foe in g.foes:
+		if foe.hp<=0 or foe.species==g.Foe.SCHOOL:
+			continue
+		if foe.warden:
+			_marker(foe.core(),GOLD,4)
+		elif foe.species==g.Foe.JELLY:
+			_marker(foe.core(),TEAL,2,true)
+		else:
+			_marker(foe.core(),RED)
+	_marker(g.view.drone,TEAL,2,true)
+	if planet.prize!=Vector2i.ZERO:
+		_marker(g.prize_floor()-Vector2(0,16),GOLD,3)
+	for ally in get_tree().get_nodes_in_group("friendly_npc"):
+		if ally is Node2D and ally.is_visible_in_tree():
+			_marker(ally.global_position,TEAL,2,true)
+	var me := RADAR.get_center()
+	draw_circle(me,3,INK)
+	draw_colored_polygon(PackedVector2Array([me+Vector2(-2,-2),me+Vector2(2,-2),me+Vector2(0,3)]),PAPER)
+	if g.mouse_active and RADAR.has_point(g.pointer):
+		tip = tr("HUD_LEGEND")
+
+func _panels() -> void:
+	if g.panels & 1:
+		_radar()
+	for i in 3:
+		var box := _toggle_rect(i)
+		var on: bool = (g.panels & (1<<i))!=0
+		frame(box,TEAL if on else EDGE)
+		text(tr(TOGGLES[i]),box.get_center().x,box.position.y,TEAL if on else GRAY,true)
+	if g.panels & 2:
+		draw_set_transform(_region_rect().position-REGION.position)
+		_region()
+	if g.panels & 4:
+		draw_set_transform(_quest_rect().position-QUEST.position)
+		_mission()
+	draw_set_transform(Vector2.ZERO)
+
+func _region() -> void:
 	var minute := int(g.hour()*60)
 	var tile := Planet.cell(pilot.position)
 	var area := planet.biome(tile.x,tile.y)
@@ -195,6 +296,8 @@ func _mission() -> void:
 			draw_rect(Rect2(p.round(),Vector2.ONE),sun)
 	text("%02d:%02d" % [int(minute/60.0),minute%60],511,30,TEAL)
 	text(tr("DEPTH").format({"depth":tile.y-Planet.SEA}),589,30,GRAY,true)
+
+func _mission() -> void:
 	frame(QUEST)
 	var objective := tr("REPAIR")
 	var sub := ""
@@ -208,6 +311,12 @@ func _mission() -> void:
 	elif g.repaired:
 		objective = tr("ROUTE") if g.visited.is_empty() else tr("PODS") if count < 3 else tr("LINKED")
 		sub = tr("STATUS_POD").format({"count":count})
+		if count==3 and not bag.hybrids:
+			objective = tr("TRIAL_NAME" if planet.attuned else "TRIAL_GO")
+			sub = tr("TRIAL_AT")
+			if planet.prize!=Vector2i.ZERO:
+				objective = tr("PRIZE_GO")
+				sub = tr("PRIZE_POS").format({"x":planet.prize.x-Planet.HOME,"depth":planet.prize.y-Planet.SEA})
 	elif bag.counts[12] > 0:
 		sub = tr("INSTALL")
 	elif bag.can_make(0,false):
@@ -336,6 +445,7 @@ func _cargo(i: int) -> Rect2:
 
 func _bag() -> void:
 	_panel(tr("BAG_TITLE"))
+	_button(GEAR_TAB,tr("GE_TITLE"))
 	_button(WORK_TAB,tr("ARM_BENCH"))
 	text(tr("CARGO"),79,64,TEAL)
 	text(tr("BENCH"),279,64,TEAL)
@@ -392,10 +502,69 @@ func _bag() -> void:
 	_button(MAKE,tr("LOCKED") if locked else tr("CRAFT") if bag.can_make(choice,g.repaired) else tr("SHORT"),true,bag.can_make(choice,g.repaired))
 
 func _gun_row(i: int) -> Rect2:
-	return Rect2(74,68+i*33,190,31)
+	return Rect2(74,68+i*26,190,24)
+
+const GEAR_TAB = Rect2(282,36,130,21)
+const Gear = Inventory.Gear
+const GLYPHS = [
+	["..####..",".######.","########","##....##","##...###",".##..##.","..####.."],
+	["##....##","###..###","########",".######.",".##..##.","..####..","..####.."],
+	[".######.",".######.",".##..##.",".##..##.","..#..#..",".##..##.","###..###"],
+	["...##...","..####..",".##..##.","##.##.##",".##..##.","..####..","...##..."],
+]
+
+func _gear_row(i: int) -> Rect2:
+	return Rect2(73,68+29*i,192,27)
+
+func _gear_icon(id: int, pos: Vector2, scale_px: int) -> void:
+	var hue: Color = [GOLD,TEAL,Color("cf9aff"),RED][id/3 if id<6 else id-4]
+	var mask: Array = GLYPHS[Gear.ITEMS[id].slot]
+	for y in mask.size():
+		for x in 8:
+			if mask[y][x]=="#":
+				var tint := hue.lightened(.45) if y<2 else hue.darkened(.38) if x>5 or y>4 else hue
+				draw_rect(Rect2(pos+Vector2(x,y)*scale_px,Vector2.ONE*scale_px),tint)
+
+func _gear() -> void:
+	_panel(tr("GE_DEMO" if g.gear_demo else "GE_TITLE"))
+	_button(WORK_TAB,tr("ARM_BAG"))
+	var kit := bag.gear
+	for i in Gear.ITEMS.size():
+		var row := _gear_row(i)
+		var active := i in kit.worn
+		frame(row,TEAL if i==choice else PAPER if row.has_point(g.pointer) else EDGE,Color("213b50") if i==choice else BODY)
+		_gear_icon(i,row.position+Vector2(9,6),2)
+		text(tr(Gear.ITEMS[i].key),106,row.position.y+5)
+		if kit.available(i,bag.counts):
+			text(tr("ARM_NOW" if active else "ARM_OWN" if kit.has(i) else "ARM_READY"),235,row.position.y+5,TEAL if active else GRAY if kit.has(i) else GOLD,true)
+	var piece: Dictionary = Gear.ITEMS[choice]
+	frame(Rect2(275,68,290,63),EDGE,INK)
+	_gear_icon(choice,Vector2(287,78),4)
+	text(tr(piece.key),333,74,GOLD)
+	text(tr("GE_GUARD").format({"n":kit.defense()}),333,91,TEAL)
+	text(tr("GE_PIECE").format({"n":piece.guard}) if choice<6 else tr("GE_FLUX" if choice==6 else "GE_POOL"),420,110,PAPER,true)
+	for first in [0,3]:
+		var n := kit.pieces(first)
+		text(tr("GE_IRON" if first==0 else "GE_DIVE").format({"n":n}),420,136+first*6,TEAL if n==3 else GRAY,true)
+	draw_rect(Rect2(279,175,281,1),EDGE)
+	if kit.has(choice):
+		text(tr("ARM_NOW" if choice in kit.worn else "ARM_OWN"),420,211,TEAL,true)
+	else:
+		var y := 185
+		for item: int in piece.cost:
+			icon(item,281,y)
+			text(tr(Inventory.NAMES[item]),309,y+4)
+			text(tr(Inventory.SOURCES[item]),407,y+4,GRAY)
+			var count := bag.counts[item]
+			text("%s/%d"%[str(count) if count<1000 else "999+",piece.cost[item]],534,y+4,TEAL if count>=piece.cost[item] else RED,true)
+			y += 31
+	var can := kit.available(choice,bag.counts)
+	_button(ARM_ACTION,tr("GE_OFF" if choice in kit.worn else "GE_WEAR" if kit.has(choice) else "GE_BUILD" if can else "SHORT"),true,can)
+	text(tr("GE_HINT"),320,303,GRAY,true)
 
 func _arsenal() -> void:
 	_panel(tr("ARM_TITLE"))
+	_button(GEAR_TAB,tr("GE_TITLE"))
 	_button(WORK_TAB,tr("ARM_BAG"))
 	for i in Inventory.GUNS.size():
 		var row := _gun_row(i)
@@ -403,11 +572,13 @@ func _arsenal() -> void:
 		var selected := choice==i
 		var edge: Color = info.hue if selected else PAPER if g.mouse_active and row.has_point(g.pointer) else EDGE
 		frame(row,edge,BODY.lerp(info.hue,.15) if selected else BODY)
-		var y := row.position.y+5
+		var y := row.position.y+2
 		draw_texture_rect_region(GUNS,Rect2(79,y,36,20),Rect2(i*36,0,36,20))
 		text(tr(info.name),119,y+2,PAPER if selected or bag.weapons[i] else GRAY)
 		if bag.weapons[i]:
 			text(tr("ARM_NOW" if bag.equipped==i else "ARM_OWN"),239,y+2,TEAL,true)
+		elif bag.sealed(i):
+			text(tr("TRIAL_TAG"),239,y+2,GRAY,true)
 		elif bag.can_forge(i):
 			text(tr("ARM_READY"),239,y+2,GOLD,true)
 	var gun: Dictionary = Inventory.GUNS[choice]
@@ -423,12 +594,30 @@ func _arsenal() -> void:
 		var origin := Vector2(367,101)
 		var mid := Vector2(465,101+dy)
 		var end := Vector2(553,101+(dy*.7 if gun.flags & Inventory.SEEK else dy*1.5))
+		if gun.flags & Inventory.SEEK and gun.pellets==1:
+			end.y -= 10
+			mid.y -= 5 if gun.flags & Inventory.LASER else 1
+			draw_circle(end,4,hue,false,1)
 		if gun.flags & Inventory.PHASE:
 			draw_rect(Rect2(502,93,10,17),EDGE)
 		draw_polyline(PackedVector2Array([origin,mid,end]),Color(hue,1 if gun.flags & Inventory.LASER else .4),2 if gun.flags & Inventory.LASER else 1)
 		draw_line(end-Vector2(7,0),end,hue,2)
 	text(tr(gun.info),420,140,PAPER,true)
 	draw_rect(Rect2(279,160,281,1),EDGE)
+	if bag.sealed(choice):
+		var forest: Planet = planet if planet.kind==Planet.FOREST else g.visited.get(Planet.FOREST)
+		if forest and forest.prize!=Vector2i.ZERO:
+			text(tr("PRIZE_GO"),420,188,GOLD,true)
+			text(tr("PRIZE_FIND").format({"x":forest.prize.x-Planet.HOME,"depth":forest.prize.y-Planet.SEA}),420,216,PAPER,true)
+			_button(ARM_ACTION,tr("PRIZE_OPEN"),false,false)
+			return
+		var pods := forest.opened.count(true) if forest else 0
+		text(tr("TRIAL_PODS").format({"n":pods}),420,178,TEAL if pods==3 else GOLD,true)
+		text(tr("TRIAL_CORE"),420,205,TEAL if forest and forest.attuned else PAPER,true)
+		text(tr("TRIAL_BOSS"),420,232,PAPER,true)
+		_button(ARM_ACTION,tr("TRIAL_LOCK"),false,false)
+		text(tr("ARM_HELP"),320,303,GRAY,true)
+		return
 	if bag.weapons[choice]:
 		text(tr("ARM_FREE" if choice==0 else "ARM_UNLOCKED"),420,201,GRAY,true)
 	else:
@@ -452,11 +641,16 @@ func _arsenal() -> void:
 
 func _loot() -> void:
 	var loot: Dictionary = g.loot
-	var color: Color = Planet.CACHE_COLORS[loot.tier]
+	var boss: bool = loot.get("boss",false)
+	var color: Color = GOLD if boss else Planet.CACHE_COLORS[loot.tier]
 	frame(Rect2(149,68,342,221),color)
 	flat(Rect2(154,73,332,37),Color("23314d"))
-	draw_texture_rect_region(CASES,Rect2(162,74,40,34),Rect2((2*loot.tier+1)*40,0,40,34))
-	text(tr(Planet.CACHE_NAMES[loot.tier]),215,83,color)
+	if boss:
+		PrizeView.coffer(self,Vector2(182,109),true)
+		text(tr("PRIZE_TITLE"),215,83,color)
+	else:
+		draw_texture_rect_region(CASES,Rect2(162,74,40,34),Rect2((2*loot.tier+1)*40,0,40,34))
+		text(tr(Planet.CACHE_NAMES[loot.tier]),215,83,color)
 	var i := 0
 	for item: int in loot.items:
 		var x := 172+(i%2)*151
@@ -477,13 +671,17 @@ func _loot() -> void:
 	else:
 		_button(Rect2(254,248,132,27),tr("PAUSE_PLAY"),true)
 
-func _draw_chart() -> void:
-	var image := Image.create(512,144,false,Image.FORMAT_RGB8)
+func _palette() -> PackedColorArray:
 	var colors := PackedColorArray([Color("13172f"),Color("854a45"),Color("393453"),
 		Color("f9a850"),Color("66e5dc"),Color("e1a863"),Color("25233e"),Color("15142e"),
 		Color("8da7ba"),Color("3686b2"),Color("fff8ac"),Color("57e8e5")])
 	colors.append_array(PackedColorArray(Planet.ORE_COLORS))
 	colors.append_array(PackedColorArray([Color("ff6330"),Color("5fe1ff"),Color("5cf5ae")]))
+	return colors
+
+func _draw_chart() -> void:
+	var image := Image.create(512,144,false,Image.FORMAT_RGB8)
+	var colors := radar_colors
 	for u in 512:
 		var x := u*8+4 if overview else chart_start.x+u
 		for v in 144:
@@ -531,6 +729,13 @@ func _map() -> void:
 				if entry.style:
 					label = tr("CACHE_ROOM").format({"type":label})
 				tip = tr("CACHE_PIN").format({"type":label,"x":point.x-Planet.HOME,"depth":point.y-Planet.SEA})
+	if planet.prize!=Vector2i.ZERO:
+		var prize_pin := chart_point(planet.prize)
+		if CHART.has_point(prize_pin):
+			draw_rect(Rect2(prize_pin-Vector2(5,5),Vector2(10,8)),INK)
+			draw_rect(Rect2(prize_pin-Vector2(4,4),Vector2(8,6)),GOLD)
+			if prize_pin.distance_to(g.pointer)<8:
+				tip = tr("PRIZE_GO")
 	if CHART.has_point(base):
 		draw_line(base,base-Vector2(0,13),PAPER)
 		flat(Rect2(base.x-1,base.y-15,9,6),GOLD,1)
@@ -718,6 +923,12 @@ func _modal() -> void:
 func _activate() -> void:
 	match g.menu:
 		"bag": g.craft(choice)
+		"gear":
+			var crafting := not bag.gear.has(choice)
+			if bag.gear.toggle(choice,bag.counts):
+				g.sound.play("craft" if crafting else "switch")
+			else:
+				g.note(tr("SHORT"))
 		"arsenal": g.arm(choice)
 		"loot":
 			if choice==1 and g.loot.weapon and not g.loot.salvaged:
@@ -765,6 +976,8 @@ func key(k: int) -> void:
 	var count := MENU.size() if g.menu=="pause" else Inventory.RECIPES.size() if g.menu=="bag" else 2
 	if g.menu=="arsenal":
 		count = Inventory.GUNS.size()
+	elif g.menu=="gear":
+		count = Gear.ITEMS.size()
 	if g.menu == "tune" and k >= KEY_1 and k <= KEY_4:
 		g.tune.answer(g,k-KEY_1)
 		return
@@ -787,9 +1000,13 @@ func over_ui() -> bool:
 	if g.guide.active() and g.guide.PANEL.has_point(g.pointer):
 		return true
 	return HOT.has_point(g.pointer) or ARMORY.has_point(g.pointer) or BAG.has_point(g.pointer) or MAP.has_point(g.pointer) \
-			or REGION.has_point(g.pointer) or QUEST.has_point(g.pointer) or Rect2(10,10,158,40).has_point(g.pointer)
+			or _panel_at(g.pointer)>=0 or Rect2(10,10,158,40).has_point(g.pointer)
 
 func world_click() -> bool:
+	var panel := _panel_at(g.pointer)
+	if panel>=0 and panel<3:
+		g.panels ^= 1<<panel
+		return true
 	if g.guide.active() and g.guide.HIDE.has_point(g.pointer):
 		g.guide.toggle(g)
 	elif _width_visible() and WIDTH_BUTTON.has_point(g.pointer):
@@ -798,9 +1015,9 @@ func world_click() -> bool:
 		g.show_menu("arsenal")
 	elif HOT.has_point(g.pointer):
 		g.work.select(floori((g.pointer.x-HOT.position.x)/34))
-	elif BAG.has_point(g.pointer) or QUEST.has_point(g.pointer):
+	elif BAG.has_point(g.pointer) or panel==4:
 		g.show_menu("map" if g.repaired and not BAG.has_point(g.pointer) else "bag")
-	elif MAP.has_point(g.pointer) or REGION.has_point(g.pointer):
+	elif MAP.has_point(g.pointer) or panel==3:
 		g.show_menu("map")
 	else:
 		return over_ui()
@@ -815,12 +1032,23 @@ func click(button: int) -> void:
 		if overview == (button==MOUSE_BUTTON_WHEEL_UP):
 			_zoom()
 		return
-	if button in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP] and g.menu in ["bag","arsenal"]:
+	if button in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP] and g.menu in ["bag","arsenal","gear"]:
 		key(KEY_DOWN if button==MOUSE_BUTTON_WHEEL_DOWN else KEY_UP)
 	if button != MOUSE_BUTTON_LEFT:
 		return
-	if g.menu in ["bag","arsenal","map","orbit","audio","tune"] and CLOSE.has_point(p):
+	if g.menu in ["bag","arsenal","gear","map","orbit","audio","tune"] and CLOSE.has_point(p):
 		g.show_menu("pause" if g.menu=="audio" else "")
+	elif g.menu in ["bag","arsenal"] and GEAR_TAB.has_point(p):
+		g.show_menu("gear")
+	elif g.menu=="gear":
+		if WORK_TAB.has_point(p):
+			g.show_menu("bag")
+		elif ARM_ACTION.has_point(p):
+			_activate()
+		else:
+			for i in Gear.ITEMS.size():
+				if _gear_row(i).has_point(p):
+					choice = i
 	elif g.menu in ["arsenal","bag"] and WORK_TAB.has_point(p):
 		g.show_menu("bag" if g.menu=="arsenal" else "arsenal")
 	elif g.menu=="arsenal":
@@ -954,7 +1182,14 @@ func _draw() -> void:
 		return
 	if g.menu == "":
 		_life()
-		_mission()
+		_panels()
+		if g.warden:
+			frame(Rect2(200,8,240,29))
+			text(tr("WARDEN_OPEN" if g.warden.exposed else "TRIAL_NAME"),320,9,GOLD,true)
+			if g.warden.hit_time>0:
+				var pt: Vector2 = g.warden.core()-g.view.cam
+				text(str(g.warden.hit_amount),clampf(pt.x+53,20,610),clampf(pt.y-57+g.warden.hit_time*40,40,285),PAPER,true,18)
+			draw_rect(Rect2(206,27,228.0*g.warden.hp/g.warden.max_hp,5),RED)
 		_hotbar()
 		g.guide.draw(self)
 		var nearby: Dictionary = g.nearby()
@@ -974,6 +1209,7 @@ func _draw() -> void:
 			"bag":
 				_bag()
 				g.guide.bag_hint(self)
+			"gear": _gear()
 			"arsenal": _arsenal()
 			"loot": _loot()
 			"map": _map()

@@ -243,7 +243,7 @@ func build(slot: int) -> void:
 		return
 	if id != Planet.LAMP:
 		for enemy: Foe in game.foes:
-			if rect.grow(10).has_point(enemy.core()):
+			if rect.grow(30 if enemy.warden else 10).has_point(enemy.core()):
 				return
 	world.write(x,y,id)
 	game.sound.terrain("lay",id,Planet.center(tile))
@@ -276,8 +276,12 @@ func shoot(aim: Vector2) -> void:
 		dir = Vector2(pilot.facing,0)
 	pilot.facing = 1 if dir.x > 0 else -1
 	if gun.flags & Inventory.LASER:
+		var targets := _hostiles(origin,gun.reach+58)
+		if gun.flags & Inventory.SEEK:
+			# Reacquire on every pulse. A narrow cone preserves deliberate manual aim.
+			dir = _lock_direction(origin,dir,targets,gun.reach,.9063,false)
 		var end := _trace(origin,dir,gun.reach,gun.flags & Inventory.PHASE)
-		for foe in _hostiles(origin,gun.reach+16):
+		for foe in targets:
 			if _contact(foe,origin,end):
 				_hit(foe,dir,gun.damage,gun.hue)
 		game.shots.append({"id":id,"from":origin,"pos":end,"life":.135})
@@ -323,36 +327,72 @@ func _trace(origin: Vector2, dir: Vector2, length: float, phase: int) -> Vector2
 func _contact(foe: Foe, start: Vector2, end: Vector2) -> bool:
 	if foe.hp<=0 or start==end:
 		return false
+	if foe.warden:
+		var size := Vector2(58 if foe.exposed else 50,35)
+		var a := (start-foe.core())/size
+		var b := (end-foe.core())/size
+		return Geometry2D.get_closest_point_to_segment(Vector2.ZERO,a,b).length_squared()<=1
 	var closest := Geometry2D.get_closest_point_to_segment(foe.core(),start,end)
 	return closest.distance_squared_to(foe.core()) < 16*16
 
-func _steer(s: Dictionary, candidates: Array[Foe], dt: float) -> void:
-	var best := 245.0*245.0
-	var heading: Vector2 = s.dir
+func _lock_direction(origin: Vector2, aim: Vector2, candidates: Array[Foe], reach: float, min_dot: float, phase: bool) -> Vector2:
+	var best := reach*reach
+	var heading := aim
 	for foe in candidates:
-		var delta: Vector2 = foe.core()-s.pos
+		var delta: Vector2 = foe.core()-origin
 		var d := delta.length_squared()
-		if foe.hp<=0 or d>=best or d<1 or delta.normalized().dot(s.dir)<.2:
+		if foe.hp<=0 or d>=best or d<1 or delta.normalized().dot(aim)<min_dot:
 			continue
-		if not _trace(s.pos,delta.normalized(),delta.length(),0).is_equal_approx(foe.core()):
+		if not phase and not _trace(origin,delta.normalized(),delta.length(),0).is_equal_approx(foe.core()):
 			continue
 		heading = delta.normalized()
 		best = d
+	return heading
+
+func _steer(s: Dictionary, candidates: Array[Foe], dt: float) -> void:
+	var phase := bool(Inventory.GUNS[s.id].flags & Inventory.PHASE)
+	var heading := _lock_direction(s.pos,s.dir,candidates,245,.2,phase)
 	s.dir = s.dir.rotated(clampf(s.dir.angle_to(heading),-6.5*dt,6.5*dt))
 
 func _hit(enemy: Foe, dir: Vector2, damage: int, hue: Color) -> void:
 	enemy.hp -= damage
-	game.sound.play(("ray_" if enemy.flying else "shell_") + ("fall" if enemy.hp<=0 else "wound"),enemy.core())
-	enemy.velocity = dir*168
+	if enemy.warden:
+		if enemy.hit_time<.39:
+			game.sound.play("warden_hit",enemy.core(),-1,.9 if enemy.exposed else 1.1)
+		enemy.hit_amount = damage+(enemy.hit_amount if enemy.hit_time>.38 else 0)
+		enemy.hit_time = .46
+		enemy.impact = -dir*30
+		game.burst(enemy.core()+enemy.impact,Color("fffab4"),10,110)
+		if not enemy.exposed and enemy.hp>0 and enemy.hp*2<=enemy.max_hp:
+			enemy.exposed = true
+			enemy.warning = false
+			enemy.cooldown = 2.8
+			enemy.velocity = Vector2.ZERO
+			game.sound.play("warden_split",enemy.core(),0)
+			game.burst(enemy.core(),Color("ff6852"),44,170)
+			game.note(tr("WARDEN_FAN"),2.4)
+	else:
+		game.sound.play(("ray_" if enemy.flying else "shell_") + ("fall" if enemy.hp<=0 else "wound"),enemy.core())
+		enemy.velocity = dir*168
+		game.burst(enemy.core(),hue,4,55)
 	enemy.flash = .13
-	game.burst(enemy.core(),hue,4,55)
 	if enemy.hp>0:
 		return
-	world.defeated[enemy.index] = true
+	if enemy.warden:
+		game.warden = null
+		game.foes.erase(enemy)
+		game.burst(enemy.core(),Color("ffb85e"),46,120)
+		enemy.queue_free()
+		game.drop_prize(enemy.core())
+		return
+	if enemy.rain_only:
+		game.rain_foe = null
+	else:
+		world.defeated[enemy.index] = true
 	game.burst(enemy.core(),Color("ff8661"),15,78)
 	game.foes.erase(enemy)
 	var item: int = [Inventory.CARAPACE,Inventory.FEELER,Inventory.ELECTROCYTE][enemy.species]
-	var amount := 1+floori(enemy.depth_rank/2.0)
+	var amount := 3 if enemy.rain_only else 1+floori(enemy.depth_rank/2.0)
 	bag.counts[11] += 1
 	bag.counts[item] += amount
 	game.note(tr("FOE_LOOT").format({"item":tr(Inventory.NAMES[item]),"amount":amount}))

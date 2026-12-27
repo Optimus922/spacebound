@@ -17,3 +17,4 @@ surf.ogg 海浪；splash.wav 入水；bubbles.wav 发光水母补氧。
 
 制作工具：Python、NumPy、FFmpeg (libvorbis)。游戏运行时由 Godot 播放成品。
 本文件记录制作来源，不是对游戏、代码或音频的单独再许可。
+warden_hit.wav、warden_split.wav、warden_fire.wav：tools/warden.py 使用数学振荡器、衰减包络及固定种子噪声合成的撞击、裂壳与发射音，无外部采样。

@@ -10,7 +10,7 @@ Tidewake-Arsenal.app 从遗迹开始，自带足够制作所有武器的原料�
 1. 靠近宝箱按 E，回车装备新枪，或选择稍后装备。M 打开地图，Z 切换到局部查看箱子。
 2. 按 G 查看配方和材料来源。甲兽、飞鳐、电鳗分别掉硬甲片、感应须和电鳗囊。
 3. 尝试用 4 铜、5 赤杉木和 2 硬甲片做第一把霰弹枪。按 Q 换枪，按 2 取枪，按住左键射击。
-4. 深层遗物箱有机会开出散射追踪的星群蜂巢炮、穿墙激光的断层光矛。重复枪自动回收为 5 潮晶。
+4. 正式模式修复信标、解码霁潮星三舱、同步星核，再按 E 挑战守望者，击败后靠近金色宝箱按 E 开启，解锁四把组合枪的制作与深层箱掉落。重复枪自动回收为 5 潮晶。
 Open Tidewake-Arsenal.app to try all recipes. E opens a chest, Enter equips, G opens the armory,
 Q cycles owned guns and 2 draws your weapon. Hold left click to fire. Use M and Z to locate caches.
 
@@ -81,7 +81,8 @@ F                      使用急救包，恢复 40 生命
 B / Tab / C / I         背包与制作，用鼠标或方向键及回车操作
 M / 地图内 Z 或滚轮     星球地图 / 缩放；悬停可读矿物、群落和信号舱信息
 L / H                  切换语言 / 开关新手引导
-Esc                    暂停、返回；菜单里可切换震动或新建世界
+Y / U / J              切换小地图、地区、任务  /  Toggle minimap, area, quest
+Esc                    暂停、返回；菜单里可开启镜头震动（默认关闭）或新建世界
 F5 / F11               保存进度 / 切换全屏
 
 提示
@@ -95,3 +96,7 @@ Mac 存档：~/Library/Application Support/Godot/app_userdata/Tidewake/tidewake_
 备份：同目录下的 tidewake_01.sav.bak
 音量：同目录下的 tidewake_mix.cfg
 notices 目录包含原创声音来源、Godot 与字体的许可及第三方声明。
+
+
+其他星核 Boss：弦霜星完成音叉和星核后挑战霜冠巡礼者；澜汐星完成海底站和星核后挑战沉盐吞潮者。击败后追踪金色小地图标记，靠近本星 Boss 宝箱按 E 开启。
+Other core bosses: complete the three forks and core on Frost, or the three domes and core on Thalune. Defeat the boss, follow the gold minimap marker and press E at the local chest.

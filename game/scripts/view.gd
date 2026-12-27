@@ -302,6 +302,43 @@ func _walls() -> void:
 			if planet.solid(x,y-1):
 				draw_rect(Rect2(p,Vector2(16,5)),Color(INK,.4))
 
+# Original basalt coffer; the same seal opens in the reward panel.
+static func coffer(canvas: CanvasItem, p: Vector2, opened: bool) -> void:
+	var gold := Color("ffb449")
+	var rim := Color("49233c")
+	var lid := p-Vector2(0,8 if opened else 0)
+	canvas.draw_rect(Rect2(p-Vector2(19,20),Vector2(38,20)),Color("15132b"))
+	canvas.draw_rect(Rect2(p-Vector2(17,17),Vector2(34,14)),rim)
+	canvas.draw_rect(Rect2(lid-Vector2(19,25),Vector2(38,10)),Color("211629"))
+	canvas.draw_rect(Rect2(lid-Vector2(15,28),Vector2(30,10)),rim)
+	canvas.draw_rect(Rect2(lid-Vector2(14,26),Vector2(28,3)),gold)
+	canvas.draw_rect(Rect2(p-Vector2(18,18),Vector2(36,3)),Color("fffac0") if opened else gold)
+	for side in [-1,1]:
+		canvas.draw_rect(Rect2(p+Vector2(side*14-2,-15),Vector2(4,13)),gold)
+		canvas.draw_rect(Rect2(lid+Vector2(side*14-2,-25),Vector2(4,8)),Color("fa6844"))
+	var center := p-Vector2(0,15)
+	for r in [9,7,4]:
+		canvas.draw_colored_polygon(PackedVector2Array([center+Vector2.UP*r,center+Vector2.RIGHT*r,center+Vector2.DOWN*r,center+Vector2.LEFT*r]),rim if r==9 else gold if r==7 else Color("fffac0"))
+
+func _prize() -> void:
+	if planet.prize==Vector2i.ZERO:
+		return
+	var t: float = 1.0-game.prize_fall/.9
+	var p: Vector2 = game.prize_start.lerp(game.prize_floor(),t)-cam
+	p.y -= 124*t*(1-t)
+	p = p.round()
+	if not Rect2(-30,-10,700,460).has_point(p):
+		return
+	_glow(p-Vector2(0,16),60,GOLD,.52+.12*sin(clock*4))
+	if t>=1:
+		for i in 10:
+			var age := fposmod(clock*.65+i*.31,1)
+			draw_rect(Rect2(p+Vector2(sin(i*14.0)*17,-16-age*55),Vector2(2,3)),Color(GOLD,1-age))
+		var tip := p-Vector2(0,38+roundf(sin(clock*4)*3))
+		for side in [-1,1]:
+			draw_line(tip,tip+Vector2(6*side,-6),GOLD,3)
+	coffer(self,p,false)
+
 func _caches() -> void:
 	for point in visible_caches:
 		var entry: Dictionary = planet.caches[point]
@@ -431,12 +468,71 @@ func _terrain() -> void:
 			if not planet.solid(x,y+1):
 				draw_rect(Rect2(p.x,p.y+14,16,2),Color(.04,.03,.12,.62))
 
+const WARDEN = preload("res://art/warden.png")
+const SENTINELS = preload("res://art/sentinels.png")
+
+func _draw_sentinel(foe: Foe) -> void:
+	if not foe.sentinel:
+		return
+	var at := (foe.core()-cam).round()
+	var frame := (0 if foe.boss_kind==Planet.ICE else 2)+(1 if foe.exposed else 0)
+	var tint := Color.WHITE.lerp(Color(2.0,1.7,1.5),foe.flash/.13)
+	draw_texture_rect_region(SENTINELS,Rect2(at-Vector2(80,56),Vector2(160,112)),Rect2(frame*160,0,160,112),tint)
+	foe.sentinel.draw(self,cam,foe)
+
+func _draw_warden(foe: Foe) -> void:
+	var at := (foe.core()-cam).round()
+	var hot := Color("ff4761") if foe.exposed else GOLD
+	if foe.warning:
+		if foe.exposed:
+			for ray in foe.fan():
+				draw_dashed_line(at,at+ray*1.5,Color("ff956b"),2,5)
+		else:
+			draw_dashed_line(at,at+foe.charge*.55,GOLD,4,9)
+	_glow(at,88,hot,.62)
+	var rise := roundf(3*sin(foe.elapsed*5))
+	for side in [-1,1]:
+		var vent := at+Vector2(side*33,18)
+		var jet := vent+Vector2(side*9,21+rise)
+		draw_line(vent,jet,hot,5)
+		draw_line(vent,jet-Vector2(0,5),Color("fff0ae"),2)
+	var tint := Color.WHITE.lerp(Color(2.1,1.8,1.6),foe.flash/.13)
+	draw_texture_rect_region(WARDEN,Rect2(at-Vector2(72,46),Vector2(144,96)),Rect2(144 if foe.exposed else 0,0,144,96),tint)
+	if foe.exposed:
+		for i in 3:
+			var shard := at+Vector2.RIGHT.rotated(foe.elapsed*2+i*TAU/3)*42
+			draw_rect(Rect2(shard.round()-Vector2(3,3),Vector2(6,6)),hot)
+	if foe.flash>0:
+		var strike := at+foe.impact
+		var radius := 22-foe.flash*112
+		draw_circle(strike,radius,Color.WHITE,false,2)
+		for i in 6:
+			var v := Vector2.RIGHT.rotated(i*TAU/6+.3)
+			draw_line(strike+v*radius,strike+v*(radius+9),GOLD,2)
+
 func _actors() -> void:
+	if game.warden:
+		for bolt in game.warden.bolts:
+			var pos2: Vector2 = (bolt.pos-cam).round()
+			draw_line(pos2-bolt.v*.1,pos2,Color("e33c57"),6)
+			draw_circle(pos2,6,Color("ff8548"))
+			draw_circle(pos2,3,Color("fffbb6"))
 	for foe: Foe in game.foes:
 		var p := foe.position - cam
 		if not Rect2(-36,-36,712,440).has_point(p):
 			continue
 		var tint := Color(2.9, 2.9, 2.9) if foe.flash > 0 else Color.WHITE
+		if foe.warden:
+			if foe.sentinel:
+				_draw_sentinel(foe)
+			else:
+				_draw_warden(foe)
+			continue
+		if foe.rain_only:
+			tint = Color("80efef") if foe.flash<=0 else tint
+			for side in [-1,1]:
+				var tail := p+Vector2(side*8,-8)
+				draw_line(tail,tail+Vector2(side*5+4*sin(clock*5),19),CYAN,2)
 		if foe.depth_rank>0 and foe.flash<=0:
 			tint = Color.WHITE.lerp(Color("8aefff" if planet.frost else "ff7550"),foe.depth_rank*.12)
 			for i in foe.depth_rank:
@@ -533,13 +629,13 @@ func _weather() -> void:
 	for x in range(first_x,last_x):
 		var roof := planet.roof(x,last_y)
 		roofs.append(360 if roof == -1 else int(roof*T-cam.y))
-	var shade := Color("a7edf6" if icy else "203663",force*(.09 if icy else .26))
+	# Nearby edges soften the rain curtain without leaking through a solid roof.
+	var exposure := PackedFloat32Array()
 	for i in roofs.size():
-		if roofs[i] > 0:
-			var x := (first_x+i)*T-cam.x
-			draw_rect(Rect2(x,0,T,roofs[i]),shade)
-			if game.sound.flash > 0:
-				draw_rect(Rect2(x,0,T,roofs[i]),Color(.84,.92,1,.21*game.sound.flash))
+		var light := 0.0
+		for j in range(-3,4):
+			light += (4-absi(j))*smoothstep(0,130,roofs[clampi(i+j,0,roofs.size()-1)])
+		exposure.append(light/16.0)
 	var gust := 12.0*sin(clock*.9)
 	for i in int(force*258)+(55 if icy else 0):
 		var speed := 34+i%43 if icy else 293+i%131
@@ -549,12 +645,13 @@ func _weather() -> void:
 		var col := floori((x+cam.x)/T)-first_x
 		if col<0 or col>=roofs.size() or y >= roofs[col]:
 			continue
+		var fade := exposure[col]*smoothstep(0,18,roofs[col]-y)*smoothstep(-90,20,horizon)
 		if icy:
-			draw_rect(Rect2(x,y,1+i%3,1+i%2),Color(.88,1,1,.51+.26*sin(i+clock)))
+			draw_rect(Rect2(x,y,1+i%3,1+i%2),Color(.88,1,1,fade*(.51+.26*sin(i+clock))))
 		else:
-			draw_line(Vector2(x+3,y-10),Vector2(x,y),Color(.73,.89,1,.28+.07*(i%5)))
+			draw_line(Vector2(x+3,y-10),Vector2(x,y),Color(.73,.89,1,fade*(.28+.07*(i%5))))
 			if roofs[col]-y <= 6:
-				draw_rect(Rect2(x-2,roofs[col]-2,5,1),Color(.7,.94,1,.7))
+				draw_rect(Rect2(x-2,roofs[col]-2,5,1),Color(.7,.94,1,.55*exposure[col]))
 
 func _draw() -> void:
 	if not planet:
@@ -565,6 +662,10 @@ func _draw() -> void:
 		_sky()
 	else:
 		draw_rect(Rect2(0,0,640,360),Color("0b0c21"))
+	var cover: float = smoothstep(-90,30,horizon)*game.storm()
+	if cover>0:
+		draw_rect(Rect2(0,0,640,360),Color("a7edf6" if planet.frost else "203663",cover*(.09 if planet.frost else .26)))
+		draw_rect(Rect2(0,0,640,360),Color(.84,.92,1,.06*cover*game.sound.flash))
 	_caves()
 	if last_y>=Planet.CORE_TOP:
 		_heart()
@@ -578,6 +679,7 @@ func _draw() -> void:
 	_caches()
 	_walls()
 	_terrain()
+	_prize()
 	_weather()
 	if game.menu != "intro":
 		_actors()

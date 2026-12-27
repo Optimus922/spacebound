@@ -53,6 +53,7 @@ var rows := H
 var mid := HOME
 var heritage := -1
 var attuned := false
+var prize := Vector2i.ZERO
 var world_seed: int
 var generation: int
 var biomes: Biomes
@@ -129,6 +130,8 @@ func write(x: int, y: int, id: int) -> void:
 func protected(x: int, y: int) -> bool:
 	if x <= 0 or x >= W - 1 or y >= H - 1 or y < 1:
 		return true
+	if prize!=Vector2i.ZERO and absi(x-prize.x)<=1 and y>=prize.y-3 and y<=prize.y:
+		return true
 	if not caches.is_empty():
 		for dx in range(-1,2):
 			for dy in 3:
@@ -172,6 +175,7 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	generation = revision
 	heritage = -1
 	attuned = false
+	prize = Vector2i.ZERO
 	cols = W if revision == GENERATOR else OLD_W
 	rows = H if revision == GENERATOR else OLD_H
 	mid = cols >> 1

@@ -40,10 +40,22 @@ const GUNS = [
 		"energy":22, "delay":.53, "speed":360, "reach":420, "pitch":1.11, "cost":{19:5,20:3,14:5,FEELER:5,CARAPACE:4}},
 	{"name":"GUN_RIFT", "info":"ARM_RIFT", "hue":Color("5bffdf"), "damage":99, "pellets":1, "flags":LASER|PHASE,
 		"energy":21, "delay":.43, "speed":0, "reach":520, "pitch":.61, "cost":{19:6,21:3,14:4,FEELER:3,ELECTROCYTE:5}},
+	{"name":"GUN_WISP", "info":"ARM_WISP", "hue":Color("f592ff"), "damage":64, "pellets":1, "flags":PHASE|SEEK,
+		"energy":16, "delay":.36, "speed":345, "reach":440, "pitch":.94, "cost":{18:6,19:3,20:2,FEELER:4,CARAPACE:3}},
+	{"name":"GUN_ORBIT", "info":"ARM_ORBIT", "hue":Color("73bcff"), "damage":68, "pellets":1, "flags":SEEK|LASER,
+		"energy":17, "delay":.34, "speed":0, "reach":480, "pitch":1.32, "cost":{17:6,19:4,21:2,FEELER:4,ELECTROCYTE:2}},
 ]
 const SOURCES = {4:"SRC_WOOD",14:"SRC_FRUIT",10:"SRC_COPPER",11:"SRC_TIDE",16:"SRC_IRON",17:"SRC_SILVER",
 	18:"SRC_COBALT",19:"SRC_TITANIUM",20:"SRC_EMBER",21:"SRC_RIME",CARAPACE:"SRC_SHELL",FEELER:"SRC_RAY",ELECTROCYTE:"SRC_EEL"}
-var weapons := [true,false,false,false,false,false,false]
+const Gear = preload("res://scripts/gear.gd")
+var gear := Gear.new()
+const FIRST_HYBRID = 5
+var hybrids := false
+
+func sealed(id: int) -> bool:
+	return id>=FIRST_HYBRID and not hybrids and not weapons[id]
+
+var weapons := [true,false,false,false,false,false,false,false,false]
 var equipped := 0
 var pick_width := 1
 var counts := PackedInt32Array([1, 1, 12, 8, 10, 5, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0])
@@ -99,7 +111,7 @@ func energy_cost(id: int, harmonic: bool) -> int:
 	return GUNS[id].energy - (3 if harmonic else 0)
 
 func can_forge(id: int) -> bool:
-	if id<0 or id>=GUNS.size() or weapons[id]:
+	if id<0 or id>=GUNS.size() or weapons[id] or sealed(id):
 		return false
 	var cost: Dictionary = GUNS[id].cost
 	for item: int in cost:
@@ -133,7 +145,11 @@ func contents(world: Planet, point: Vector2i) -> Dictionary:
 	var items := {ore:rng.randi_range(2,4)+tier, plant:rng.randi_range(1,3), part:rng.randi_range(1,2)+tier}
 	var weapon := 0
 	if rng.randf()<[.12,.22,.35][tier]+(.18 if cache.style else 0.0):
-		weapon = rng.randi_range(1+tier*2,2+tier*2)
+		weapon = rng.randi_range(1+tier*2,GUNS.size()-1 if tier==2 else 2+tier*2)
+	if weapon>=FIRST_HYBRID and not hybrids:
+		# Keep the material roll; a sealed relic pays crystals instead of a gun.
+		items[11] = items.get(11,0)+5
+		weapon = 0
 	return {"items":items,"weapon":weapon}
 
 func collect(world: Planet, point: Vector2i) -> Dictionary:

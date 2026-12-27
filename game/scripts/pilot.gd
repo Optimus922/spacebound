@@ -4,6 +4,7 @@ const Planet = preload("res://scripts/planet.gd")
 const SIZE = Vector2(17, 35)
 var facing := 1
 var hp := 100
+var gear := preload("res://scripts/gear.gd").new()
 var energy := 100.0
 var hurt_time := 0.0
 var coyote := 0.0
@@ -49,6 +50,9 @@ func spend(amount: float) -> bool:
 	regen_delay = .38
 	return true
 
+func contact_hit(amount: int, impulse: Vector2) -> bool:
+	return hit(maxi(1,roundi(amount*(100-gear.defense())*.01)),impulse)
+
 func hit(damage: int, impulse: Vector2) -> bool:
 	if hurt_time > 0:
 		return false
@@ -62,7 +66,7 @@ func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool, dive
 	hurt_time = maxf(0, hurt_time - dt)
 	regen_delay -= dt
 	if regen_delay <= 0:
-		energy = minf(100, energy + dt * 31)
+		energy = minf(100, energy + dt * (41 if gear.worn[3]==6 else 31))
 	if axis:
 		facing = signi(int(axis))
 	swimming = world.submerged(core())

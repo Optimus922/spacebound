@@ -11,6 +11,7 @@ const SaveData = preload("res://scripts/save.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Sound = preload("res://scripts/sound.gd")
 const Tuner = preload("res://scripts/tuner.gd")
+const Sentinel = preload("res://scripts/sentinel.gd")
 const Prologue = preload("res://scripts/prologue.gd")
 const FieldGuide = preload("res://scripts/field_guide.gd")
 const LANGUAGE_FILE = "user://tidewake_language.cfg"
@@ -19,6 +20,7 @@ var guide := FieldGuide.new()
 var intro_pending := false
 var prologue_demo := OS.has_feature("prologue_demo")
 var biome_demo := OS.has_feature("biome_demo")
+var gear_demo := OS.has_feature("gear_demo")
 var mining_demo := OS.has_feature("mining_demo")
 var arsenal_demo := OS.has_feature("arsenal_demo")
 var loot := {}
@@ -39,7 +41,15 @@ var pilot := Pilot.new()
 var foes: Array[Foe] = []
 var view := View.new()
 var elapsed := 0.0
-var shaking := true
+var panels := 1
+var shaking := false
+var prize_start := Vector2.ZERO
+var prize_fall := 0.0
+var warden: Foe
+var boss_kind := -1
+var rain_foe: Foe
+var last_rain_spawn := -1
+var trial_demo := OS.has_feature("trial_demo")
 var repaired := false
 var slot := 0
 var beam := false
@@ -78,6 +88,10 @@ func _ready() -> void:
 			biome_demo = true
 		if arg == "--mining":
 			mining_demo = true
+		if arg == "--trial":
+			trial_demo = true
+		if arg == "--gear":
+			gear_demo = true
 		if arg == "--arsenal":
 			arsenal_demo = true
 		if arg == "--ocean":
@@ -90,7 +104,7 @@ func _ready() -> void:
 			prologue_demo = true
 		if arg.begins_with("--lang="):
 			language = arg.trim_prefix("--lang=")
-	biome_demo = biome_demo or ocean_demo or arsenal_demo or mining_demo
+	biome_demo = biome_demo or ocean_demo or arsenal_demo or mining_demo or gear_demo or trial_demo
 	isolated = isolated or capture != "" or demo or prologue_demo or biome_demo
 	var cfg := ConfigFile.new()
 	if language.is_empty() and not isolated and cfg.load(LANGUAGE_FILE)==OK:
@@ -120,6 +134,11 @@ func _ready() -> void:
 		if ocean_demo:
 			pilot.position = Planet.ORIGIN
 			note(tr("DIVE_HINT"),7)
+	if gear_demo:
+		for piece: Dictionary in Inventory.Gear.ITEMS:
+			for item: int in piece.cost:
+				bag.counts[item] += piece.cost[item]
+		toast_time = 0
 	if mining_demo:
 		pilot.position = Planet.ORIGIN
 		for idx in [7,8]:
@@ -128,11 +147,21 @@ func _ready() -> void:
 					bag.counts[item] += Inventory.RECIPES[idx].cost[item]
 			bag.make(idx,true)
 		note(tr("MINE_DEMO"),8)
-	if arsenal_demo:
+	if trial_demo:
+		planet.opened.fill(true)
+		elapsed = 39
+		bag.weapons[2] = true
+		bag.equipped = 2
+		slot = 1
+		bag.counts[6] = 12
+		note(tr("TRIAL_DEMO"),10)
+	if arsenal_demo or trial_demo:
+		bag.hybrids = arsenal_demo
 		for gun: Dictionary in Inventory.GUNS:
 			for item: int in gun.cost:
 				bag.counts[item] += gun.cost[item]
 		slot = 1
+	if arsenal_demo:
 		pilot.hurt_time = 5
 		# Select a real bay with a weapon and a clear starting area.
 		for p: Vector2i in planet.caches:
@@ -149,6 +178,8 @@ func _ready() -> void:
 	add_child(view)
 	add_child(hud)
 	_bind_world()
+	if gear_demo:
+		show_menu("gear")
 	if intro_pending:
 		intro.begin(self,false)
 	if storage.blocked:
@@ -172,11 +203,15 @@ func cycle_language() -> void:
 			note(tr("LANG_ERROR"))
 
 func _bind_world() -> void:
+	pilot.gear = bag.gear
 	ground.build(planet,pilot.position)
 	for foe in foes:
 		remove_child(foe)
 		foe.queue_free()
 	foes.clear()
+	prize_fall = 0
+	warden = null
+	rain_foe = null
 	for i in planet.nests.size():
 		if planet.defeated.has(i):
 			continue
@@ -208,7 +243,11 @@ func storm_id() -> int:
 
 func storm() -> float:
 	var phase := fposmod(elapsed + (13.0 if planet.frost else 0.0),96.0)
-	return smoothstep(22,29,phase)*(1.0-smoothstep(45,54,phase))
+	# The saved clock and seed reconstruct each front without rolling during draw.
+	var roll := absi(hash(Vector2i(planet.world_seed,storm_id())))
+	var start := 8.0+roll%17
+	var stop := 43.0+(roll>>8)%37
+	return smoothstep(start,start+8,phase)*(1.0-smoothstep(stop,stop+12,phase))
 
 func depart() -> void:
 	if menu != "orbit" or not repaired or pilot.position.distance_to(Planet.LANDER) >= 58:
@@ -381,6 +420,8 @@ func _particles(dt: float) -> void:
 			dust.remove_at(i)
 
 func home() -> void:
+	_retreat(warden)
+	warden = null
 	sound.play("recall")
 	pilot.reset_dive()
 	pilot.position = Planet.ORIGIN
@@ -443,6 +484,13 @@ func nearby() -> Dictionary:
 	var heart := Planet.center(Planet.HEART)-Vector2(0,8)
 	if not planet.attuned and pos.distance_to(heart)<68:
 		return {"type":"heart","text":tr("HEART_LINK"),"at":heart-Vector2(0,162)}
+	if planet.prize!=Vector2i.ZERO and prize_fall<=0:
+		var lid := prize_floor()-Vector2(0,18)
+		var offset := lid-pilot.core()
+		if offset.length()<61 and (offset.length()<1 or work._trace(pilot.core(),offset.normalized(),offset.length(),0).is_equal_approx(lid)):
+			return {"type":"prize","text":tr("PRIZE_OPEN"),"at":lid-Vector2(0,61)}
+	if boss_ready() and pos.distance_to(heart)<68:
+		return {"type":"trial","text":tr("TRIAL_CALL"),"at":heart-Vector2(0,135)}
 	for i in planet.vaults.size():
 		var at := Planet.center(planet.vaults[i]) - Vector2(0,8)
 		if planet.ocean:
@@ -480,6 +528,40 @@ func interact() -> void:
 		note(tr("NO_OBJECT"))
 		return
 	match target.type:
+		"prize":
+			var at := prize_floor()
+			planet.prize = Vector2i.ZERO
+			bag.hybrids = true
+			var gun := 0
+			for id in range(Inventory.FIRST_HYBRID,Inventory.GUNS.size()):
+				if not bag.weapons[id]:
+					gun = id
+					bag.weapons[id] = true
+					break
+			loot = {"boss":true,"tier":2,"weapon":gun,"salvaged":false,"items":{20:6,19:4,11:8 if gun else 20}}
+			for item: int in loot.items:
+				bag.counts[item] += loot.items[item]
+			burst(at-Vector2(0,20),Color("ffd479"),42,110)
+			toast_time = 0
+			show_menu("loot")
+			sound.play("reward")
+			save_game()
+		"trial":
+			warden = Foe.new()
+			warden.start(-1,Vector3i(Planet.HOME+7,Planet.HEART.y-6,Foe.GLIDER),6)
+			warden.warden = true
+			boss_kind = planet.kind
+			if boss_kind==Planet.ICE or boss_kind==Planet.OCEAN:
+				warden.sentinel = Sentinel.new(boss_kind==Planet.ICE)
+			var body := warden.get_child(0) as CollisionShape2D
+			body.shape.radius = 30
+			warden.elapsed = 0
+			warden.max_hp = 1450 if boss_kind==Planet.FOREST else 1250 if boss_kind==Planet.ICE else 1350
+			warden.hp = warden.max_hp
+			foes.append(warden)
+			add_child(warden)
+			sound.play("ray_call",warden.core())
+			note(tr("TRIAL_DODGE"),3)
 		"cache":
 			loot = bag.collect(planet,target.id)
 			if loot.is_empty():
@@ -558,6 +640,11 @@ func interact() -> void:
 			save_game()
 
 func arm(id: int) -> void:
+	if bag.sealed(id):
+		var forest: Planet = planet
+		note(tr("PRIZE_DROP" if forest and forest.prize!=Vector2i.ZERO else "TRIAL_LOCK"))
+		sound.play("deny")
+		return
 	var forging: bool = not bag.weapons[id]
 	if not bag.equip(id):
 		sound.play("deny")
@@ -642,7 +729,7 @@ func _input(event: InputEvent) -> void:
 		fullscreen()
 	elif menu == "intro":
 		intro.input(self,key)
-	elif key == KEY_L and menu in ["","pause","bag","arsenal","loot"]:
+	elif key == KEY_L and menu in ["","pause","bag","arsenal","gear","loot"]:
 		cycle_language()
 	elif key == KEY_H and menu in ["","pause"]:
 		guide.toggle(self)
@@ -657,12 +744,16 @@ func _input(event: InputEvent) -> void:
 		_arrive()
 		toast_time = 0
 		show_menu("map")
-	elif key==KEY_G and menu in ["","bag","arsenal","loot"]:
+	elif key==KEY_V and menu in ["","bag","arsenal","gear"]:
+		show_menu("" if menu=="gear" else "gear")
+	elif key==KEY_G and menu in ["","bag","arsenal","gear","loot"]:
 		show_menu("" if menu=="arsenal" else "arsenal")
 	elif key==KEY_Q and menu=="":
 		cycle_gun()
-	elif key in [KEY_TAB, KEY_B, KEY_C, KEY_I] and menu in ["","bag","arsenal"]:
+	elif key in [KEY_TAB, KEY_B, KEY_C, KEY_I] and menu in ["","bag","arsenal","gear"]:
 		show_menu("" if menu=="bag" else "bag")
+	elif key in [KEY_Y,KEY_U,KEY_J] and menu=="":
+		panels ^= 1<<[KEY_Y,KEY_U,KEY_J].find(key)
 	elif key == KEY_M and menu in ["","map"]:
 		show_menu("map" if menu == "" else "")
 	elif menu != "":
@@ -734,6 +825,7 @@ func _physics_process(dt: float) -> void:
 	work.update(dt,(primary or click_left) and active,(secondary or click_right) and active,click_left)
 	click_left = false
 	click_right = false
+	_encounters(dt)
 	work.bullets(dt)
 	for foe in foes:
 		if foe.step(dt,pilot,sound,planet):
@@ -779,7 +871,7 @@ func _breathe(dt: float, was_swimming: bool) -> void:
 		pilot.oxygen = minf(100,pilot.oxygen+38*dt)
 		return
 	var before := pilot.oxygen
-	pilot.oxygen = maxf(0,before-dt*2.0)
+	pilot.oxygen = maxf(0,before-dt*bag.gear.air_rate())
 	if before>25 and pilot.oxygen<=25:
 		note(tr("LOW_AIR"),4)
 	if pilot.oxygen<=0 and pilot.hit(8,Vector2.UP*67):
@@ -799,7 +891,105 @@ func _exposure(dt: float) -> void:
 		pilot.regen_delay = 1.6
 		pilot.velocity.x *= .75
 	var damage := 20 if fluid==Planet.BRINE else 12 if cold else 28
-	if pilot.hit(damage>>1 if planet.attuned else damage,Vector2(0,-195)):
+	if pilot.hit(bag.gear.pool_damage(damage>>1 if planet.attuned else damage),Vector2(0,-195)):
 		sound.play("hurt")
 		note(tr("HAZARD_BRINE" if fluid==Planet.BRINE else "HAZARD_COLD" if cold else "HAZARD_HEAT"),1.2)
 		burst(pilot.core(),Color("7adaff" if cold else "ff783d"),12,48)
+
+func boss_ready() -> bool:
+	if planet.kind==Planet.FOREST:
+		return repaired and planet.attuned and planet.opened.count(true)==3 and not bag.hybrids and not warden and planet.prize==Vector2i.ZERO
+	# The first boss gates the hybrid arsenal. The later planetary bosses have
+	# their own trials and must remain available after that reward is claimed.
+	return planet.attuned and planet.opened.count(true)==3 and not warden and planet.prize==Vector2i.ZERO
+
+func trial_ready() -> bool:
+	return boss_ready()
+
+func _retreat(enemy: Foe) -> void:
+	if enemy:
+		foes.erase(enemy)
+		enemy.queue_free()
+
+func _encounters(dt := 0.0) -> void:
+	if prize_fall>0:
+		prize_fall = maxf(0,prize_fall-dt)
+		if prize_fall==0:
+			burst(prize_floor(),Color("ffbc55"),18,72)
+			sound.play("lay_metal",prize_floor(),-2,.78)
+	if warden and pilot.position.distance_to(Planet.center(Planet.HEART))>355:
+		_retreat(warden)
+		warden = null
+		note(tr("TRIAL_RETRY"))
+	if planet.kind!=Planet.FOREST:
+		return
+	var wet := storm()
+	if rain_foe and (wet<.18 or pilot.position.distance_to(rain_foe.position)>510):
+		_retreat(rain_foe)
+		rain_foe = null
+	if rain_foe or wet<.65 or last_rain_spawn==storm_id():
+		return
+	var cell := Planet.cell(pilot.core())
+	if abs(cell.y-planet.surface[cell.x])>6 or pilot.position.distance_to(Planet.ORIGIN)<260:
+		return
+	for side in [1,-1]:
+		var x: int = cell.x+side*8
+		if x<2 or x>=Planet.W-2:
+			continue
+		var y := mini(cell.y,planet.surface[x])-5
+		if y<3 or planet.roof(x,y)!=-1 or planet.roof(cell.x,cell.y)!=-1:
+			continue
+		rain_foe = Foe.new()
+		rain_foe.start(-2,Vector3i(x,y,Foe.GLIDER),planet.biome(x,y).level)
+		rain_foe.rain_only = true
+		rain_foe.max_hp = 85
+		rain_foe.hp = 85
+		foes.append(rain_foe)
+		add_child(rain_foe)
+		last_rain_spawn = storm_id()
+		note(tr("RAIN_HUNT"))
+		break
+
+func prize_floor() -> Vector2:
+	return Planet.center(planet.prize)-Vector2(0,8)
+
+func _prize_site(at: Vector2i, build: bool) -> bool:
+	for x in range(at.x-1,at.x+2):
+		for y in range(at.y-3,at.y):
+			if planet.at(x,y)!=Planet.AIR:
+				return false
+		if build:
+			if planet.at(x,at.y)!=Planet.AIR or planet.protected(x,at.y):
+				return false
+		elif not planet.solid(x,at.y):
+			return false
+	return not build or not pilot.bounds().intersects(Rect2(Vector2(at-Vector2i.RIGHT)*Planet.T,Vector2(48,16)))
+
+func drop_prize(origin: Vector2) -> void:
+	if planet.prize!=Vector2i.ZERO or bag.hybrids:
+		return
+	# Prefer a walkable ledge below the kill, then a new shelf in empty space.
+	var cell := Planet.cell(origin)
+	for build in [false,true]:
+		var best := INF
+		for x in range(maxi(2,cell.x-9),mini(Planet.W-2,cell.x+10)):
+			for y in range(maxi(Planet.CORE_TOP+3,cell.y+1),mini(Planet.POOL,cell.y+14)):
+				var tile := Vector2i(x,y)
+				var score := tile.distance_squared_to(cell+Vector2i(0,4))
+				if score<best and _prize_site(tile,build):
+					best = score
+					planet.prize = tile
+		if planet.prize!=Vector2i.ZERO:
+			if build:
+				for dx in [-1,0,1]:
+					planet.write(planet.prize.x+dx,planet.prize.y,Planet.ALLOY)
+				ground.refresh(planet.prize.y)
+			break
+	# Protected central floor remains accessible even after a kill over lava.
+	if planet.prize==Vector2i.ZERO:
+		planet.prize = Planet.HEART+Vector2i(2,0)
+	prize_start = origin
+	prize_fall = .9
+	sound.play("warden_split",origin,-4,.72)
+	note(tr("PRIZE_DROP"),3)
+	save_game()

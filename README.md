@@ -2,6 +2,26 @@
 
 原创 2D 像素探索沙盒，项目暂名。单人离线试玩版，基于 **0.2.0 双星回声** 新增序章「来自长夏的回声」、生物群落、深层探索、第三颗星球澜汐星、武器工坊与宝箱。
 
+**熔潮试炼**：正式模式中，修复霁潮星信标、解码三座地下信号舱，在 X 0、深度 371 米同步星核后，再按 E 挑战熔潮守望者。避开冲刺线，半血后甲壳展开，改为交替发射五枚和六枚扇形弹幕。远离平台或死亡可回来重试。击败后跟随金色标记，靠近守望者宝箱按 E 开启，获得一把未拥有的组合枪及材料。开箱后，四把组合枪才可在工坊制作或从未开启的深层遗物箱获得。此前开出组合枪的奖励改为额外 5 潮晶；旧档已有枪可继续用。镜头震动默认关闭，Esc 可以重新开启。
+
+`build/Tidewake-Trial.app` 或 `-- --trial`：独立雨天试玩，预置三舱进度、红棱激光枪和材料。远离着陆点，在露天地表寻找雨翎鳐；M → K 到星核，E 同步，再按 E 挑战。雨势随时间渐入渐出，每场雨翎鳐击杀可得 3 根感应须。
+
+In the campaign, repair the beacon, decode all three Breaktide pods, link the core at X 0 / 371 m and press E again. Defeat the Tide Warden and press E at its gold chest to unlock hybrid recipes and drops. In `Tidewake-Trial.app`, find a Rainfin outdoors away from spawn, then use M → K and press E twice. Camera shake defaults to off; toggle it with Esc.
+
+右上角按 Y / U / J 或点击地图、地区、任务独立切换。默认只显示 61 × 33 格小地图。白色为自己，红色为敌人，金色为首领，青色为无人机和补氧水母。点击图面打开大地图。
+
+Toggle the minimap, area and quest with Y / U / J. Click the minimap to expand. Dodge the Warden’s charge, then weave between alternating five- and six-shot volleys when the shell splits at half health.
+
+![守望者宝箱](preview/Prize.png)
+
+![小地图与两阶段战斗](preview/Warden.png)
+
+**防具试玩**：`build/Tidewake-Gear.app` 或 `-- --gear` 从临时装备面板开始，材料足够制作全部八件装备。正式模式按 V 或从背包进入。上下选择，回车制作并穿上，再按卸下；同槽自动替换，重新装备免费。铁壳全套接触减伤 40%，潜潮全套减伤 22% 并降低一半耗氧。饰品二选一：回流线圈在能量恢复时每秒多回 10 点，星核护符将星核液伤害减半，可与星核同步叠加。
+
+Open `Tidewake-Gear.app` for a temporary run with supplies. Press V for gear, use the arrows to select and Enter to craft, equip or remove. Iron grants 40% contact resistance. Dive grants 22% and halves oxygen use. Equip one charm for faster energy recovery or protection from core pools.
+
+![装备面板](preview/Gear.png)
+
 **采掘试玩**：打开 `build/Tidewake-Mining.app` 或使用 `-- --mining`，自带相位镐。选中 `1`，按住左键挖矿；按 `X` 或点击快捷栏左侧的网格切换范围。2×2 对准格线交点，3×3 对准中心格。青色小格是本次会挖掉的地块，一轮按最硬一格计时，每格分别入包。临时试玩不读写正式进度。
 
 Open `Tidewake-Mining.app` to try the phase pick without touching your save. Press `1` and hold left click to mine. Use `X` or click the grid beside the hotbar to switch sizes. Aim at a grid intersection for 2×2 and a tile center for 3×3. In the campaign, craft the alloy and phase picks with `B`.
@@ -12,10 +32,16 @@ Open `Tidewake-Mining.app` to try the phase pick without touching your save. Pre
 
 Open `Tidewake-Arsenal.app` for a temporary run with crafting supplies. Press `E` at the cache, `Enter` to equip, `G` to craft, `Q` to cycle guns, `2` to draw, and hold left click to fire. Use `M` then `Z` to see unopened caches on the local map.
 
+九把枪共用武器库。旧 v6 存档保留原有七把枪的解锁状态；新增两把在通过熔潮试炼后可从工坊制作或深层遗物箱获得。
+
+Veil Dart homes through rock and hits one foe. Orbit Ray locks onto a visible enemy on each pulse and stops at walls. Rift Lance pierces walls and enemies in a straight line.
+
+![组合武器工坊](preview/Hybrids.png)
+
 ![遗迹、开箱与组合武器配方](preview/Arsenal.png)
 
 - 正式模式下，先用离子枪击败甲兽，再用 4 铜、5 赤杉木和 2 硬甲片制造绽火霰弹枪。飞鳐掉感应须，电鳗掉电鳗囊，深层怪物掉更多材料。伐木、采果和采矿提供其他原料。
-- 红棱激光枪贯穿沿线敌人，逐风追踪枪锁定前方可见目标，幽径相位枪穿过岩层。星群蜂巢炮先散射再追踪，断层光矛的激光可穿墙。弦霜星三座音叉全部校准后，每次开火节省 3 点能量。
+- 红棱激光枪贯穿沿线敌人，逐风追踪枪锁定前方可见目标，幽径相位枪穿过岩层。星群蜂巢炮先散射再追踪，断层光矛的激光可穿墙。幽潮猎针会隔墙追踪，命中首个敌人后消失。巡星光束每发锁定准星左右约 25° 内最近的可见敌人，贯穿沿线敌人，遇墙停止。弦霜星三座音叉全部校准后，每次开火节省 3 点能量。
 - `M` 局部地图标出未开箱的位置，悬停查看坐标和类型。野外物资箱、勘探武器箱、深层遗物箱都有材料，分别有机会开出基础、进阶、组合枪。遗迹比同级野外箱更容易开出成品，重复枪回收为 5 枚潮晶。每箱限领一次，独立于剧情设施。
 
 **海洋试玩**：打开 `build/Tidewake-Ocean.app` 或在 Godot 启动参数中追加 `-- --ocean`。从码头右侧入海，`A/D` 游动，`W` 或空格上浮，`S` 下潜。氧气可用约 50 秒，浮到水面、靠近粉色水母或进入海底站可以补氧。避开追击的鳗鱼，从天窗或侧门进入建筑，游到中央按 `E`。三站联网后解锁循环呼吸。试玩地图中按 `1`、`2`、`3` 可直达三站；退出清空试玩进度。
@@ -149,6 +175,16 @@ ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1280:720:flags=neighbor -pix_fmt y
 3fbe2c0e2dec9d537ab9ec97bcf8da91dcf23357fc51f67092dd068d839290a8  Godot_v4.6.3-stable_export_templates.tpz
 2d13900c20b57a01c00eea13b1f050a96a3392d1db7fbf2b1b6b8aee59ca7859  fusion-pixel-font-12px-monospaced-ttf-v2026.11.10.zip
 ```
+
+
+其他星球的星核 Boss：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段转为旋转光束，颜色从青白改成橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。第一阶段收缩漩涡环并牵引玩家，第二阶段保留环形缺口，玩家要穿过缺口躲避水压切线，颜色从碧绿改成珊红。两者击败后都掉落独立 Boss 宝箱，宝箱位置按各星球分别保存。
+
+Other core bosses: the Rime Crown seals the arena with timed ice columns, then becomes a rotating beam in phase two. The Brine Maw pulls the player into a shrinking vortex ring, then leaves moving gaps in the ring. Both drop their own persistent boss chest.
+
+
+**三颗星球的最终 Boss**：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段改为旋转光束，颜色从青白切到橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。第一阶段收缩漩涡环并牵引玩家，第二阶段改为带缺口的环形水压切线，颜色从碧绿切到珊红。两颗星球的 Boss 都会在击败后掉落本星独立宝箱，靠近按 `E` 开箱领取。
+
+The Rime Crown uses timed ice columns, then a rotating beam after its shell changes from cyan-white to amber. The Brine Maw pulls the player into a shrinking vortex, then leaves moving gaps in a coral-red pressure ring. Each boss drops a persistent local chest.
 
 ## 后续里程碑
 
