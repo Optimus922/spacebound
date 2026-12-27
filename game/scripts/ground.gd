@@ -4,31 +4,42 @@ const Planet = preload("res://scripts/planet.gd")
 var planet: Planet
 var rows: Array[StaticBody2D] = []
 var boxes := {}
+var window := Rect2i()
 
-func build(world: Planet) -> void:
+func build(world: Planet, position_px: Vector2) -> void:
 	planet = world
-	if not rows.is_empty():
+	if rows.is_empty():
 		for y in Planet.H:
-			refresh(y)
-		return
-	for y in Planet.H:
-		var row := StaticBody2D.new()
-		add_child(row)
-		row.position.y = (y + .5) * Planet.T
-		rows.append(row)
+			var row := StaticBody2D.new()
+			add_child(row)
+			row.position.y = (y + .5) * Planet.T
+			rows.append(row)
+	follow(position_px,true)
+
+func follow(position_px: Vector2, force := false) -> void:
+	var tile := Planet.cell(position_px)
+	if not force and window.has_point(tile):
+		var offset := (tile-window.get_center()).abs()
+		if offset.x<16 and offset.y<12:
+			return
+	for y in range(maxi(0,window.position.y),mini(window.end.y,Planet.H)):
+		PhysicsServer2D.body_clear_shapes(rows[y].get_rid())
+	window = Rect2i(tile-Vector2i(64,52),Vector2i(129,105))
+	for y in range(maxi(0,window.position.y),mini(window.end.y,Planet.H)):
 		refresh(y)
 
 func refresh(y: int) -> void:
 	# Merge adjacent solids so the pilot never catches on internal tile edges.
 	var body := rows[y].get_rid()
 	PhysicsServer2D.body_clear_shapes(body)
-	var x := 0
-	while x < Planet.W:
+	var x := maxi(0,window.position.x)
+	var limit := mini(Planet.W,window.end.x)
+	while x < limit:
 		if not planet.solid(x, y):
 			x += 1
 			continue
 		var start := x
-		while x < Planet.W and planet.solid(x, y):
+		while x < limit and planet.solid(x, y):
 			x += 1
 		var span := x - start
 		if not boxes.has(span):

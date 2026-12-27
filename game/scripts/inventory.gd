@@ -1,23 +1,75 @@
 extends RefCounted
 
 const Planet = preload("res://scripts/planet.gd")
-const NAMES = ["脉冲镐", "离子枪", "沃土", "岩块", "赤杉木", "晶灯", "急救包", "弹射板",
-	"合金板", "舷窗", "铜矿", "潮晶", "共振芯", "喷射背包", "焰果", "透镜"]
+const NAMES = ["ITEM_PICK", "ITEM_RIFLE", "ITEM_SOIL", "ITEM_ROCK", "ITEM_WOOD", "ITEM_LAMP", "ITEM_MEDKIT", "ITEM_PAD",
+	"ITEM_PLATE", "ITEM_GLASS", "ITEM_COPPER", "ITEM_CRYSTAL", "ITEM_CORE", "ITEM_JET", "ITEM_FRUIT", "ITEM_LENS",
+	"ITEM_IRON", "ITEM_SILVER", "ITEM_COBALT", "ITEM_TITANIUM", "ITEM_EMBER", "ITEM_RIME", "ITEM_DRILL", "ITEM_PHASE",
+	"ITEM_CARAPACE", "ITEM_FEELER", "ITEM_ELECTROCYTE"]
 const TILES = [0, 0, Planet.EARTH, Planet.ROCK, Planet.WOOD, Planet.LAMP, 0,
 	Planet.PAD, Planet.ALLOY, Planet.GLASS]
 const RECIPES = [
-	{"id":12, "count":1, "cost":{10:6, 11:4}, "info":"潮汐信标的核心部件"},
-	{"id":5, "count":4, "cost":{11:1, 4:1}, "info":"照亮地下矿道"},
-	{"id":6, "count":2, "cost":{14:2}, "info":"恢复 40 点生命"},
-	{"id":7, "count":2, "cost":{10:2, 3:4}, "info":"踩踏后弹至高处"},
-	{"id":8, "count":8, "cost":{10:1, 3:3}, "info":"耐用的建筑板材"},
-	{"id":9, "count":6, "cost":{11:1, 3:2}, "info":"透光的建筑材料"},
-	{"id":13, "count":1, "cost":{10:8, 11:5, 15:1}, "info":"消耗能量滞空飞行"},
+	{"id":12, "count":1, "cost":{10:6, 11:4}, "info":"DESC_CORE"},
+	{"id":5, "count":4, "cost":{11:1, 4:1}, "info":"DESC_LAMP"},
+	{"id":6, "count":2, "cost":{14:2}, "info":"DESC_MEDKIT"},
+	{"id":7, "count":2, "cost":{10:2, 3:4}, "info":"DESC_PAD"},
+	{"id":8, "count":8, "cost":{10:1, 3:3}, "info":"DESC_PLATE"},
+	{"id":9, "count":6, "cost":{11:1, 3:2}, "info":"DESC_GLASS"},
+	{"id":13, "count":1, "cost":{10:8, 11:5, 15:1}, "info":"DESC_JET"},
+	{"id":22, "count":1, "cost":{16:6, 10:3}, "info":"DESC_DRILL"},
+	{"id":23, "count":1, "cost":{22:1, 18:6, 19:4}, "info":"DESC_PHASE"},
 ]
+# Item and weapon indices are persistent. Append new entries, never reorder.
+const CARAPACE = 24
+const FEELER = 25
+const ELECTROCYTE = 26
+const LASER = 1
+const SEEK = 2
+const PHASE = 4
+const GUNS = [
+	{"name":"ITEM_RIFLE", "info":"ARM_ION", "hue":Color("61eafb"), "damage":23, "pellets":1, "flags":0,
+		"energy":7, "delay":.17, "speed":485, "reach":403, "pitch":1.0, "cost":{}},
+	{"name":"GUN_BLOOM", "info":"ARM_BLOOM", "hue":Color("ffac55"), "damage":17, "pellets":5, "flags":0,
+		"energy":13, "delay":.42, "speed":430, "reach":240, "pitch":.72, "cost":{10:4,4:5,CARAPACE:2}},
+	{"name":"GUN_PRISM", "info":"ARM_PRISM", "hue":Color("ff6d8d"), "damage":53, "pellets":1, "flags":LASER,
+		"energy":14, "delay":.32, "speed":0, "reach":490, "pitch":1.46, "cost":{16:5,11:3,14:2,FEELER:2}},
+	{"name":"GUN_KITE", "info":"ARM_KITE", "hue":Color("77ff9e"), "damage":35, "pellets":1, "flags":SEEK,
+		"energy":9, "delay":.24, "speed":330, "reach":470, "pitch":1.2, "cost":{17:4,14:3,FEELER:3}},
+	{"name":"GUN_SHUNT", "info":"ARM_SHUNT", "hue":Color("bf95ff"), "damage":54, "pellets":1, "flags":PHASE,
+		"energy":12, "delay":.3, "speed":555, "reach":365, "pitch":.87, "cost":{18:5,11:6,4:8,CARAPACE:5}},
+	{"name":"GUN_FLOCK", "info":"ARM_FLOCK", "hue":Color("ffe67b"), "damage":26, "pellets":5, "flags":SEEK,
+		"energy":22, "delay":.53, "speed":360, "reach":420, "pitch":1.11, "cost":{19:5,20:3,14:5,FEELER:5,CARAPACE:4}},
+	{"name":"GUN_RIFT", "info":"ARM_RIFT", "hue":Color("5bffdf"), "damage":99, "pellets":1, "flags":LASER|PHASE,
+		"energy":21, "delay":.43, "speed":0, "reach":520, "pitch":.61, "cost":{19:6,21:3,14:4,FEELER:3,ELECTROCYTE:5}},
+]
+const SOURCES = {4:"SRC_WOOD",14:"SRC_FRUIT",10:"SRC_COPPER",11:"SRC_TIDE",16:"SRC_IRON",17:"SRC_SILVER",
+	18:"SRC_COBALT",19:"SRC_TITANIUM",20:"SRC_EMBER",21:"SRC_RIME",CARAPACE:"SRC_SHELL",FEELER:"SRC_RAY",ELECTROCYTE:"SRC_EEL"}
+var weapons := [true,false,false,false,false,false,false]
+var equipped := 0
+var pick_width := 1
 var counts := PackedInt32Array([1, 1, 12, 8, 10, 5, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0])
+
+func _init() -> void:
+	counts.resize(NAMES.size())
+
+static func pick_tier(items: PackedInt32Array) -> int:
+	return 2 if items[23] else 1 if items[22] else 0
+
+func tier() -> int:
+	return pick_tier(counts)
+
+func max_width() -> int:
+	return tier()+1
+
+func cycle_width() -> void:
+	pick_width = pick_width % max_width()+1
+
+func pick_id() -> int:
+	return 21+tier() if tier()>0 else 0
 
 func locked(idx: int, repaired: bool) -> bool:
 	var id: int = RECIPES[idx].id
+	if id >= 22:
+		return tier() >= id-21
 	return (id == 12 and repaired) or (id in [12,13] and counts[id] > 0)
 
 func can_make(idx: int, repaired: bool) -> bool:
@@ -36,4 +88,66 @@ func make(idx: int, repaired: bool) -> bool:
 	for id: int in recipe.cost:
 		counts[id] -= recipe.cost[id]
 	counts[recipe.id] += recipe.count
+	if recipe.id in [22,23]:
+		pick_width = max_width()
 	return true
+
+func label(id: int) -> String:
+	return GUNS[equipped].name if id==1 else NAMES[pick_id() if id==0 else id]
+
+func energy_cost(id: int, harmonic: bool) -> int:
+	return GUNS[id].energy - (3 if harmonic else 0)
+
+func can_forge(id: int) -> bool:
+	if id<0 or id>=GUNS.size() or weapons[id]:
+		return false
+	var cost: Dictionary = GUNS[id].cost
+	for item: int in cost:
+		if counts[item]<cost[item]:
+			return false
+	return true
+
+func equip(id: int) -> bool:
+	if id<0 or id>=GUNS.size():
+		return false
+	if not weapons[id]:
+		if not can_forge(id):
+			return false
+		var cost: Dictionary = GUNS[id].cost
+		for item: int in cost:
+			counts[item] -= cost[item]
+		weapons[id] = true
+	equipped = id
+	return true
+
+# Each site has its own roll: visiting other sites or reloading cannot change it.
+func contents(world: Planet, point: Vector2i) -> Dictionary:
+	var cache: Dictionary = world.caches[point]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world.world_seed ^ (point.x*1000003+point.y*9176)
+	var tier: int = cache.tier
+	var ores: Array = [[10,11,16],[16,17,18],[18,19,11 if world.ocean else 21 if world.frost else 20]][tier]
+	var ore: int = ores[rng.randi_range(0,2)]
+	var part: int = ELECTROCYTE if world.ocean else FEELER if world.frost else rng.randi_range(CARAPACE,FEELER)
+	var plant := 4 if rng.randf()<.4 else 14
+	var items := {ore:rng.randi_range(2,4)+tier, plant:rng.randi_range(1,3), part:rng.randi_range(1,2)+tier}
+	var weapon := 0
+	if rng.randf()<[.12,.22,.35][tier]+(.18 if cache.style else 0.0):
+		weapon = rng.randi_range(1+tier*2,2+tier*2)
+	return {"items":items,"weapon":weapon}
+
+func collect(world: Planet, point: Vector2i) -> Dictionary:
+	if not world.caches.has(point) or world.caches[point].opened:
+		return {}
+	var loot := contents(world,point)
+	world.caches[point].opened = true
+	loot.salvaged = false
+	if loot.weapon:
+		if weapons[loot.weapon]:
+			loot.salvaged = true
+			loot.items[11] = loot.items.get(11,0)+5
+		else:
+			weapons[loot.weapon] = true
+	for id: int in loot.items:
+		counts[id] += loot.items[id]
+	return loot

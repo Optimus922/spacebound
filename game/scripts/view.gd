@@ -3,6 +3,7 @@ extends Node2D
 const Planet = preload("res://scripts/planet.gd")
 const Pilot = preload("res://scripts/pilot.gd")
 const Foe = preload("res://scripts/foe.gd")
+const Biomes = preload("res://scripts/biomes.gd")
 const T = Planet.T
 const SKY = preload("res://art/sky.png")
 const PLANET = preload("res://art/planet.png")
@@ -20,6 +21,8 @@ const RELAY_ON = preload("res://art/relay_on.png")
 const VAULT = preload("res://art/vault.png")
 const CHEST = preload("res://art/chest.png")
 const CHEST_OPEN = preload("res://art/chest_open.png")
+const MINERALS = preload("res://art/minerals.png")
+const HEARTS = preload("res://art/hearts.png")
 const TILES = preload("res://art/tiles.png")
 const TUFTS = preload("res://art/tufts.png")
 const GRASS = preload("res://art/grass.png")
@@ -38,7 +41,18 @@ const ICE = [preload("res://art/ice_range0.png"), preload("res://art/ice_range1.
 	preload("res://art/ice_range2.png")]
 const RIME = preload("res://art/rime.png")
 const GEODE = preload("res://art/geode.png")
+const FLORA = preload("res://art/biome_flora.png")
+const LIPS = preload("res://art/biome_lips.png")
 const FORK = preload("res://art/fork.png")
+const SWIMMER = preload("res://art/swimmer.png")
+const MARINE = preload("res://art/sea_life.png")
+const DOMES = preload("res://art/sea_domes.png")
+const SHELF = preload("res://art/sea_shelf.png")
+const Inventory = preload("res://scripts/inventory.gd")
+const GUNS = preload("res://art/sidearms.png")
+const CASES = preload("res://art/caches.png")
+const BAYS = preload("res://art/salvage_bays.png")
+const GARDEN = preload("res://art/reef_garden.png")
 
 var game
 var planet: Planet
@@ -55,6 +69,7 @@ var first_y: int
 var last_x: int
 var last_y: int
 var darkness := ShaderMaterial.new()
+var visible_caches: Array[Vector2i] = []
 var lamps := PackedVector2Array()
 
 func _ready() -> void:
@@ -109,10 +124,33 @@ func tick(dt: float) -> void:
 			if count < 32 and planet.at(x, y) == Planet.LAMP:
 				lamps[count] = Planet.center(Vector2i(x, y)) - cam
 				count += 1
+	visible_caches.clear()
+	for point: Vector2i in planet.caches:
+		var p := Planet.center(point)-cam-Vector2(0,8)
+		if Rect2(-74,-4,788,464).has_point(p):
+			visible_caches.append(point)
+			if count<32 and not planet.caches[point].opened:
+				lamps[count] = p-Vector2(0,24)
+				count += 1
+	# Reserve the first light slots for built lamps. Exposed seams give off a faint pulse.
+	var glow_count := 0
+	if planet.generation:
+		for x in range(first_x,last_x):
+			for y in range(first_y,last_y):
+				if count >= 32 or glow_count >= 6:
+					break
+				if planet.at(x,y)==Planet.CRYSTAL and not planet.solid(x,y-1) and y>planet.surface[x]+6:
+					lamps[count] = Planet.center(Vector2i(x,y))-cam
+					count += 1
+					glow_count += 1
 	darkness.set_shader_parameter("night", night)
+	darkness.set_shader_parameter("core_light",smoothstep(Planet.CORE_TOP-6,Planet.CORE_TOP+8,pilot.position.y/T))
 	darkness.set_shader_parameter("pilot", pilot.core() - cam)
-	darkness.set_shader_parameter("horizon", horizon)
+	var column := clampi(Planet.cell(pilot.position).x,0,Planet.W-1)
+	var ground := planet.surface[column]*T-cam.y
+	darkness.set_shader_parameter("horizon",ground if planet.generation else horizon)
 	darkness.set_shader_parameter("lamp_count", count)
+	darkness.set_shader_parameter("glow_count", glow_count)
 	darkness.set_shader_parameter("lamps", lamps)
 	queue_redraw()
 
@@ -175,7 +213,12 @@ func _caves() -> void:
 			if id != Planet.AIR and id != Planet.LAMP:
 				continue
 			var p := Vector2(x * T, y * T) - cam
-			_tile(x + 8, y, 6, p, Color("767399"))
+			var shade := Color("767399")
+			if planet.generation:
+				var area := planet.biome(x,y)
+				if area.layer >= 2:
+					shade = Biomes.ACCENT[area.kind]*.95
+			_tile(x + 8, y, 6, p, shade)
 			if planet.solid(x, y-1):
 				draw_rect(Rect2(p,Vector2(16,5)), Color(0,0,.04,.34))
 			if planet.solid(x-1, y):
@@ -185,6 +228,8 @@ func _plants() -> void:
 	if planet.frost:
 		for x in range(first_x,last_x):
 			var y := planet.surface[x]
+			if planet.generation and planet.biome(x,y).kind != Biomes.SNOW:
+				continue
 			if abs(x-Planet.HOME)<14 or planet.at(x,y)!=Planet.EARTH or planet.solid(x,y-1):
 				continue
 			var k := posmod(x*37+x*x*3,41)
@@ -214,7 +259,37 @@ func _plants() -> void:
 			index = 12 + x % 4
 		elif abs(x-Planet.HOME) < 3 or (x % 4 == 0 and not planet.trees.has(x)):
 			index = x % 4
-		_sprite(TUFTS, p, Vector2(32,32), index)
+		var kind := planet.biome(x,y).kind
+		var tint := Color.WHITE
+		if planet.generation and not planet.herbs.has(x):
+			if kind == Biomes.HILL:
+				tint = Color(1.6,.6,1.43)
+			if kind == Biomes.TIDEWOOD:
+				tint = Color(.7,1,1.5)
+		_sprite(TUFTS, p, Vector2(32,32), index,1,tint)
+
+func _flora() -> void:
+	# Anchor silhouettes to actual exposed ground. They disappear when the floor is mined.
+	for x in range(first_x,last_x):
+		for y in range(first_y,last_y):
+			var id := planet.at(x,y)
+			if id not in [Planet.EARTH,Planet.ROCK,Planet.BASALT] or planet.solid(x,y-1):
+				continue
+			var area := planet.biome(x,y)
+			if area.layer==3 or area.kind in [Biomes.SNOW,Biomes.VALE] or planet.trees.has(x) or planet.herbs.has(x):
+				continue
+			var k := posmod(x*23+y*19+x*y+planet.world_seed,97)
+			if k % (3 if area.layer!=1 else 4) or not planet.clear_above(x,y):
+				continue
+			var p := Vector2(x*T+8,y*T)-cam
+			var size := 30 + k%32
+			if area.kind == Biomes.SPINE:
+				size += 52
+			if area.layer == 2:
+				size = mini(size,46)
+			var rect := Rect2(p.x-(size>>1),p.y-size,size,size)
+			_glow(p-Vector2(0,size*.48),size,Biomes.ACCENT[area.kind],.22+.07*sin(clock*2+x))
+			draw_texture_rect_region(FLORA,rect,Rect2(((k>>2)%3)*64,area.kind*64,64,64))
 
 func _walls() -> void:
 	for y in range(first_y,last_y):
@@ -227,14 +302,36 @@ func _walls() -> void:
 			if planet.solid(x,y-1):
 				draw_rect(Rect2(p,Vector2(16,5)),Color(INK,.4))
 
+func _caches() -> void:
+	for point in visible_caches:
+		var entry: Dictionary = planet.caches[point]
+		var p := Planet.center(point)-cam-Vector2(0,8)
+		if entry.style:
+			draw_texture_rect_region(BAYS,Rect2(p-Vector2(72,96),Vector2(144,96)),Rect2((entry.style-1)*144,0,144,96))
+			_glow(p-Vector2(0,66),38,CYAN if entry.style==1 else GOLD,.35)
+		if entry.opened and not planet.solid(point.x,point.y):
+			continue
+		var frame: int = entry.tier*2+int(entry.opened)
+		draw_texture_rect_region(CASES,Rect2(p-Vector2(20,34),Vector2(40,34)),Rect2(frame*40,0,40,34))
+		if not entry.opened:
+			var c: Color = Planet.CACHE_COLORS[entry.tier]
+			_glow(p-Vector2(0,18),44,c,.39+.12*sin(clock*4))
+			var marker := p-Vector2(0,36+roundf(2*sin(clock*4)))
+			for side in [-1,1]:
+				draw_line(marker,marker+Vector2(5*side,-5),INK,4)
+				draw_line(marker,marker+Vector2(5*side,-5),c,2)
+
 func _stations() -> void:
 	var ship := Planet.LANDER - cam
-	if ship.x > -80 and ship.x < 720 and ship.y > 0:
+	if game.menu != "intro" and ship.x > -80 and ship.x < 720 and ship.y > 0:
 		draw_texture(LANDER, ship - Vector2(68,88))
 		_glow(ship - Vector2(17,85), 12, Color("ff6241"), .46 + .4 * sin(clock * 5))
 		_glow(ship - Vector2(4,47), 17, GOLD, .32)
 		_glow(ship - Vector2(64,40), 14, CYAN, .4)
 	var b := Planet.BEACON - cam
+	if planet.ocean:
+		_domes()
+		return
 	if not planet.frost and b.x > -50 and b.x < 690 and b.y > 0:
 		if game.repaired:
 			var p := b - Vector2(0, 76)
@@ -285,6 +382,14 @@ func _terrain() -> void:
 			if id == Planet.AIR:
 				continue
 			var p := Vector2(x*T,y*T) - cam
+			if id>=Planet.MAGMA:
+				_liquid(x,y,p)
+				continue
+			if id>=Planet.IRON:
+				draw_texture_rect_region(MINERALS,Rect2(p,Vector2(16,16)),Rect2(((x*7+y)%12)*16,(id-Planet.IRON)*16,16,16))
+				if id>=Planet.EMBER:
+					_glow(p+Vector2(8,8),23,Planet.ORE_COLORS[id-Planet.IRON],.31)
+				continue
 			if id == Planet.LAMP:
 				draw_texture_rect_region(ITEMS,Rect2(p.x-1,p.y-1,18,18),Rect2(120,0,24,24))
 				_glow(p+Vector2(8,8),44,CYAN,.45)
@@ -296,14 +401,26 @@ func _terrain() -> void:
 			var tint := Color.WHITE.lerp(Color("666299"),depth)
 			if id in [Planet.COPPER,Planet.CRYSTAL] or id >= Planet.ALLOY:
 				tint = Color.WHITE
-			if planet.frost and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+			var kind := planet.biome(x,y).kind
+			var local := planet.generation and kind not in [Biomes.SNOW,Biomes.VALE]
+			if planet.ocean and id==Planet.EARTH:
+				_tile(x,y,id,p,Color(1.75,2.15,1.95)*tint)
+			elif local and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+				var accent: Color = Biomes.ACCENT[kind]
+				tint *= Color.WHITE.lerp(accent,.68) * (1.38 if id==Planet.EARTH else 1.65)
+				_tile(x,y,Planet.ROCK if id==Planet.EARTH else id,p,tint)
+			elif planet.frost and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
 				_tile(x,y,Planet.ROCK if id==Planet.EARTH else id,p,Color(.63,1.06,1.32)*tint)
 			else:
 				_tile(x,y,id,p,tint)
 			if id == Planet.CRYSTAL:
 				_glow(p + Vector2(8,8), 22, CYAN, .26 + sin(clock * 3 + x) * .09)
 			if planet.at(x,y-1) in [Planet.AIR,Planet.LAMP]:
-				if id == Planet.EARTH and planet.frost:
+				if planet.ocean and id==Planet.EARTH:
+					draw_rect(Rect2(p,Vector2(16,2)),Color("ffdc9d"))
+				elif local and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+					draw_texture_rect_region(LIPS,Rect2(p,Vector2(16,16)),Rect2((x*7%8)*16,(kind if kind<16 else 11 if planet.frost else 6)*16,16,16))
+				elif id == Planet.EARTH and planet.frost:
 					draw_texture_rect_region(RIME,Rect2(p,Vector2(16,16)),Rect2((x*7%12)*16,0,16,16))
 				elif id == Planet.EARTH and y <= planet.surface[x]+1:
 					draw_texture_rect_region(GRASS,Rect2(p.x,p.y-8,16,24),Rect2((x*7%16)*16,0,16,24))
@@ -320,13 +437,19 @@ func _actors() -> void:
 		if not Rect2(-36,-36,712,440).has_point(p):
 			continue
 		var tint := Color(2.9, 2.9, 2.9) if foe.flash > 0 else Color.WHITE
-		if foe.flying:
+		if foe.depth_rank>0 and foe.flash<=0:
+			tint = Color.WHITE.lerp(Color("8aefff" if planet.frost else "ff7550"),foe.depth_rank*.12)
+			for i in foe.depth_rank:
+				draw_rect(Rect2(p.x+i*4-foe.depth_rank*2,p.y-38,3,2),CYAN if planet.frost else GOLD)
+		if foe.species>=Foe.EEL:
+			_sea_creature(foe,p,tint)
+		elif foe.flying:
 			_sprite(GLIDER, p+Vector2(0,6), Vector2(42,34), int(clock*10)%6, foe.facing, tint)
 		else:
 			_sprite(WALKER, p, Vector2(36,28), int(clock*5)%4 if foe.is_on_floor() else 2, foe.facing, tint)
-		if foe.hp < (42 if foe.flying else 65):
+		if foe.hp < foe.max_hp:
 			draw_rect(Rect2(p.x - 12, p.y - 32, 24, 3),INK)
-			draw_rect(Rect2(p.x - 11, p.y - 31, 22 * foe.hp / (42.0 if foe.flying else 65.0), 1),Color("ff6160"))
+			draw_rect(Rect2(p.x - 11, p.y - 31, 22.0 * foe.hp / foe.max_hp, 1),Color("ff6160"))
 	var pos := (pilot.position - cam).round()
 	var color := Color.WHITE
 	if pilot.hurt_time > 0 and int(clock*14) % 2 == 0:
@@ -336,7 +459,16 @@ func _actors() -> void:
 	if pilot.thrust:
 		_glow(pos - Vector2(10*pilot.facing,4), 29, CYAN, .71)
 		draw_rect(Rect2(pos.x-10*pilot.facing-2, pos.y-10, 4, 22+sin(clock*54)*5),CYAN)
-	_sprite(SUIT,pos,Vector2(40,40),pilot.frame(clock),pilot.facing,color)
+	if pilot.swimming:
+		var pace := 5 if pilot.velocity.length()<18 else 11
+		_sprite(SWIMMER,pos,Vector2(52,36),int(clock*pace)%8,pilot.facing,color)
+		for i in 5:
+			var age := fposmod(clock*1.15+i*.2,1)
+			var b := pos+Vector2(pilot.facing*14+sin(i*17+age*5)*5,-30-age*54)-pilot.velocity*age*.4
+			if b.y>Planet.WATER*T-cam.y:
+				draw_circle(b.round(),1+i%3,Color(CYAN,.9-age*.8),false,1)
+	else:
+		_sprite(SUIT,pos,Vector2(40,40),pilot.frame(clock),pilot.facing,color)
 	var bot := (drone - cam + Vector2(0, sin(clock * 3.7) * 3)).round()
 	_glow(bot - Vector2(0,8), 20, CYAN, .22)
 	_sprite(BOT,bot,Vector2(22,18),int(clock*8)%2,pilot.facing)
@@ -344,8 +476,12 @@ func _actors() -> void:
 		var muzzle := pilot.core() - cam + Vector2(7*pilot.facing,1)
 		var aim: Vector2 = game.pointer - muzzle
 		var flip := -1 if aim.x < 0 else 1
-		draw_set_transform(muzzle, aim.angle() + PI*.25*flip, Vector2(1,flip))
-		draw_texture_rect_region(ITEMS,Rect2(-5,-19,24,24),Rect2(24 if game.slot==1 else 0,0,24,24))
+		if game.slot==1:
+			draw_set_transform(muzzle,aim.angle(),Vector2(1,flip))
+			draw_texture_rect_region(GUNS,Rect2(-11,-9,36,20),Rect2(game.bag.equipped*36,0,36,20))
+		else:
+			draw_set_transform(muzzle, aim.angle() + PI*.25*flip, Vector2(1,flip))
+			draw_texture_rect_region(ITEMS,Rect2(-5,-19,24,24),Rect2(game.bag.pick_id()*24,0,24,24))
 		draw_set_transform(Vector2.ZERO)
 		if game.beam:
 			draw_line(bot-Vector2(0,9), game.beam_end-cam,Color(.12,.94,1,.28),4)
@@ -353,13 +489,29 @@ func _actors() -> void:
 			_glow(game.beam_end-cam,24,CYAN,.67)
 	for shot in game.shots:
 		var at: Vector2 = shot.pos - cam
-		var end: Vector2 = at - shot.dir * 14
-		draw_line(end,at,Color("1697eb"),4)
-		draw_line(end,at,CYAN,2)
-		_glow(at,16,CYAN,.6)
+		var gun: Dictionary = Inventory.GUNS[shot.id]
+		var hue: Color = gun.hue
+		if gun.flags & Inventory.LASER:
+			var start: Vector2 = shot.from-cam
+			var decay: float = shot.life/.135
+			draw_line(start,at,Color(hue,.26*decay),11)
+			draw_line(start,at,Color(hue,decay),5)
+			draw_line(start,at,Color(1,1,1,decay),2)
+			_glow(at,34,hue,decay)
+		else:
+			var tail: Vector2 = at-shot.dir*14
+			draw_line(tail,at,hue.darkened(.42),5)
+			draw_line(tail,at,hue,3)
+			draw_line(at-shot.dir*5,at,Color.WHITE,1)
+			if gun.flags & Inventory.SEEK:
+				for sign_x in [-1,1]:
+					draw_line(tail,tail-shot.dir.rotated(.65*sign_x)*6,hue,2)
+			if gun.flags & Inventory.PHASE:
+				draw_circle(at,7,hue,false,1)
+			_glow(at,16,hue,.6)
 
 func _particles() -> void:
-	if horizon > 0 and not planet.frost:
+	if horizon > 0 and planet.kind==Planet.FOREST:
 		for i in 46:
 			var x := fposmod(136*i + sin(i*83)*48 + (5 + i%9)*clock - cam.x*.85, 680) - 20
 			var y := fposmod(271*i + cos(clock*1.7+i)*6 - clock*(4+i%3),172)
@@ -407,15 +559,183 @@ func _weather() -> void:
 func _draw() -> void:
 	if not planet:
 		return
-	if horizon > -92:
+	if planet.ocean:
+		_sea()
+	elif horizon > -92:
 		_sky()
 	else:
 		draw_rect(Rect2(0,0,640,360),Color("0b0c21"))
 	_caves()
-	_plants()
+	if last_y>=Planet.CORE_TOP:
+		_heart()
+	if planet.ocean:
+		_garden()
+	else:
+		_plants()
+		if planet.generation:
+			_flora()
 	_stations()
+	_caches()
 	_walls()
 	_terrain()
 	_weather()
-	_actors()
+	if game.menu != "intro":
+		_actors()
 	_particles()
+
+func _sea() -> void:
+	var water := Planet.WATER*T-cam.y
+	var travel := cam.x-Planet.ORIGIN.x
+	var top := maxi(0,roundi(water))
+	if water>0:
+		var tint := Color.WHITE.lerp(Color("485399"),night)
+		draw_texture(SKY,Vector2.ZERO,tint)
+		draw_texture(MOON,Vector2(118+sin(travel*.0006)*72,55),tint)
+		draw_texture(RINGS,Vector2(231+sin(travel*.0004)*94,10),tint)
+		_tiled(CLOUDS,travel*.105+clock*2,0,tint)
+		# Distant sea line and sun glitter behind the pier.
+		var line := roundf(water*.62+26)
+		if line<water:
+			draw_rect(Rect2(0,line,640,water-line),Color("2888ad")*tint)
+			for i in 135:
+				var p := Vector2(fposmod(i*143-travel*.29+clock*(2+i%8),660)-15,lerpf(line,water,fposmod(i*.618,1.0)))
+				draw_rect(Rect2(p.round(),Vector2(5+i%18,1+i%2)),Color(CYAN,.32+.2*sin(i+clock*2)))
+	if water>=360:
+		return
+	var deep := smoothstep(0,1440,-water)
+	for y in range(top,360,4):
+		var c := Color("24c5c3").lerp(Color("085388"),smoothstep(0,480,y-water))
+		c = c.lerp(Color("111743"),smoothstep(310,1600,y-water))
+		draw_rect(Rect2(0,y,640,4),c.lerp(Color("06213c"),night*.43))
+	_tiled(SHELF,travel*.18,top,Color.WHITE.lerp(Color("63519f"),deep))
+	for i in 16:
+		var x := roundf(fposmod(i*83-cam.x*.3+13*sin(i+clock*.43),870)-65)
+		var w := 5+i%4*9
+		var slope := 128*(360-top)/360.0
+		var pts := PackedVector2Array([Vector2(x,top),Vector2(x+w,top),Vector2(x+w*1.7-slope,360),Vector2(x-slope,360)])
+		draw_colored_polygon(pts,Color(.49,1,.92,(.035+.028*sin(clock+i))*(1-deep*.85)))
+	if water>=-8:
+		for x in range(0,640,4):
+			var wave := roundf(water+sin(clock*3+x*.05)*2+sin(clock*2+x*.17))
+			draw_rect(Rect2(x,wave-3,4,6),Color("64e3d4"))
+			draw_rect(Rect2(x,wave-4,4,2),Color("caffed"))
+	for i in 98:
+		var age := fposmod(clock*(9+i%18)+i*129+cam.y*.8,390)
+		var p := Vector2(fposmod(i*179+sin(i+clock)*6-cam.x*.8,648),380-age).round()
+		if p.y>water+8:
+			draw_circle(p,1+i%3,Color(CYAN,.17+.12*sin(clock+i)),false,1)
+
+func _garden() -> void:
+	for x in range(first_x,last_x):
+		var y := planet.surface[x]
+		if y<first_y or y>last_y+8 or not planet.solid(x,y) or planet.solid(x,y-1):
+			continue
+		var k := posmod(x*97+x*x*37+planet.world_seed,137)
+		if k%3!=0 or planet.protected(x,y):
+			continue
+		var kind := clampi(planet.biome(x,y).kind-Biomes.CORAL,0,2)
+		var height := 47+k%56+(54 if kind==1 else 0)
+		var base := Vector2(x*T+8,y*T)-cam
+		draw_set_transform(base,sin(x+clock)*.035)
+		draw_texture_rect_region(GARDEN,Rect2(-height*.36,-height,height*.72,height),Rect2((kind*4+k%4)*80,0,80,112))
+		draw_set_transform(Vector2.ZERO)
+
+func _domes() -> void:
+	for i in planet.vaults.size():
+		var p := Planet.center(planet.vaults[i])-cam-Vector2(0,8)
+		if not Rect2(-180,-20,1000,600).has_point(p):
+			continue
+		var powered: bool = planet.opened[i]
+		var light := CYAN if powered else GOLD
+		var tint := Color.WHITE if powered else Color(.74,.80,.92)
+		draw_texture_rect_region(DOMES,Rect2(p-Vector2(168,208),Vector2(336,208)),Rect2(i*336,0,336,208),tint)
+		for dx in [-1,1]:
+			_glow(p+Vector2(dx*132,-42),54,CYAN,.35)
+			_glow(p+Vector2(dx*40,-164),36,light,.35)
+		var terminal := p-Vector2(0,66+roundf(4*sin(clock*2)))
+		_glow(terminal,80,light,.65+.13*sin(clock*4))
+		draw_circle(terminal,15,INK)
+		draw_circle(terminal,13,light,false,2)
+		for j in i+1:
+			draw_rect(Rect2(terminal.x-i*3+j*6-2,terminal.y-4,4,8),light)
+		if powered:
+			for j in 3:
+				var wave := fposmod(clock*.47+j/3.0,1.0)
+				draw_circle(terminal,16+wave*70,Color(CYAN,.56*(1-wave)),false,1)
+		else:
+			for j in 3:
+				var q := p-Vector2(0,184+10*j-fposmod(clock*13,10))
+				draw_line(q-Vector2(5,4),q,GOLD,2)
+				draw_line(q+Vector2(5,-4),q,GOLD,2)
+
+func _sea_creature(foe: Foe, p: Vector2, tint: Color) -> void:
+	var frame := int(foe.elapsed*8)%8
+	if foe.species==Foe.SCHOOL:
+		for j in 5:
+			var offset := Vector2(-foe.facing*(j*13+sin(clock*3+j)*5),sin(j*4.5+clock*2)*15)
+			var pos := p+offset
+			var cell := Planet.cell(pos+cam-Vector2(0,11))
+			if cell.y>=Planet.WATER and not planet.solid(cell.x,cell.y):
+				_sprite(MARINE,pos+Vector2(0,13),Vector2(60,48),16+(frame+j)%8,foe.facing)
+		return
+	if foe.species==Foe.JELLY:
+		if foe.cooldown>0:
+			tint = Color(.58,.63,.78)
+		else:
+			_glow(p-Vector2(0,15),52,Color("ff81e6"),.54+.18*sin(foe.elapsed*3))
+		frame += 8
+	_sprite(MARINE,p+Vector2(0,13),Vector2(60,48),frame,foe.facing,tint)
+
+func _heart() -> void:
+	var center := Planet.center(Planet.HEART)-cam-Vector2(0,97+roundf(4*sin(clock*1.8)))
+	var tone := Color("5fffc9" if planet.ocean else "72e8ff" if planet.frost else "ff7342")
+	var waterline := Planet.POOL*T-cam.y
+	for i in 50:
+		var x := roundf(fposmod(i*137-cam.x+sin(clock+i)*8,680)-20)
+		var age := fposmod(clock*(.13+.02*(i%7))+i*.637,1.0)
+		var y := roundf(waterline-age*250)
+		if planet.frost:
+			_glow(Vector2(x,y),65,tone,.14*(1-age))
+		draw_rect(Rect2(x,y,1+i%3,2),Color(tone,1-age))
+	if center.x < -190 or center.x > 830:
+		return
+	_glow(center,200,tone,.65+.12*sin(clock*3))
+	for i in 3:
+		var radius := 57+fposmod(clock*12+i*18,54)
+		draw_arc(center,radius,0,TAU,64,Color(tone,(111-radius)*.008))
+	var pos := Planet.center(Planet.HEART)-cam-Vector2(0,8)
+	draw_line(pos,center,tone,2)
+	if planet.ocean:
+		for i in 12:
+			var orb := center+Vector2.RIGHT.rotated(i*TAU/12+clock*.4)*(35+sin(clock*2+i*3)*6)
+			draw_circle(orb.round(),6,INK)
+			draw_circle(orb.round(),4,tone)
+			draw_circle(orb.round()-Vector2.ONE,2,Color.WHITE)
+		for i in 7:
+			draw_circle(center,26-3*i,Color("09356d").lerp(tone,i/6.0))
+		draw_circle(center-Vector2(6,7),5,Color.WHITE)
+	else:
+		draw_texture_rect_region(HEARTS,Rect2(center-Vector2(56,56),Vector2(112,112)),Rect2(112*int(planet.frost),0,112,112))
+	if planet.attuned:
+		draw_circle(center,9,CYAN)
+		draw_circle(center,5,Color.WHITE)
+
+func _liquid(x: int, y: int, p: Vector2) -> void:
+	var cold := planet.frost
+	var bright := Color("88fbff" if cold else "ffce51")
+	var mid := Color("1587cf" if cold else "ed381c")
+	var dark := Color("131d61" if cold else "6b1031")
+	if planet.ocean:
+		bright = Color("93ffd4")
+		mid = Color("008c82")
+		dark = Color("103253")
+	var depth := y-Planet.POOL
+	var wave := sin(x*.77+clock*3)
+	draw_rect(Rect2(p,Vector2(16,16)),mid.lerp(dark,clampf(.16*depth+.08*wave,0,1)))
+	if depth==0:
+		for j in 4:
+			var h := roundf(3+sin(x*.77+j*.19+clock*3)*2)
+			draw_rect(Rect2(p.x+4*j,p.y-h,4,h+2),bright)
+		_glow(p,59,bright,.28)
+	var shimmer := roundf(4+3*sin(clock*3+x*7+y*11))
+	draw_rect(Rect2(p.x+shimmer,p.y+9+roundf(wave*4),8,2),Color(bright,.44))

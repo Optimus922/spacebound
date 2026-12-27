@@ -1,0 +1,354 @@
+keys,zh_CN,en
+INT_ORBIT,星历 2471   /   霁潮星外轨道,2471   /   BREAKTIDE ORBIT
+INT_LOG,航标工程师   /   航行日志,BEACON ENGINEER   /   FLIGHT LOG
+INT_LOST,大退潮那天，所有的星际信标都熄灭了。,Every beacon went dark the day the Great Ebb hit.
+INT_LOST_2,姐姐乘坐的移民船「长夏号」，也在那天失踪。,My sister's ship vanished with them. The Long Summer.
+INT_ARCHIVE,长夏号   /   第七医疗舱   /   2454,LONG SUMMER   /   MED BAY 07   /   2454
+INT_MAYDAY,……这里是长夏号第七医疗舱。有人能听见吗？,...Long Summer to Earth. Med Bay Seven. Can anyone hear us?
+INT_ALIVE,请告诉地球，我们还活着。,Please tell them we're still alive.
+INT_NOW,新收到的影像   /   2471,NEW TRANSMISSION   /   2471
+INT_REPEAT,咦？那段求救信号还在发啊。都十七年了。,Is that distress call still playing? It's been seventeen years.
+INT_REQUEST,要是你来，能带一张从咱家屋顶拍的星空照吗？,"If you come, bring a photo of the stars from our old roof."
+INT_CHILDREN,这里的孩子，还没见过地球的夜空。,The kids here have never seen the night sky from Earth.
+INT_PHOTO,地球   /   故乡屋顶   /   待发送,EARTH   /   FROM OUR ROOF   /   OUTBOX
+INT_REPLY,姐，照片我带来了。等我把这座信标修好。,"I've got the photo, sis. Just let me fix this beacon."
+INT_TITLE,潮汐信标,TIDEWAKE
+INT_CHAPTER,序章    /    来自长夏的回声,PROLOGUE    /    AN ECHO OF SUMMER
+INT_LAND,霁潮星   /   绯叶谷,BREAKTIDE   /   SCARLET VALE
+INT_SKIP,[Esc] 跳过,[Esc] Skip
+INT_NEXT,[空格] 下一句,[Space] Next
+INT_LANG,[L] English,[L] 简体中文
+INT_PAUSE,[P] 暂停,[P] Pause
+INT_PLAY,[P] 继续,[P] Resume
+INT_REPLAY,重看序章,Replay prologue
+INT_DEMO,序章试玩  /  退出后不保留进度,Prologue demo  /  Progress is temporary
+GUIDE_ON,新手引导   开   [H],Field guide: On  [H]
+GUIDE_OFF,新手引导   关   [H],Field guide: Off  [H]
+GUIDE_HIDE,[H] 隐藏,[H] Hide
+GUIDE_MOVE,着陆检查,Touchdown
+GUIDE_MOVE_BODY,按 A / D 左右移动，空格跳跃。,Move with A / D. Press Space to jump.
+GUIDE_PICK,脉冲镐,Pulse pick
+GUIDE_PICK_BODY,按 1 选择脉冲镐，松开 Shift 开采前景。,Press 1 for the pick. Release Shift to mine.
+GUIDE_COPPER,铜矿  {have}/{need},Copper  {have}/{need}
+GUIDE_CRYSTAL,潮晶  {have}/{need},Tide crystal  {have}/{need}
+GUIDE_DIG,瞄准发光框，按住鼠标左键采掘。,Aim at the marker. Hold left click to mine.
+GUIDE_NEAR,走近标记，再按住左键开采。,Move closer. Hold left click on the marker.
+GUIDE_RETURN,按住 R 返回登陆点，或按 M 寻找矿脉。,Hold R to return or press M to find veins.
+GUIDE_CORE,制作共振芯,Build a pulse core
+GUIDE_OPEN,按 B 打开背包，选择第一张配方。,Press B. Select the first recipe.
+GUIDE_MAKE,选中第一项共振芯，按回车或点击制作。,Select the first recipe. Press Enter or click Craft.
+GUIDE_CLOSE,共振芯已入包。按 B 收起背包，再去双叉信标旁。,Core packed. Press B and head to the forked beacon.
+GUIDE_MORE,按 B 关闭背包，继续采集标记处的矿石。,Press B to close the pack and mine the marked ore.
+GUIDE_BEACON,接通信标,Bring the beacon online
+GUIDE_CONNECT,靠近双叉信标，按 E 安装共振芯。,Go to the beacon. Press E to fit the core.
+GUIDE_HOME,按住 R 召回，再往右走到信标旁。,Hold R to recall. Walk right to the beacon.
+GUIDE_SENT,影像已送达   /   第七医疗舱,Photo delivered   /   Med Bay 07
+GUIDE_ANSWER,「收到啦。孩子们说，最亮的那颗是你。」,"""They say you're the brightest star."""
+GUIDE_AFTER,下一站   /   弦霜星,Next stop   /   Chimefrost
+GUIDE_ROUTE,按 M 查看信号舱，或到登陆艇按 E 启航。,M shows the pods. Press E at the ship to fly.
+GUIDE_CHANGED,按 H 可以重新开启新手引导。,Press H to turn the field guide back on.
+LANG_NAME,语言   简体中文   [L],Language   English   [L]
+LANG_ERROR,语言偏好未能保存。,Could not save the language preference.
+PAUSE_PLAY,继续探索,Resume
+PAUSE_SAVE,保存进度,Save progress
+PAUSE_FULLSCREEN,切换全屏,Enter fullscreen
+PAUSE_WINDOW,切换窗口,Windowed mode
+PAUSE_SHAKE,镜头震动   开,Camera shake: On
+PAUSE_STILL,镜头震动   关,Camera shake: Off
+PAUSE_SOUND,声音设置,Audio
+PAUSE_RESET,新建世界,New world
+PAUSE_QUIT,保存并退出,Save and quit
+PAUSE_EXIT,退出试玩,Exit demo
+ITEM_PICK,脉冲镐,Pulse pick
+ITEM_RIFLE,离子枪,Ion rifle
+ITEM_SOIL,沃土,Soil
+ITEM_ROCK,岩块,Rock
+ITEM_WOOD,赤杉木,Red cedar
+ITEM_LAMP,晶灯,Glow lamp
+ITEM_MEDKIT,急救包,Medkit
+ITEM_PAD,弹射板,Launch pad
+ITEM_PLATE,合金板,Alloy plate
+ITEM_GLASS,舷窗,Porthole
+ITEM_COPPER,铜矿,Copper
+ITEM_CRYSTAL,潮晶,Tide crystal
+ITEM_CORE,共振芯,Pulse core
+ITEM_JET,喷射背包,Jetpack
+ITEM_FRUIT,焰果,Emberfruit
+ITEM_LENS,透镜,Lens
+DESC_CORE,潮汐信标的核心部件,Powers the beacon
+DESC_LAMP,照亮地下矿道,Lights up caves
+DESC_MEDKIT,恢复 40 点生命,Restores 40 HP
+DESC_PAD,踩踏后弹至高处,Launches you skyward
+DESC_PLATE,耐用的建筑板材,Sturdy building panel
+DESC_GLASS,透光的建筑材料,Lets light through
+DESC_JET,消耗能量滞空飞行,Uses energy to fly
+VALE,绯叶谷,Red Vale
+TIDEWOOD,碧潮林,Tidewood
+HILL,紫雾丘,Mist Hill
+MINE,回音矿层,Echo Mine
+DEEP,深蓝断层,Blue Rift
+ICE,镜冰谷,Ice Vale
+FLOE,浮冰阶,Ice Steps
+FROST,弦霜星,Chimefrost
+ESTUARY,霁潮星,Breaktide
+REPAIR,修复潮汐信标,Fix the beacon
+TUNE,校准回声母阵,Tune the array
+TUNED,谐振线圈已接入,Coil online
+POWER,离子枪  4 能量,Ion rifle: 4 EN
+ROUTE,登陆艇航线已开,Route unlocked
+PODS,回收地下信号,Find the pods
+LINKED,星域通讯已恢复,Link restored
+INSTALL,安装共振芯,Fit a pulse core
+CORE,制作共振芯,Make a pulse core
+WALL,背景墙,Back wall
+BAG_HINT,背包与制作  [B],Inventory  [B]
+MAP_HINT,星球地图  [M],Planet map  [M]
+BAG_TITLE,登陆档案    /    背包与制作,LANDING LOG    /    INVENTORY & CRAFTING
+CARGO,随身物资,Inventory
+BENCH,制作台,Crafting
+PICK,镐,Pick
+GUN,枪,Gun
+GEAR,装备,Gear
+SUIT,标准舱外服,EVA suit
+MADE,已制,Done
+LOCKED,已装配,Fitted
+CRAFT,制作,Craft
+SHORT,材料不足,Need materials
+GATHER,采集焰果,Pick emberfruit
+READ,查看信标,Inspect beacon
+FIX,修复信标,Repair beacon
+REFUEL,补给与航图,Refuel and navigate
+DECODE,解码信号舱,Decode pod
+NO_OBJECT,附近没有可交互目标,Nothing nearby to interact with
+FRUIT_DROP,焰果 +2,Emberfruit +2
+HEALED,生命和能量已恢复,Health and energy restored
+MISSING,信标缺少共振芯,The beacon needs a pulse core
+UNLOCKED,信标已接通   /   登陆艇航线与地下信号已解锁,Beacon online   /   Flight and pod signals unlocked
+OFFLINE,信号舱离线，请先修复地表信标,Repair the surface beacon to access pods
+ALREADY,已经装配,Already fitted
+HOME,已返回登陆点,Back at the landing site
+SAVE_OK,进度已保存,Progress saved
+SAVE_FAIL,保存失败，原存档已保留,Save failed. Your previous save is safe.
+SAVE_BACKUP,已从备份恢复进度,Restored from backup
+SAVE_BAD,存档不可读，已停止自动保存,Unable to read save. Autosave stopped.
+SAVE_BAD_AUDIO,音量设置未能写入磁盘,Unable to save audio settings
+RETURN,召回中,Recalling
+SAVED,已保存,Saved
+RESPAWN,舱外服重启中,Rebooting suit
+RANGE,超出作业范围,Out of reach
+TREE_DROP,赤杉木 +9   焰果 +1,Red cedar +9   Emberfruit +1
+BASE,基地结构受保护,Protected structure
+BEDROCK,不可采掘的基岩,Unbreakable bedrock
+FOREGROUND,该装置仅限前景,Place in the foreground
+FOUNDATION,需要相邻的墙面或地基,Needs a nearby wall or foundation
+SUPPORT,需要连接相邻的方块,Needs an adjacent block
+FULL,生命已满,Health is full
+NO_MEDKIT,没有急救包,No medkits left
+HEAL,已使用急救包,Medkit used
+LOW,能量不足,Not enough energy
+CRYSTAL_DROP,潮晶 +1,Tide crystal +1
+GET_ITEM,{item} +{amount},{item} +{amount}
+GET_ORE,{item} +1    /    {total},{item} +1    /    {total}
+NEED_ITEM,{item} 不足,Not enough {item}
+STATS,生命 {hp}    能量 {energy},HP {hp}    Energy {energy}
+ORE_CU,铜 {have}/{need},Cu {have}/{need}
+ORE_TC,晶 {have}/{need},TC {have}/{need}
+STATUS_FORK,音叉 {count}/3  ·  0.48g,Forks {count}/3  0.48g
+STATUS_POD,信号舱  {count} / 3,Pods {count} / 3
+INTERACT,[E] {action},[E] {action}
+ARRIVED,已抵达  {planet}   /   {gravity} g,Arrived at {planet}   /   {gravity} g
+FORK,校准音叉  {number},Tune fork {number}
+MAP_TITLE,地表勘探    /    {planet},SURVEY    /    {planet}
+MAP_SEED,地形种子   {seed},Seed   {seed}
+MAP_HERE,当前位置   X {x}    深度 {depth} m,Location   X {x}    Depth {depth} m
+MAP_POD,信号舱   X {x}    深度 {depth},Pod   X {x}   Depth {depth}
+MAP_DONE,已同步   X {x}    深度 {depth},Synced   X {x}   Depth {depth}
+MAP_FORK,音叉   X {x}    深度 {depth},Fork   X {x}   Depth {depth}
+MAP_FORKS,音叉  {count} / 3,Forks {count} / 3
+MAP_LOCKED,信标离线,Beacon offline
+MAP_BASE,◆  登陆艇,◆  Lander
+MAP_YOU,●  探索者,●  You
+VOYAGE,试航模式   /   进度不会写入正式存档,Flight demo   /   Progress is temporary
+ROUTE_OFF,航线离线，请先修复霁潮星信标,Repair the Breaktide beacon to unlock flight
+LOOT,透镜 +1   铜矿 +4   潮晶 +3   急救包 +1,Lens +1   Copper +4   Tide crystal +3   Medkit +1
+TRY,频率偏离，正在重播,Out of tune. Listen again.
+REWARD,音叉已校准   /   潮晶 +5   急救包 +1,Tuned   /   Tide crystal +5   Medkit +1
+ORBIT,登陆艇    /    三星航图,LANDER    /    STAR CHART
+BIOME_A,赤杉林  /  1.00 g,Red forest  /  1.00 g
+BIOME_B,晶雪原  /  0.48 g,Ice fields  /  0.48 g
+HERE,当前轨道,Current orbit
+DESTINATION,目的地,Destination
+FLY_A,启航  /  霁潮星,Fly to Breaktide
+FLY_B,启航  /  弦霜星,Fly to Chimefrost
+LOCK,待修复地表信标,Repair the beacon first
+READY,舱外服补给完成,Suit replenished
+LISTEN,接收频谱,Listen
+PLAY,回传频谱,Play it back
+AGAIN,再听一次,Replay
+MIXER,登陆艇    /    声音设置,LANDER    /    AUDIO
+SONG_B,玻璃轨道   /   GLASS ORBIT,GLASS ORBIT
+SONG_A,红叶潮间   /   RED CANOPY,RED CANOPY
+MUSIC,背景音乐,Music
+WEATHER,环境天气,Ambience
+SFX,动作音效,Effects
+MUTE,静音,Muted
+BACK,返回,Back
+TUNED_ALL,星海和弦,In harmony
+ALL_PODS,回声已归航,Echoes home
+COIL,谐振线圈已接入，离子枪每发消耗降至 4。,Resonance coil fitted. Ion shots now cost 4 EN.
+READY_B,三处信号已同步，登陆艇可通往弦霜星。,All pods synced. The route to Chimefrost is open.
+ERROR_SAVE,无法保存,Save failed
+RESET_WARNING,所有星球和背包进度将被覆盖。,This replaces all planets and your pack.
+QUIT_WARNING,退出将丢失尚未保存的进度。,You will lose unsaved progress.
+CANCEL,取消,Cancel
+CONFIRM,确认新建,Replace world
+DISCARD,放弃并退出,Quit without saving
+TITLE,潮汐信标  /  TIDEWAKE,TIDEWAKE
+TRANSFER,轨道转移    /    {planet},Orbital transfer    /    {planet}
+TUNER,弦霜星    /    回声母阵    {number},CHIMEFROST    /    ECHO ARRAY    {number}
+SNOW,弦雪原,Chime Flats
+SPINE,紫晶脊,Violet Spires
+ROOT,荧根窟,Glowroot
+PRISM,棱镜洞,Prism Cave
+CHASM,冰裂渊,Ice Chasm
+BRINE,盐霜廊,Salt Halls
+GARDEN,云上庭,Sky Garden
+REEF,琥珀浮礁,Amber Reef
+AURORA,极光尖岛,Aurora Isles
+BIOME_SURFACE,地表,Surface
+BIOME_CAVE,地下,Underground
+BIOME_SKY,天空,Sky
+LEVEL,{level} 级,Lv. {level}
+DEPTH,深度 {depth} m,{depth} m
+PLANET_RANK,星球等级   {level},Planet level   {level}
+BIOME_READOUT,{layer}   /   {name}   ·   {level} 级,{layer}   /   {name}   ·   Lv. {level}
+SURVEY_DEMO,群落试玩  /  退出后不保留进度,Biome demo  /  Progress is temporary
+SURVEY_HINT,点击降落  ·  Tab 换星  ·  K 星核  ·  M 收起,Click to land   /   Tab: Planet   /   K: Core   /   M: Close
+SURVEY_EMPTY,这里没有安全落脚点，请换一片区域。,No safe landing here. Try another location.
+SURVEY_OPEN,按 M 查看群落，点击地图可换落点。,Press M to survey biomes and choose a landing site.
+ITEM_IRON,铁矿,Iron
+ITEM_SILVER,银矿,Silver
+ITEM_COBALT,钴矿,Cobalt
+ITEM_TITANIUM,钛矿,Titanium
+ITEM_EMBER,熔心石,Pyrostone
+ITEM_RIME,霜髓晶,Frost marrow
+ITEM_DRILL,强化镐,Alloy pick
+ITEM_PHASE,相位镐,Phase pick
+DESC_DRILL,2×2 采掘 · 1.65 倍,2x2 mining / 1.65x
+DESC_PHASE,3×3 采掘 · 2.65 倍,3x3 mining / 2.65x
+CALDERA,熔潮内海,Magma Sea
+CRYO,液氮深渊,Nitrogen Sea
+BIOME_CORE,星核,Core
+HEART_LINK,同步星核,Link to core
+HEART_REWARD,星核同步  ·  {item} +6  ·  本星核液伤害减半,Core linked  /  {item} +6  /  Local hazard damage halved
+HAZARD_COLD,液氮冻伤 · 能量流失,Nitrogen burn / Energy draining
+HAZARD_HEAT,岩浆灼伤 · 尽快离开,Magma burn / Get clear
+HEART_DONE,星核已同步,Core linked
+HEART_PIN,星核 · 在中央平台按 E,Planet core / Press E on the central platform
+LOCAL_MAP,局部放大 [Z],Local [Z]
+FULL_MAP,全星总览 [Z],Overview [Z]
+MAP_ORES,滚轮缩放 · 悬停识别矿物 · 地图底部圆环为星核,Scroll to zoom / Hover to identify ore / Lower ring: core
+OCEAN,澜汐星,Thalune
+ATOLL,晴环礁,Sunring
+CORAL,珊瑚浅滩,Coral Shoals
+KELP,巨藻林,Kelp Forest
+TRENCH,暮蓝深沟,Dusk Trench
+VENTS,烟囱洞群,Vent Caves
+HADAL,沉盐星渊,Brine Abyss
+BIOME_SEA,海洋,Ocean
+BIOME_C,潮汐海  /  0.80 g,Tidal sea / 0.80 g
+FLY_C,启航  /  澜汐星,Fly to Thalune
+PLOT_ROUTE,左右键或点击选择星球，回车启航。,Choose a planet with arrows or click. Enter to launch.
+DIVE_HINT,向右入海  /  W 上浮  ·  S 下潜  ·  靠近粉色水母补氧,Go right to dive / W rise / S dive / Pink jellies give oxygen
+HATCHERY,育潮温室,Tide Nursery
+OBSERVATORY,听海塔,Listening Spire
+ARCHIVE,深海档案馆,Abyss Archive
+RESTORE_SITE,接通{site}电源,Power up {site}
+SITE_ON,{site}已通电  /  潮晶 +4  ·  氧气已充满,{site} online  /  Tide crystal +4  /  Oxygen full
+SITE_PIN,{site}   X {x}   深度 {depth} m,{site}   X {x}   Depth {depth} m
+OCEAN_QUEST,修复海底站,Power the domes
+DOME_COUNT,海底站  {count} / 3,Domes  {count} / 3
+DOME_NEXT,下一站   {site}   ·   {distance} m,Next   {site}   /   {distance} m
+DOME_POWER,循环呼吸已接入,Rebreather online
+DOME_DONE,澜游族遗址,Drifter ruins
+FREE_DIVE,深海呼吸,Deep breath
+FREE_REWARD,三站已联网。澜游族的循环装置让你能在水下自由呼吸。,Domes linked. Your suit now recycles oxygen.
+OXYGEN,氧气,O2
+AIR_DOME,补氧中,Refill
+AIR_LOOP,循环供氧,Recycled
+LOW_AIR,氧气不足  /  上浮、靠近水母或海底站，按住 R 可召回。,Low air / Surface or find a jelly or dome. Hold R to recall.
+NO_AIR,氧气耗尽  /  按住 R 召回,Out of oxygen / Hold R to recall
+HAZARD_BRINE,高压盐池 · 尽快上浮,Pressure burn / Swim up
+DIVE_SURVEY,点击潜入 · 1–3 海底站 · Tab 换星 · K 星核,Click to dive  /  1-3: Domes  /  Tab: Planet  /  K: Core
+DIVE_MAP,数字标记海底站 · 站内可补氧 · 滚轮缩放,Numbers mark oxygen domes / Scroll to zoom
+SEA_LABEL,澜汐星  /  0.80 g,Thalune  /  0.80 g
+SONG_C,潜蓝洋流   /   BLUE CURRENT,BLUE CURRENT
+ITEM_CARAPACE,硬甲片,Shell plate
+ITEM_FEELER,感应须,Sensor barb
+ITEM_ELECTROCYTE,电鳗囊,Eel sac
+GUN_BLOOM,绽火霰弹枪,Bloom cannon
+GUN_PRISM,红棱激光枪,Red prism
+GUN_KITE,逐风追踪枪,Windseeker
+GUN_SHUNT,幽径相位枪,Ghostpath
+GUN_FLOCK,星群蜂巢炮,Star swarm
+GUN_RIFT,断层光矛,Rift lance
+ARM_ION,单发脉冲 · 按住左键连续射击,Single pulses. Hold fire to repeat.
+ARM_BLOOM,五发散射 · 贴近目标可集中命中,Five pellets. Close in for a full hit.
+ARM_PRISM,瞬发激光 · 贯穿直线上的敌人,Instant beam through enemies. Walls stop it.
+ARM_KITE,追踪弹 · 自动转向前方可见敌人,Shots turn toward visible targets ahead.
+ARM_SHUNT,穿墙弹 · 可隔着岩层命中目标,Phase rounds pass through solid rock.
+ARM_FLOCK,散射 + 追踪 · 五枚弹头分别寻敌,Five seeking rounds fan out and track foes.
+ARM_RIFT,激光 + 穿墙 · 贯穿岩层和整排敌人,Instant beam through walls and enemies.
+SRC_WOOD,伐木,Chop trees
+SRC_FRUIT,采集果丛,Fruit bushes
+SRC_COPPER,浅层矿脉,Shallow veins
+SRC_TIDE,矿脉或击杀,Veins or foes
+SRC_IRON,地下 12–126 m,Depth 12–126 m
+SRC_SILVER,地下 38–202 m,Depth 38–202 m
+SRC_COBALT,地下 92–286 m,Depth 92–286 m
+SRC_TITANIUM,地下 178–342 m,Depth 178–342 m
+SRC_EMBER,森林星深层,Forest depths
+SRC_RIME,冰星深层,Ice depths
+SRC_SHELL,击败甲兽,Shell crawlers
+SRC_RAY,击败飞鳐,Flying rays
+SRC_EEL,击败电鳗,Sea eels
+FOE_LOOT,{item} +{amount}    /    潮晶 +1,{item} +{amount}    /    Tide crystal +1
+CACHE_FIELD,野外物资箱,Field cache
+CACHE_SURVEY,勘探武器箱,Survey cache
+CACHE_RELIC,深层遗物箱,Relic cache
+CACHE_PIN,{type}    X {x}    深度 {depth} m,{type}    X {x}    Depth {depth} m
+CACHE_ROOM,遗迹仓库 · {type},Salvage bay / {type}
+CACHE_DUPE,重复的{weapon}已拆成 5 枚潮晶,Duplicate {weapon} recycled into 5 crystals.
+CACHE_FOUND,获得新武器：{weapon},New weapon: {weapon}
+CACHE_STORED,物资已装入背包,Supplies added to inventory
+CACHE_TAKE,装备新武器,Equip now
+CACHE_KEEP,稍后装备,Equip later
+ARM_TITLE,武器工坊    /    制造与装备,ARMORY    /    CRAFT & EQUIP
+ARM_BENCH,武器工坊  [G],Armory  [G]
+ARM_BAG,背包  [B],Inventory  [B]
+ARM_BUILT,已制造并装备：{weapon},Crafted and equipped: {weapon}
+ARM_MAKE,制造并装备,Craft & equip
+ARM_READY,可造,Build
+ARM_OWN,已拥有,Owned
+ARM_NOW,装备中,In use
+ARM_EQUIP,装备,Equip
+ARM_DRAW,取出武器,Draw weapon
+ARM_STATS,伤害 {damage} × {shots}     能量 {cost}     间隔 {delay} 秒,DMG {damage} x {shots}    Energy {cost}    Delay {delay}s
+ARM_HELP,上下选择   /   回车确认   /   Q 切枪   /   2 取枪,Up & down: Select   /   Enter: Confirm   /   Q: Cycle   /   2: Draw
+ARM_NEED,制作材料,Materials
+ARM_SOURCE,获取途径,Source
+ARM_COUNT,持有 / 需要,Have / Need
+ARM_FREE,初始配发 · 随时可用,Standard issue. Always available.
+ARM_UNLOCKED,已入库 · 可随时切换，无需再消耗材料,In inventory. Switch freely at no cost.
+ARM_DEMO,E 开箱   /   G 制造武器   /   Q 切枪   /   左键射击,E: Open cache   /   G: Craft guns   /   Q: Cycle   /   Click: Fire
+ARM_TEMP,武器试玩  /  退出后不保留进度,Armory demo  /  Progress is temporary
+PICK_UPGRADED,已装备{pick} · 解锁 {size}×{size} 采掘 · X 切换范围,{pick} equipped. {size}x{size} mining unlocked. Press X to resize.
+PICK_UNLOCK,在背包 [B] 制作强化镐可解锁 2×2 采掘,Craft an alloy pick in your inventory [B] to unlock 2x2 mining.
+PICK_MODE,{pick}   /   {size}×{size}   /   X 切换范围,{pick}   /   {size}x{size}   /   X: Resize
+PICK_SIZE,{size}×{size},{size}x{size}
+PICK_SWITCH,X 切换采掘范围,X: Resize mining area
+MINE_DEMO,按住左键采掘 · X 切换 1×1、2×2、3×3,Hold left click to mine. X: 1x1 / 2x2 / 3x3
+MINE_TEMP,采掘试玩  /  退出后不保留进度,Mining demo  /  Progress is temporary
+MINE_BATCH,采掘 {blocks} 格   /   {item} +{amount},Mined {blocks} blocks   /   {item} +{amount}
+MINE_MIX,采掘 {blocks} 格   /   获得 {ores} 份矿物,Mined {blocks} blocks   /   {ores} ore collected
+MINE_PAIR,{first} +{a}   /   {second} +{b},{first} +{a}   /   {second} +{b}

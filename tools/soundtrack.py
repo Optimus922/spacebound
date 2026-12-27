@@ -2,6 +2,7 @@
 
 No input audio, instrument banks, MIDI, or network requests. Render from any cwd.
 """
+import os
 import subprocess
 import wave
 from pathlib import Path
@@ -56,7 +57,7 @@ def export(name, samples, peak, loop=False):
     samples *= peak / np.max(np.abs(samples))
     assert np.isfinite(samples).all() and np.std(samples) > .003
     if loop:
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE),
+        subprocess.run([os.getenv("FFMPEG", "ffmpeg"), "-v", "error", "-y", "-f", "f32le", "-ar", str(RATE),
                         "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "5",
                         "-map_metadata", "-1", str(OUT / (name+".ogg"))],
                        input=samples.astype("<f4").tobytes(), check=True)

@@ -10,7 +10,10 @@ glass_orbit.ogg  玻璃轨道 / Glass Orbit  弦霜星  120 秒   十拍分组�
 atmosphere()：林叶、雨、极地风、晶雪、地下、喷射、钻头，共 7 个立体声循环。
 effects()：离子枪、两类敌人的警戒/受击/倒下、雷声、晶裂、四枚音叉键音、
 角色与交互提示，以及泥土、岩石、木材、金属、玻璃、积雪的脚步/弹着/放置/破碎声。
-合计 9 个立体声 Ogg Vorbis 循环、48 个单声道 PCM WAV，采样率均为 32000 Hz。
+澜汐星新增音频均由 tools/ocean_audio.py 调用项目合成函数生成，不使用外部音源。
+blue_current.ogg  潜蓝洋流 / Blue Current  96 秒  长音、拨弦与左右声道回声。
+surf.ogg 海浪；splash.wav 入水；bubbles.wav 发光水母补氧。
+合计 11 个立体声 Ogg Vorbis 循环、50 个单声道 PCM WAV，采样率均为 32000 Hz。
 
 制作工具：Python、NumPy、FFmpeg (libvorbis)。游戏运行时由 Godot 播放成品。
 本文件记录制作来源，不是对游戏、代码或音频的单独再许可。

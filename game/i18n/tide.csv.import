@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dne50issdmmby"
+
+[deps]
+
+files=["res://i18n/tide.zh_CN.translation", "res://i18n/tide.en.translation"]
+
+source_file="res://i18n/tide.csv"
+dest_files=["res://i18n/tide.zh_CN.translation", "res://i18n/tide.en.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

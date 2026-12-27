@@ -3,13 +3,13 @@ extends Node
 const Planet = preload("res://scripts/planet.gd")
 const BUSES = [&"Score", &"Weather", &"Foley"]
 const SETTINGS = "user://tidewake_mix.cfg"
-const THEMES = ["red_canopy", "glass_orbit"]
-const AMBIENCE = ["leaves", "polar", "rain", "sleet", "depth"]
+const THEMES = ["red_canopy", "glass_orbit", "blue_current"]
+const AMBIENCE = ["leaves", "polar", "rain", "sleet", "depth", "surf"]
 const MOTORS = ["jet", "drill"]
 const MATERIALS = ["soil", "rock", "wood", "metal", "glass", "snow"]
 const CUES = ["ion","jump","bounce","hurt","switch","deny","heal","craft","signal",
 	"recall","reward","launch","thunder","shard","key0","key1","key2","key3",
-	"ray_call","ray_wound","ray_fall","shell_call","shell_wound","shell_fall"]
+	"ray_call","ray_wound","ray_fall","shell_call","shell_wound","shell_fall","splash","bubbles"]
 var levels := [70, 65, 80]
 var loops := {}
 var cues := {}
@@ -77,7 +77,7 @@ func set_level(index: int, volume: int, persist := true) -> void:
 	for i in BUSES.size():
 		cfg.set_value("mix", BUSES[i], levels[i])
 	if cfg.save(SETTINGS) != OK:
-		g.note("音量设置未能写入磁盘")
+		g.note(tr("SAVE_BAD_AUDIO"))
 
 func play(id: String, at := Vector2.INF, gain := -6.0, pitch := 1.0) -> void:
 	var delta := Vector2.ZERO
@@ -98,8 +98,8 @@ func terrain(kind: String, tile: int, pos: Vector2, gain := -7.0) -> void:
 	match tile:
 		Planet.EARTH: material = "snow" if g.planet.frost else "soil"
 		Planet.WOOD: material = "wood"
-		Planet.ALLOY,Planet.COPPER,Planet.PAD: material = "metal"
-		Planet.GLASS,Planet.CRYSTAL,Planet.LAMP: material = "glass"
+		Planet.ALLOY,Planet.COPPER,Planet.PAD,Planet.IRON,Planet.SILVER,Planet.COBALT,Planet.TITANIUM: material = "metal"
+		Planet.GLASS,Planet.CRYSTAL,Planet.LAMP,Planet.EMBER,Planet.RIME: material = "glass"
 	play(kind+"_"+material,pos,gain,rng.randf_range(.91,1.08))
 
 func movement(launched: bool) -> void:
@@ -132,9 +132,18 @@ func _mix(id: String, target: float, dt: float, speed: float) -> void:
 		player.volume_db = linear_to_db(maxf(amp,.00001))
 
 func tick(dt: float) -> void:
+	if g.menu=="intro":
+		var level := .5 if g.focused and not g.intro.paused else .065
+		_mix("red_canopy",level,dt,2.5)
+		_mix("leaves",level*smoothstep(34.5,41,g.intro.time),dt,2.5)
+		for id in ["glass_orbit","polar","rain","sleet","depth","drill","jet","surf","blue_current"]:
+			_mix(id,0,dt,8)
+		return
 	var world: Planet = g.planet
 	var cell := Planet.cell(g.pilot.position)
 	var depth := smoothstep(1,10,cell.y-world.surface[clampi(cell.x,0,Planet.W-1)])
+	if world.ocean:
+		depth = smoothstep(0,6,cell.y-Planet.WATER)
 	var exposed := 1.0 - depth
 	if world.roof(cell.x,cell.y-3) >= 0:
 		exposed *= .22
@@ -144,11 +153,13 @@ func tick(dt: float) -> void:
 	var music := mix * (.13 if g.menu == "tune" else .48 if g.menu == "pause" else 1.0)
 	var air := mix * exposed * (.35 if g.menu != "" else 1.0)
 	for i in 2:
-		var here := int(world.frost) == i
+		var here := world.kind == i
 		_mix(THEMES[i], music*(.48-.29*depth) if here else 0.0,dt,1.3)
 		_mix(AMBIENCE[i],air*(.29-.16*weather) if here else 0.0,dt,2.0)
 		_mix(AMBIENCE[i+2],air*weather*.58 if here else 0.0,dt,3.0)
 	_mix("depth",mix*depth*.48,dt,1.8)
+	_mix("surf",air*.51 if world.ocean else 0.0,dt,2.5)
+	_mix("blue_current",music*(.45-.12*depth) if world.ocean else 0.0,dt,1.3)
 	_mix("jet",.48 if live and g.pilot.thrust else 0.0,dt,21)
 	_mix("drill",.35 if live and g.beam else 0.0,dt,28)
 	flash = maxf(0,flash-dt*2.5)

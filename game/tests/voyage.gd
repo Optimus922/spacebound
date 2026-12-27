@@ -56,21 +56,26 @@ func test_save() -> void:
 		return
 	var clone := Game.new()
 	data.restore(clone,saved)
-	expect(clone.planet.frost and not clone.other.frost and clone.harmonic(),"Active world, tuning and reward restored")
-	expect(clone.planet.cells == g.planet.cells and clone.other.cells == g.other.cells,"Terrain stays separate")
-	expect(clone.other.walls == g.other.walls and clone.planet.defeated == g.planet.defeated,"Walls and enemies survive travel")
-	var legacy: Dictionary = saved.other.duplicate(true)
+	var home := clone.visited[Planet.FOREST]
+	expect(clone.planet.frost and not home.frost and clone.harmonic(),"Active world, tuning and reward restored")
+	expect(clone.planet.cells == g.planet.cells and home.cells == g.visited[Planet.FOREST].cells,"Terrain stays separate")
+	expect(home.walls == g.visited[Planet.FOREST].walls and clone.planet.defeated == g.planet.defeated,"Walls and enemies survive travel")
+	var old := Planet.new()
+	old.generate(Planet.DEFAULT_SEED,Planet.FOREST,0)
+	var legacy := data._snapshot(old)
 	for k in ["counts","pos","hp","energy","time","repaired","shake","slot"]:
 		legacy[k] = saved[k]
 	legacy.version = 1
-	legacy.pos = Planet.ORIGIN
+	legacy.pos = Planet.ORIGIN-Vector2(Planet.SHIFT*Planet.T,0)
+	legacy.counts = legacy.counts.slice(0,16)
+	legacy.erase("generation")
 	legacy.erase("walls")
 	expect(data.valid(legacy),"Version 1 without walls accepted")
 	data.restore(clone,legacy)
-	expect(not clone.planet.frost and clone.other == null and clone.repaired and clone.planet.cells == g.other.cells,"Legacy progress migrated")
+	expect(not clone.planet.frost and clone.visited.is_empty() and clone.repaired and clone.planet.heritage==0 and clone.pilot.position==Planet.ORIGIN,"Legacy progress migrated")
 	for n in [clone.pilot,clone.ground,clone.view,clone.hud,clone]:
 		n.free()
-	saved.other.cells = PackedByteArray([0])
+	saved.visited[Planet.FOREST].cells = PackedByteArray([0])
 	expect(not data.valid(saved),"Corrupt inactive planet rejected")
 	DirAccess.remove_absolute(data.file)
 
@@ -87,7 +92,7 @@ func run() -> void:
 	for stream in g.sound.cues.values():
 		if stream == null or stream.get_length()<=0:
 			expect(false,"Short audio failed to decode")
-	expect(g.sound.cues.size()==48 and g.sound.loops.size()==9,"Sound bank complete")
+	expect(g.sound.cues.size()==50 and g.sound.loops.size()==11,"Sound bank complete")
 	expect(g.sound.loops.red_canopy.playing and not g.sound.loops.glass_orbit.playing,"Forest score")
 	g.elapsed = 32
 	await frames(15)
@@ -109,7 +114,7 @@ func run() -> void:
 	g.pilot.position = Planet.LANDER
 	press(KEY_E)
 	press(KEY_ENTER)
-	expect(g.menu=="orbit" and g.other==null,"Locked route before beacon repair")
+	expect(g.menu=="orbit" and g.visited.is_empty(),"Locked route before beacon repair")
 	press(KEY_ESCAPE)
 	g.pilot.position = Planet.BEACON
 	g.bag.counts[12] = 1
@@ -186,7 +191,7 @@ func run() -> void:
 	press(KEY_E)
 	press(KEY_ENTER)
 	await frames(161)
-	expect(not g.planet.frost and g.planet.at(5,90)==Planet.GLASS and g.other.at(6,80)==Planet.GLASS,"Round trip preserves both edits")
+	expect(not g.planet.frost and g.planet.at(5,90)==Planet.GLASS and g.visited[Planet.ICE].at(6,80)==Planet.GLASS,"Round trip preserves both edits")
 	expect(g.harmonic() and g.bag.counts[11]==crystals+15 and g.shots.is_empty(),"Shared equipment, no stale shots")
 	print("VOYAGE: ",checks-failures,"/",checks," checks passed")
 	g.finish(1 if failures else 0)

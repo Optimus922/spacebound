@@ -52,7 +52,7 @@ func answer(g, key: int) -> void:
 		return
 	if key != notes[matched]:
 		g.sound.play("deny")
-		g.note("频率偏离，正在重播",1.1)
+		g.note(tr("TRY"),1.1)
 		replay()
 		return
 	ring(g,key)
@@ -64,5 +64,5 @@ func answer(g, key: int) -> void:
 		g.show_menu("resonance" if g.harmonic() else "")
 		g.sound.play("reward")
 		g.burst(g.pilot.core(),Color("8af7ff"),37,106)
-		g.note("音叉已校准   /   潮晶 +5   急救包 +1",2.6)
+		g.note(tr("REWARD"),2.6)
 		g.save_game()

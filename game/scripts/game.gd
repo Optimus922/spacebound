@@ -11,9 +11,22 @@ const SaveData = preload("res://scripts/save.gd")
 const Hud = preload("res://scripts/hud.gd")
 const Sound = preload("res://scripts/sound.gd")
 const Tuner = preload("res://scripts/tuner.gd")
+const Prologue = preload("res://scripts/prologue.gd")
+const FieldGuide = preload("res://scripts/field_guide.gd")
+const LANGUAGE_FILE = "user://tidewake_language.cfg"
+var intro := Prologue.new()
+var guide := FieldGuide.new()
+var intro_pending := false
+var prologue_demo := OS.has_feature("prologue_demo")
+var biome_demo := OS.has_feature("biome_demo")
+var mining_demo := OS.has_feature("mining_demo")
+var arsenal_demo := OS.has_feature("arsenal_demo")
+var loot := {}
+var ocean_demo := OS.has_feature("ocean_demo")
 var sound: Sound
 var tune := Tuner.new()
-var other: Planet
+var visited: Dictionary[int,Planet] = {}
+var destination := Planet.ICE
 var flight := 0.0
 const TRANSIT = 2.4
 var hud := Hud.new()
@@ -57,24 +70,77 @@ var closing := false
 
 func _ready() -> void:
 	var demo := false
+	var language := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--voyage":
 			demo = true
+		if arg == "--biomes":
+			biome_demo = true
+		if arg == "--mining":
+			mining_demo = true
+		if arg == "--arsenal":
+			arsenal_demo = true
+		if arg == "--ocean":
+			ocean_demo = true
 		if arg.begins_with("--capture="):
 			capture = arg.trim_prefix("--capture=")
 		if arg == "--isolated":
 			isolated = true
-	isolated = isolated or capture != "" or demo
+		if arg == "--prologue":
+			prologue_demo = true
+		if arg.begins_with("--lang="):
+			language = arg.trim_prefix("--lang=")
+	biome_demo = biome_demo or ocean_demo or arsenal_demo or mining_demo
+	isolated = isolated or capture != "" or demo or prologue_demo or biome_demo
+	var cfg := ConfigFile.new()
+	if language.is_empty() and not isolated and cfg.load(LANGUAGE_FILE)==OK:
+		language = str(cfg.get_value("display","language",""))
+	TranslationServer.set_locale(language if language in TranslationServer.get_loaded_locales() else "zh_CN")
 	get_tree().auto_accept_quit = false
-	get_window().title = "潮汐信标  /  TIDEWAKE"
+	get_window().title = tr("TITLE")
+	_fit_startup_window()
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	storage.restore(self,{} if isolated else storage.read())
-	if demo:
+	var state := {} if isolated else storage.read()
+	if ocean_demo:
+		planet.generate(Planet.DEFAULT_SEED ^ Planet.SEED_MASK[Planet.OCEAN],Planet.OCEAN)
+	else:
+		storage.restore(self,state)
+	guide.enabled = guide.enabled and (not isolated or prologue_demo)
+	if state.is_empty():
+		intro_pending = not storage.blocked and (not isolated or prologue_demo)
+	if demo or (capture != "" and not prologue_demo):
+		intro_pending = false
+		guide.enabled = false
+	if demo or biome_demo:
 		repaired = true
 		pilot.boosted = true
 		bag.counts[13] = 1
 		pilot.position = Planet.LANDER + Vector2(35,0)
-		note("试航模式   /   进度不会写入正式存档",4)
+		note(tr("SURVEY_OPEN" if biome_demo else "VOYAGE"),4)
+		if ocean_demo:
+			pilot.position = Planet.ORIGIN
+			note(tr("DIVE_HINT"),7)
+	if mining_demo:
+		pilot.position = Planet.ORIGIN
+		for idx in [7,8]:
+			for item: int in Inventory.RECIPES[idx].cost:
+				if item!=22:
+					bag.counts[item] += Inventory.RECIPES[idx].cost[item]
+			bag.make(idx,true)
+		note(tr("MINE_DEMO"),8)
+	if arsenal_demo:
+		for gun: Dictionary in Inventory.GUNS:
+			for item: int in gun.cost:
+				bag.counts[item] += gun.cost[item]
+		slot = 1
+		pilot.hurt_time = 5
+		# Select a real bay with a weapon and a clear starting area.
+		for p: Vector2i in planet.caches:
+			if not planet.caches[p].style or p.y!=planet.surface[p.x] or not bag.contents(planet,p).weapon:
+				continue
+			pilot.position = Planet.center(p)-Vector2(42,8)
+			break
+		note(tr("ARM_DEMO"),8)
 	sound = Sound.new()
 	add_child(sound)
 	sound.bind(self)
@@ -83,13 +149,30 @@ func _ready() -> void:
 	add_child(view)
 	add_child(hud)
 	_bind_world()
+	if intro_pending:
+		intro.begin(self,false)
 	if storage.blocked:
-		note("存档不可读，已停止自动保存", 10)
+		note(tr("SAVE_BAD"), 10)
 	elif storage.recovered:
-		note("已从备份恢复进度")
+		note(tr("SAVE_BACKUP"))
+
+func cycle_language() -> void:
+	var languages := TranslationServer.get_loaded_locales()
+	if languages.is_empty():
+		return
+	var locale := languages[(languages.find(TranslationServer.get_locale())+1)%languages.size()]
+	TranslationServer.set_locale(locale)
+	get_window().title = tr("TITLE")
+	toast_time = 0
+	hud.queue_redraw()
+	if not isolated:
+		var cfg := ConfigFile.new()
+		cfg.set_value("display","language",locale)
+		if cfg.save(LANGUAGE_FILE)!=OK:
+			note(tr("LANG_ERROR"))
 
 func _bind_world() -> void:
-	ground.build(planet)
+	ground.build(planet,pilot.position)
 	for foe in foes:
 		remove_child(foe)
 		foe.queue_free()
@@ -97,8 +180,11 @@ func _bind_world() -> void:
 	for i in planet.nests.size():
 		if planet.defeated.has(i):
 			continue
+		var spawn := planet.nests[i]
+		if arsenal_demo and ticks==0 and (Planet.center(Vector2i(spawn.x,spawn.y))-pilot.position).length()<230:
+			continue
 		var foe := Foe.new()
-		foe.start(i, planet.nests[i])
+		foe.start(i,spawn,planet.biome(spawn.x,spawn.y).level if planet.generation else 2)
 		foes.append(foe)
 		add_child(foe)
 	view.bind(self)
@@ -106,11 +192,19 @@ func _bind_world() -> void:
 	hud.bind(self)
 
 func harmonic() -> bool:
-	var ice := planet if planet.frost else other
+	var ice := planet if planet.frost else visited.get(Planet.ICE) as Planet
 	return ice != null and ice.opened.count(true) == 3
 
+func _prepare(id: int) -> void:
+	destination = id
+	if not visited.has(id):
+		var root_seed: int = planet.world_seed ^ Planet.SEED_MASK[planet.kind]
+		var target := Planet.new()
+		target.generate(root_seed ^ Planet.SEED_MASK[id],id)
+		visited[id] = target
+
 func storm_id() -> int:
-	return floori((elapsed + (13.0 if planet.frost else 0.0))/96.0)*2 + int(planet.frost)
+	return floori((elapsed + (13.0 if planet.frost else 0.0))/96.0)*3 + planet.kind
 
 func storm() -> float:
 	var phase := fposmod(elapsed + (13.0 if planet.frost else 0.0),96.0)
@@ -119,25 +213,46 @@ func storm() -> float:
 func depart() -> void:
 	if menu != "orbit" or not repaired or pilot.position.distance_to(Planet.LANDER) >= 58:
 		sound.play("deny")
-		note("航线离线，请先修复霁潮星信标")
+		note(tr("ROUTE_OFF"))
 		return
 	if not save_game():
 		return
-	if other == null:
-		other = Planet.new()
-		other.generate(planet.world_seed ^ 0x3ab1,true)
+	_prepare(destination)
 	flight = 0
 	toast_time = 0
 	show_menu("flight")
 	sound.play("launch",Vector2.INF,-5)
 
+func survey_land(tile: Vector2i) -> void:
+	if not biome_demo or menu != "map":
+		return
+	var point := planet.landing(tile)
+	if point == Vector2i(-1,-1):
+		note(tr("SURVEY_EMPTY"))
+		return
+	pilot.position = Planet.center(point)-Vector2(0,8)
+	pilot.reset_dive()
+	pilot.swimming = planet.submerged(pilot.core())
+	ground.follow(pilot.position)
+	pilot.velocity = Vector2.ZERO
+	pilot.energy = 100
+	pilot.hurt_time = 2
+	pilot.jump_buffer = 0
+	pilot.thrust = false
+	shots.clear()
+	dust.clear()
+	view.snap()
+	toast_time = 0
+	show_menu("")
+
 func _arrive() -> void:
-	var from := planet
-	planet = other
-	other = from
+	visited[planet.kind] = planet
+	planet = visited[destination]
+	visited.erase(destination)
 	shots.clear()
 	dust.clear()
 	pilot.position = Planet.ORIGIN
+	pilot.reset_dive()
 	pilot.velocity = Vector2.ZERO
 	pilot.jump_buffer = 0
 	pilot.coyote = 0
@@ -152,7 +267,9 @@ func _arrive() -> void:
 	show_menu("" if focused or isolated else "pause")
 	burst(pilot.core(),Color("87fff4"),31,83)
 	sound.play("signal")
-	note("已抵达  %s   /   %.2f g" % [planet.title(),planet.gravity()],3)
+	note(tr("ARRIVED").format({"planet":planet.title(),"gravity":"%.2f"%planet.gravity()}),3)
+	if planet.ocean:
+		note(tr("DIVE_HINT"),7)
 	save_game()
 
 func _notification(what: int) -> void:
@@ -175,9 +292,9 @@ func save_game(manual := false) -> bool:
 	if success:
 		saving_time = 1.25
 		if manual:
-			note("进度已保存")
+			note(tr("SAVE_OK"))
 	else:
-		note("保存失败，原存档已保留", 4)
+		note(tr("SAVE_FAIL"), 4)
 	return success
 
 func quit_game() -> void:
@@ -186,6 +303,7 @@ func quit_game() -> void:
 	if save_game() or storage.blocked:
 		finish()
 	else:
+		view.show()
 		show_menu("save_error")
 
 func finish(exit_code := 0) -> void:
@@ -205,8 +323,8 @@ func finish(exit_code := 0) -> void:
 	get_tree().quit(exit_code)
 
 func new_world() -> void:
-	var previous_other := other
-	other = null
+	var previous_worlds := visited
+	visited = {}
 	var previous := [planet,bag,pilot.position,pilot.hp,pilot.energy,repaired,elapsed,slot,storage.blocked]
 	var world := Planet.new()
 	world.generate(randi_range(10,9999999))
@@ -219,10 +337,16 @@ func new_world() -> void:
 	elapsed = 0
 	slot = 0
 	storage.blocked = false
+	var old_pending := intro_pending
+	var old_guide := guide
+	guide = FieldGuide.new()
+	intro_pending = true
 	if save_game():
 		get_tree().reload_current_scene()
 	else:
-		other = previous_other
+		intro_pending = old_pending
+		guide = old_guide
+		visited = previous_worlds
 		planet = previous[0]
 		bag = previous[1]
 		pilot.position = previous[2]
@@ -258,7 +382,9 @@ func _particles(dt: float) -> void:
 
 func home() -> void:
 	sound.play("recall")
+	pilot.reset_dive()
 	pilot.position = Planet.ORIGIN
+	ground.follow(pilot.position)
 	pilot.velocity = Vector2.ZERO
 	pilot.hurt_time = 1
 	pilot.hp = 100
@@ -267,10 +393,10 @@ func home() -> void:
 	burst(pilot.core(),Color("61ffed"),35,106)
 	recall = 0.0
 	recall_lock = true
-	note("已返回登陆点")
+	note(tr("HOME"))
 
 func show_menu(id: String) -> void:
-	if id not in ["flight","tune","complete","resonance"] and menu != "flight":
+	if id not in ["flight","tune","complete","resonance","intro"] and menu not in ["flight","intro"]:
 		sound.play("switch",Vector2.INF,-15)
 	menu = id
 	beam = false
@@ -284,37 +410,105 @@ func show_menu(id: String) -> void:
 	hud.reset_focus()
 	hud.queue_redraw()
 
+func _fit_startup_window() -> void:
+	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless" or Engine.is_embedded_in_editor():
+		return
+	var win := get_window()
+	if win.mode != Window.MODE_WINDOWED or capture != "" or not Engine.get_write_movie_path().is_empty():
+		return
+	var args := OS.get_cmdline_args()
+	if "--resolution" in args or "--position" in args or "--script" in args:
+		return
+	# Fit the screen's work area, leaving room for the frame and desktop.
+	var area := DisplayServer.screen_get_usable_rect(win.current_screen)
+	var frame := win.get_size_with_decorations() - win.size
+	var room := area.size - frame
+	# Even dimensions keep the 16:9 aspect exact on Retina displays.
+	var units := floori(0.9 * minf(room.x / 32.0, room.y / 18.0))
+	if units <= 0:
+		return
+	var target := Vector2i(32, 18) * units
+	# Prefer whole pixels if that costs at most 5% of the target width.
+	var base := win.content_scale_size
+	var pixel_fit := base * floori(float(target.x) / base.x)
+	win.size = pixel_fit if pixel_fit.x >= target.x * 0.95 else target
+	win.move_to_center()
+
 func fullscreen() -> void:
 	var win := get_window()
 	win.mode = Window.MODE_WINDOWED if win.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 func nearby() -> Dictionary:
 	var pos := pilot.position
+	var heart := Planet.center(Planet.HEART)-Vector2(0,8)
+	if not planet.attuned and pos.distance_to(heart)<68:
+		return {"type":"heart","text":tr("HEART_LINK"),"at":heart-Vector2(0,162)}
 	for i in planet.vaults.size():
 		var at := Planet.center(planet.vaults[i]) - Vector2(0,8)
+		if planet.ocean:
+			if not planet.opened[i] and planet.shelter(pilot.core())==i and absf(pos.x-at.x)<65:
+				return {"type":"dome","id":i,"text":tr("RESTORE_SITE").format({"site":tr(Planet.SITES[i])}),"at":at-Vector2(0,140)}
+			continue
 		if not planet.opened[i] and at.distance_to(pos) < 53:
 			if planet.frost:
-				return {"type":"fork","id":i,"text":"校准音叉  %d" % (i+1),"at":at-Vector2(0,112)}
-			return {"type":"vault","id":i,"text":"解码信号舱","at":at-Vector2(0,116)}
-	if not planet.frost and pos.distance_to(Planet.BEACON) < 57:
-		return {"type":"beacon","text":"查看信标" if repaired else "修复信标",
+				return {"type":"fork","id":i,"text":tr("FORK").format({"number":i+1}),"at":at-Vector2(0,112)}
+			return {"type":"vault","id":i,"text":tr("DECODE"),"at":at-Vector2(0,116)}
+	if planet.kind==Planet.FOREST and pos.distance_to(Planet.BEACON) < 57:
+		return {"type":"beacon","text":tr("READ") if repaired else tr("FIX"),
 			"at":Planet.BEACON-Vector2(0,110)}
 	if pos.distance_to(Planet.LANDER) < 58:
-		return {"type":"ship","text":"补给与航图","at":Planet.LANDER-Vector2(0,104)}
+		return {"type":"ship","text":tr("REFUEL"),"at":Planet.LANDER-Vector2(0,104)}
+	for point: Vector2i in planet.caches:
+		var at := Planet.center(point)-Vector2(0,8)
+		if pos.distance_squared_to(at)>52*52 or planet.caches[point].opened:
+			continue
+		var offset := at-Vector2(0,14)-pilot.core()
+		if offset.length()>1 and not work._trace(pilot.core(),offset.normalized(),offset.length(),0).is_equal_approx(at-Vector2(0,14)):
+			continue
+		return {"type":"cache","id":point,"text":tr(Planet.CACHE_NAMES[planet.caches[point].tier]),"at":at-Vector2(0,78)}
 	var x := Planet.cell(pos).x
 	for tx in range(x-2,x+3):
 		if planet.herbs.has(tx):
 			var at := Vector2(tx*16+8,planet.surface[tx]*16)
 			if at.distance_to(pos) < 38:
-				return {"type":"herb","id":tx,"text":"采集焰果","at":at-Vector2(0,56)}
+				return {"type":"herb","id":tx,"text":tr("GATHER"),"at":at-Vector2(0,56)}
 	return {}
 
 func interact() -> void:
 	var target := nearby()
 	if target.is_empty():
-		note("附近没有可交互目标")
+		note(tr("NO_OBJECT"))
 		return
 	match target.type:
+		"cache":
+			loot = bag.collect(planet,target.id)
+			if loot.is_empty():
+				return
+			loot.tier = planet.caches[target.id].tier
+			burst(Planet.center(target.id)-Vector2(0,26),Planet.CACHE_COLORS[loot.tier],24,95)
+			toast_time = 0
+			show_menu("loot")
+			sound.play("reward")
+			save_game()
+		"dome":
+			planet.opened[target.id] = true
+			pilot.oxygen = 100
+			bag.counts[11] += 4
+			sound.play("signal")
+			burst(pilot.core(),Color("7efcea"),32,80)
+			if planet.opened.count(true)==3:
+				show_menu("breather")
+			else:
+				note(tr("SITE_ON").format({"site":tr(Planet.SITES[target.id])}),3)
+			save_game()
+		"heart":
+			planet.attuned = true
+			var id := 11 if planet.ocean else 21 if planet.frost else 20
+			bag.counts[id] += 6
+			burst(pilot.core(),Color("73ffea") if planet.ocean else Planet.ORE_COLORS[id-16],42,103)
+			sound.play("reward")
+			note(tr("HEART_REWARD").format({"item":tr(Inventory.NAMES[id])}),4)
+			save_game()
 		"fork":
 			show_menu("tune")
 			tune.begin(target.id,planet.world_seed)
@@ -323,32 +517,33 @@ func interact() -> void:
 			planet.herbs.erase(target.id)
 			bag.counts[14] += 2
 			burst(target.at+Vector2(0,38),Color("ff8863"),8,60)
-			note("焰果 +2")
+			note(tr("FRUIT_DROP"))
 		"ship":
 			show_menu("orbit")
 			sound.play("heal",Vector2.INF,-11)
 			pilot.hp = 100
 			pilot.energy = 100
 			burst(pilot.core(),Color("96fff3"),12,67)
-			note("生命和能量已恢复")
+			note(tr("HEALED"))
 			save_game()
 		"beacon":
 			if repaired:
 				show_menu("map")
 			elif bag.counts[12] < 1:
 				show_menu("bag")
-				note("信标缺少共振芯")
+				note(tr("MISSING"))
 			else:
 				bag.counts[12] -= 1
 				repaired = true
+				guide.reply = 13.0
 				sound.play("signal")
 				burst(Planet.BEACON-Vector2(0,75),Color("90ffef"),55,135)
 				view.shake = 5
-				note("信标已接通   /   登陆艇航线与地下信号已解锁",4)
+				note(tr("UNLOCKED"),4)
 				save_game()
 		"vault":
 			if not repaired:
-				note("信号舱离线，请先修复地表信标")
+				note(tr("OFFLINE"))
 				return
 			planet.opened[target.id] = true
 			sound.play("reward")
@@ -357,21 +552,55 @@ func interact() -> void:
 			bag.counts[11] += 3
 			bag.counts[6] += 1
 			burst(target.at+Vector2(0,32),Color("ffbd52"),32,96)
-			note("透镜 +1   铜矿 +4   潮晶 +3   急救包 +1",3)
+			note(tr("LOOT"),3)
 			if planet.opened.count(true) == 3:
 				show_menu("complete")
 			save_game()
 
+func arm(id: int) -> void:
+	var forging: bool = not bag.weapons[id]
+	if not bag.equip(id):
+		sound.play("deny")
+		note(tr("SHORT"))
+		return
+	work.select(1)
+	if menu!="":
+		show_menu("")
+	if forging:
+		sound.play("craft")
+		note(tr("ARM_BUILT").format({"weapon":tr(bag.label(1))}))
+		save_game()
+	else:
+		toast_time = 0
+
+func cycle_gun() -> void:
+	for step in range(1,Inventory.GUNS.size()+1):
+		var id := (bag.equipped+step)%Inventory.GUNS.size()
+		if bag.weapons[id]:
+			arm(id)
+			return
+
+func change_width() -> void:
+	if bag.max_width()==1:
+		note(tr("PICK_UNLOCK"))
+		return
+	bag.cycle_width()
+	work.select(0)
+	toast_time = 0
+
 func craft(idx: int) -> void:
 	if not bag.make(idx,repaired):
 		sound.play("deny")
-		note("已经装配" if bag.locked(idx,repaired) else "材料不足")
+		note(tr("ALREADY") if bag.locked(idx,repaired) else tr("SHORT"))
 		return
 	var recipe: Dictionary = Inventory.RECIPES[idx]
 	sound.play("craft")
-	note(Inventory.NAMES[recipe.id] + " +" + str(recipe.count))
+	note(tr("GET_ITEM").format({"item":tr(Inventory.NAMES[recipe.id]),"amount":recipe.count}))
 	if recipe.id == 13:
 		pilot.boosted = true
+	elif recipe.id in [22,23]:
+		work.select(0)
+		note(tr("PICK_UPGRADED").format({"pick":tr(bag.label(0)),"size":bag.pick_width}),3)
 	save_game()
 
 func _input(event: InputEvent) -> void:
@@ -384,6 +613,10 @@ func _input(event: InputEvent) -> void:
 			hud.slide()
 		hud.queue_redraw()
 	if event is InputEventMouseButton:
+		if menu == "intro":
+			if event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+				intro.click(self,pointer)
+			return
 		if event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 			hud.dragging = -1
 		if menu != "":
@@ -407,14 +640,35 @@ func _input(event: InputEvent) -> void:
 	var key: int = event.physical_keycode if event.physical_keycode else event.keycode
 	if key == KEY_F11:
 		fullscreen()
+	elif menu == "intro":
+		intro.input(self,key)
+	elif key == KEY_L and menu in ["","pause","bag","arsenal","loot"]:
+		cycle_language()
+	elif key == KEY_H and menu in ["","pause"]:
+		guide.toggle(self)
 	elif key == KEY_ESCAPE:
 		show_menu("pause" if menu in ["","reset","save_error","audio"] else "")
-	elif key in [KEY_TAB, KEY_B, KEY_C, KEY_I] and menu in ["","bag"]:
-		show_menu("bag" if menu == "" else "")
+	elif key == KEY_K and menu == "map" and biome_demo:
+		survey_land(Planet.HEART)
+	elif menu=="map" and biome_demo and planet.ocean and key>=KEY_1 and key<=KEY_3:
+		survey_land(planet.vaults[key-KEY_1])
+	elif key == KEY_TAB and menu == "map" and biome_demo:
+		_prepare((planet.kind+1)%Planet.TITLES.size())
+		_arrive()
+		toast_time = 0
+		show_menu("map")
+	elif key==KEY_G and menu in ["","bag","arsenal","loot"]:
+		show_menu("" if menu=="arsenal" else "arsenal")
+	elif key==KEY_Q and menu=="":
+		cycle_gun()
+	elif key in [KEY_TAB, KEY_B, KEY_C, KEY_I] and menu in ["","bag","arsenal"]:
+		show_menu("" if menu=="bag" else "bag")
 	elif key == KEY_M and menu in ["","map"]:
 		show_menu("map" if menu == "" else "")
 	elif menu != "":
 		hud.key(key)
+	elif key == KEY_X and slot==0 and not work.background:
+		change_width()
 	elif key == KEY_F5:
 		save_game(true)
 	elif key == KEY_E:
@@ -428,6 +682,13 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(dt: float) -> void:
 	ticks += 1
+	if menu == "intro":
+		intro.tick(self,dt)
+		sound.tick(dt)
+		hud.queue_redraw()
+		if capture != "" and ticks == 360:
+			_capture()
+		return
 	if capture != "" and ticks == 26:
 		_capture()
 	toast_time -= dt
@@ -453,8 +714,14 @@ func _physics_process(dt: float) -> void:
 	var axis := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))
 	axis -= float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 	var jump := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	ground.follow(pilot.position)
 	var grounded := pilot.is_on_floor()
-	pilot.step(dt,planet,axis if capture == "" else 0.0,jump_tap,jump)
+	var dive := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var was_swimming := pilot.swimming
+	pilot.step(dt,planet,axis if capture == "" else 0.0,jump_tap,jump,dive)
+	if planet.ocean:
+		_breathe(dt,was_swimming)
+	_exposure(dt)
 	sound.movement(grounded and pilot.velocity.y < -200)
 	jump_tap = false
 	if pilot.landing or (pilot.is_on_floor() and pilot.walked > 0 and ticks%7 == 0):
@@ -469,7 +736,7 @@ func _physics_process(dt: float) -> void:
 	click_right = false
 	work.bullets(dt)
 	for foe in foes:
-		if foe.step(dt,pilot,sound,planet.gravity()):
+		if foe.step(dt,pilot,sound,planet):
 			sound.play("hurt")
 			view.shake = 4.3
 			burst(pilot.core(),Color("ff625d"),14,80)
@@ -487,6 +754,7 @@ func _physics_process(dt: float) -> void:
 			home()
 	_particles(dt)
 	view.tick(dt)
+	guide.tick(self,dt)
 	save_timer += dt
 	if save_timer > 30 and not storage.blocked:
 		save_game()
@@ -501,3 +769,37 @@ func _capture() -> void:
 		finish()
 	else:
 		get_tree().quit(error)
+
+func _breathe(dt: float, was_swimming: bool) -> void:
+	if was_swimming!=pilot.swimming:
+		sound.play("splash",pilot.core())
+		burst(pilot.core(),Color("87ffff"),19,97)
+	var head := pilot.position-Vector2(0,30)
+	if planet.opened.count(true)==3 or not planet.submerged(head) or planet.shelter(pilot.core())>=0:
+		pilot.oxygen = minf(100,pilot.oxygen+38*dt)
+		return
+	var before := pilot.oxygen
+	pilot.oxygen = maxf(0,before-dt*2.0)
+	if before>25 and pilot.oxygen<=25:
+		note(tr("LOW_AIR"),4)
+	if pilot.oxygen<=0 and pilot.hit(8,Vector2.UP*67):
+		sound.play("hurt")
+		note(tr("NO_AIR"),1.2)
+
+func _exposure(dt: float) -> void:
+	if pilot.position.y<Planet.POOL*Planet.T:
+		return
+	var feet := Planet.cell(pilot.position-Vector2(0,1))
+	var fluid := planet.at(feet.x,feet.y)
+	if fluid<Planet.MAGMA:
+		return
+	var cold := fluid==Planet.NITROGEN
+	if cold:
+		pilot.energy = maxf(0,pilot.energy-dt*42)
+		pilot.regen_delay = 1.6
+		pilot.velocity.x *= .75
+	var damage := 20 if fluid==Planet.BRINE else 12 if cold else 28
+	if pilot.hit(damage>>1 if planet.attuned else damage,Vector2(0,-195)):
+		sound.play("hurt")
+		note(tr("HAZARD_BRINE" if fluid==Planet.BRINE else "HAZARD_COLD" if cold else "HAZARD_HEAT"),1.2)
+		burst(pilot.core(),Color("7adaff" if cold else "ff783d"),12,48)

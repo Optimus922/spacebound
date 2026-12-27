@@ -15,7 +15,10 @@ var tile := Vector2i.ZERO
 var reachable := false
 var progress := 0.0
 var tree := -1
-var last_tile := Vector2i.ZERO
+var footprint := Rect2i()
+var targets: Array[Vector2i] = []
+var cutting_time := 0.0
+var stroke_tile := Planet.AIR
 var cooldown := 0.0
 var last_build := 2
 var last_note := ""
@@ -27,6 +30,7 @@ func bind(root) -> void:
 	pilot = game.pilot
 	world = game.planet
 	bag = game.bag
+	reset_cut()
 
 func hint(text: String) -> void:
 	if note_delay <= 0 or text != last_note:
@@ -39,7 +43,7 @@ func select(slot: int) -> void:
 	game.sound.play("switch",Vector2.INF,-14)
 	if Inventory.TILES[game.slot] > 0:
 		last_build = game.slot
-	progress = 0
+	reset_cut()
 	game.label_time = 1.65
 
 func update(dt: float, left: bool, right: bool, tap: bool) -> void:
@@ -56,10 +60,13 @@ func update(dt: float, left: bool, right: bool, tap: bool) -> void:
 	note_delay -= dt
 	cooldown -= dt
 	game.beam = false
-	if tile != last_tile or not left:
-		progress = 0.0
-	last_tile = tile
 	var slot: int = game.slot
+	if slot==0 and reachable and not right:
+		_preview(aim)
+	else:
+		reset_cut()
+	if not left or right or not reachable or cooldown>0:
+		progress = 0.0
 	if not left and not right:
 		return
 	if cooldown > 0:
@@ -70,7 +77,7 @@ func update(dt: float, left: bool, right: bool, tap: bool) -> void:
 		if tap:
 			heal()
 	elif not reachable:
-		hint("超出作业范围")
+		hint(tr("RANGE"))
 	elif right or Inventory.TILES[slot] > 0:
 		build(slot if Inventory.TILES[slot] > 0 else last_build)
 	elif slot == 0:
@@ -84,67 +91,141 @@ func fell(x: int) -> void:
 	game.burst(p-Vector2(0,48),Color("ff8446"),26,91)
 	game.burst(p-Vector2(0,104),Color("ffd16c"),22,83)
 	game.sound.terrain("break",Planet.WOOD,p,-3)
-	game.note("赤杉木 +9   焰果 +1")
+	game.note(tr("TREE_DROP"))
 	game.view.shake = 3
 
-func mine(dt: float) -> void:
-	var x := tile.x
-	var y := tile.y
-	var id := world.wall(x,y) if background else world.at(x,y)
-	if id == Planet.AIR and tree < 0:
-		return
-	if id == Planet.BEDROCK or world.protected(x,y):
-		hint("基地结构受保护" if id != Planet.BEDROCK else "不可采掘的基岩")
-		return
-	var hardness: float = .60 if tree >= 0 else Planet.HARDNESS[id]
-	game.beam = true
-	game.beam_end = Planet.center(tile)
-	progress += dt / hardness
-	var tint := Color("f09855") if tree >= 0 else Color(COLORS[id])
-	if randf() < .35:
-		game.burst(game.beam_end,tint,1,35)
-	if progress < 1.0:
-		return
-	progress = 0
+func reset_cut() -> void:
+	progress = 0.0
+	footprint = Rect2i()
+	targets.clear()
 	game.beam = false
-	if tree >= 0:
-		fell(tree)
-		return
-	if not background and world.trees.has(x) and world.surface[x] == y:
-		fell(x)
-	if not background and world.herbs.has(x) and world.surface[x] == y:
-		world.herbs.erase(x)
-		bag.counts[14] += 1
-	var drop: int = Planet.DROPS[id]
-	bag.counts[drop] += 1
-	if background:
-		world.walls[y*Planet.W+x] = 0
+
+func _material(point: Vector2i) -> int:
+	return world.wall(point.x,point.y) if background else world.at(point.x,point.y)
+
+func _tint(id: int) -> Color:
+	return Planet.ORE_COLORS[id-Planet.IRON] if id>=Planet.IRON else Color(COLORS[id])
+
+func _preview(aim: Vector2) -> void:
+	var id := _material(tile)
+	# Only natural deposits use the wide head. Direct hits on fixtures are precise.
+	var width := bag.pick_width
+	if background or tree>=0 or id in [Planet.WOOD,Planet.LAMP,Planet.PAD,Planet.GLASS,Planet.ALLOY]:
+		width = 1
+	var start := tile
+	if width==2:
+		# Snap an even head to the closest grid intersection instead of biasing right.
+		start = Vector2i((aim/Planet.T).round())-Vector2i.ONE
+	elif width==3:
+		start -= Vector2i.ONE
+	var area := Rect2i(start,Vector2i.ONE*width)
+	if footprint!=area:
+		progress = 0.0
+	footprint = area
+	targets.clear()
+	var duration := 0.0
+	var tier := bag.tier()
+	for y in range(start.y,area.end.y):
+		for x in range(start.x,area.end.x):
+			var point := Vector2i(x,y)
+			if not Planet.inside(x,y) or pilot.core().distance_squared_to(Planet.center(point))>REACH*REACH:
+				continue
+			var material := _material(point)
+			if tree<0 and (material==Planet.AIR or material==Planet.BEDROCK or material>=Planet.MAGMA):
+				continue
+			if width>1 and material not in [Planet.EARTH,Planet.ROCK,Planet.BASALT] and not Planet.mineral(material):
+				continue
+			if world.protected(x,y):
+				continue
+			targets.append(point)
+			var hardness: float = .60 if tree>=0 else Planet.HARDNESS[material] if background else Planet.dig_time(material,y,tier)
+			if hardness>duration:
+				duration = hardness
+				stroke_tile = material
+	# If moving changes which edge cells are reachable, retain elapsed time only.
+	if duration>0:
+		progress *= cutting_time/duration
 	else:
-		world.write(x,y,Planet.AIR)
+		progress = 0.0
+	cutting_time = duration
+
+func mine(dt: float) -> void:
+	if targets.is_empty():
+		var id := _material(tile)
+		if id==Planet.BEDROCK:
+			hint(tr("BEDROCK"))
+		elif world.protected(tile.x,tile.y):
+			hint(tr("BASE"))
+		return
+	game.beam = true
+	game.beam_end = Vector2(footprint.position*Planet.T)+Vector2(footprint.size)*(Planet.T*.5)
+	progress += dt/cutting_time
+	if randf()<.35:
+		var point: Vector2i = targets.pick_random()
+		game.burst(Planet.center(point),Color("f09855") if tree>=0 else _tint(_material(point)),1,35)
+	if progress<1.0:
+		return
+	progress = 0.0
+	game.beam = false
+	if tree>=0:
+		fell(tree)
+		targets.clear()
+		return
+	var ores := {}
+	var ore_count := 0
+	var rows := {}
+	for point in targets:
+		var id := _material(point)
+		var drop: int = Planet.DROPS[id]
+		bag.counts[drop] += 1
+		if Planet.mineral(id):
+			ores[drop] = ores.get(drop,0)+1
+			ore_count += 1
+		if background:
+			world.walls[point.y*Planet.W+point.x] = 0
+		else:
+			if world.surface[point.x]==point.y:
+				if world.trees.has(point.x):
+					fell(point.x)
+				if world.herbs.has(point.x):
+					world.herbs.erase(point.x)
+					bag.counts[14] += 1
+			world.write(point.x,point.y,Planet.AIR)
+			rows[point.y] = true
+		game.burst(Planet.center(point),_tint(id),10 if targets.size()==1 else 4,72)
+	for y: int in rows:
 		game.ground.refresh(y)
-	game.burst(game.beam_end,tint,10,72)
-	game.sound.terrain("break",id,game.beam_end)
+	game.sound.terrain("break",stroke_tile,game.beam_end)
 	game.view.shake = 1.3
-	if id in [Planet.COPPER,Planet.CRYSTAL]:
-		game.note(Inventory.NAMES[drop] + " +1    /    " + str(bag.counts[drop]))
+	if ores.size()==1:
+		var item: int = ores.keys()[0]
+		game.note(tr("GET_ORE" if targets.size()==1 else "MINE_BATCH").format({
+			"item":tr(Inventory.NAMES[item]),"total":bag.counts[item],"blocks":targets.size(),"amount":ores[item]}))
+	elif ores.size()==2:
+		var items := ores.keys()
+		game.note(tr("MINE_PAIR").format({"first":tr(Inventory.NAMES[items[0]]),"a":ores[items[0]],
+			"second":tr(Inventory.NAMES[items[1]]),"b":ores[items[1]]}))
+	elif ores.size()>2:
+		game.note(tr("MINE_MIX").format({"blocks":targets.size(),"ores":ore_count}))
+	targets.clear()
 
 func build(slot: int) -> void:
 	var x := tile.x
 	var y := tile.y
 	if bag.counts[slot] < 1:
-		hint(Inventory.NAMES[slot] + " 不足")
+		hint(tr("NEED_ITEM").format({"item":tr(Inventory.NAMES[slot])}))
 		return
 	if world.protected(x,y) or tree >= 0:
 		return
 	var id: int = Inventory.TILES[slot]
 	if background:
 		if id in [Planet.LAMP,Planet.PAD]:
-			hint("该装置仅限前景")
+			hint(tr("FOREGROUND"))
 			return
 		if world.wall(x,y) or world.solid(x,y):
 			return
 		if not world.anchored(x,y):
-			hint("需要相邻的墙面或地基")
+			hint(tr("FOUNDATION"))
 			return
 		world.walls[y*Planet.W+x] = id
 		game.sound.terrain("lay",id,Planet.center(tile))
@@ -158,7 +239,7 @@ func build(slot: int) -> void:
 	if rect.intersects(pilot.bounds()) and id != Planet.LAMP:
 		return
 	if not world.touches(x,y) and not world.wall(x,y) and id != Planet.LAMP:
-		hint("需要连接相邻的方块")
+		hint(tr("SUPPORT"))
 		return
 	if id != Planet.LAMP:
 		for enemy: Foe in game.foes:
@@ -173,56 +254,139 @@ func build(slot: int) -> void:
 
 func heal() -> void:
 	if pilot.hp >= 100:
-		hint("生命已满")
+		hint(tr("FULL"))
 	elif bag.counts[6] < 1:
-		hint("没有急救包")
+		hint(tr("NO_MEDKIT"))
 	else:
 		bag.counts[6] -= 1
 		pilot.hp = mini(100,pilot.hp+40)
 		game.burst(pilot.core(),Color("78ffc9"),15,64)
-		game.note("已使用急救包")
+		game.note(tr("HEAL"))
 		game.sound.play("heal")
 
 func shoot(aim: Vector2) -> void:
-	if not pilot.spend(4 if game.harmonic() else 7):
-		hint("能量不足")
+	var id := bag.equipped
+	var gun: Dictionary = Inventory.GUNS[id]
+	if not pilot.spend(bag.energy_cost(id,game.harmonic())):
+		hint(tr("LOW"))
 		return
-	var dir := pilot.core().direction_to(aim)
+	var origin := pilot.core()
+	var dir := origin.direction_to(aim)
 	if dir.is_zero_approx():
 		dir = Vector2(pilot.facing,0)
 	pilot.facing = 1 if dir.x > 0 else -1
-	game.shots.append({"pos":pilot.core()+dir*9,"dir":dir,"life":.83})
-	game.sound.play("ion",Vector2.INF,-6,game.sound.rng.randf_range(.96,1.04))
-	game.burst(pilot.core()+dir*18,Color("79fbff"),3,35)
-	game.view.shake = 1.6
-	cooldown = .17
+	if gun.flags & Inventory.LASER:
+		var end := _trace(origin,dir,gun.reach,gun.flags & Inventory.PHASE)
+		for foe in _hostiles(origin,gun.reach+16):
+			if _contact(foe,origin,end):
+				_hit(foe,dir,gun.damage,gun.hue)
+		game.shots.append({"id":id,"from":origin,"pos":end,"life":.135})
+		game.burst(end,gun.hue,7,56)
+	else:
+		for i in gun.pellets:
+			var heading := dir.rotated((i-(gun.pellets-1)*.5)*.135)
+			game.shots.append({"id":id,"pos":origin,"dir":heading,"life":float(gun.reach)/gun.speed})
+	game.sound.play("ion",Vector2.INF,-6,gun.pitch*game.sound.rng.randf_range(.96,1.04))
+	game.burst(origin+dir*18,gun.hue,3,35)
+	game.view.shake = 1.6 if id==0 else 2.2
+	cooldown = gun.delay
+
+func _hostiles(origin: Vector2, radius: float) -> Array[Foe]:
+	var list: Array[Foe] = []
+	for foe: Foe in game.foes:
+		if foe.species<=Foe.EEL and foe.hp>0 and origin.distance_squared_to(foe.core())<=radius*radius:
+			list.append(foe)
+	return list
+
+# Visit every crossed cell in order, even for a long beam or a low frame rate.
+func _trace(origin: Vector2, dir: Vector2, length: float, phase: int) -> Vector2:
+	var cell := Planet.cell(origin)
+	var step := Vector2i(signf(dir.x),signf(dir.y))
+	var edge := Vector2(cell*Planet.T)+Vector2(Planet.T if step.x>0 else 0,Planet.T if step.y>0 else 0)
+	var tx := (edge.x-origin.x)/dir.x if step.x else INF
+	var ty := (edge.y-origin.y)/dir.y if step.y else INF
+	var dx := absf(Planet.T/dir.x) if step.x else INF
+	var dy := absf(Planet.T/dir.y) if step.y else INF
+	var distance := 0.0
+	while distance<length:
+		if not Planet.inside(cell.x,cell.y) or (not phase and world.solid(cell.x,cell.y)):
+			return origin+dir*distance
+		distance = minf(tx,ty)
+		if tx==distance:
+			cell.x += step.x
+			tx += dx
+		if ty==distance:
+			cell.y += step.y
+			ty += dy
+	return origin+dir*length
+
+func _contact(foe: Foe, start: Vector2, end: Vector2) -> bool:
+	if foe.hp<=0 or start==end:
+		return false
+	var closest := Geometry2D.get_closest_point_to_segment(foe.core(),start,end)
+	return closest.distance_squared_to(foe.core()) < 16*16
+
+func _steer(s: Dictionary, candidates: Array[Foe], dt: float) -> void:
+	var best := 245.0*245.0
+	var heading: Vector2 = s.dir
+	for foe in candidates:
+		var delta: Vector2 = foe.core()-s.pos
+		var d := delta.length_squared()
+		if foe.hp<=0 or d>=best or d<1 or delta.normalized().dot(s.dir)<.2:
+			continue
+		if not _trace(s.pos,delta.normalized(),delta.length(),0).is_equal_approx(foe.core()):
+			continue
+		heading = delta.normalized()
+		best = d
+	s.dir = s.dir.rotated(clampf(s.dir.angle_to(heading),-6.5*dt,6.5*dt))
+
+func _hit(enemy: Foe, dir: Vector2, damage: int, hue: Color) -> void:
+	enemy.hp -= damage
+	game.sound.play(("ray_" if enemy.flying else "shell_") + ("fall" if enemy.hp<=0 else "wound"),enemy.core())
+	enemy.velocity = dir*168
+	enemy.flash = .13
+	game.burst(enemy.core(),hue,4,55)
+	if enemy.hp>0:
+		return
+	world.defeated[enemy.index] = true
+	game.burst(enemy.core(),Color("ff8661"),15,78)
+	game.foes.erase(enemy)
+	var item: int = [Inventory.CARAPACE,Inventory.FEELER,Inventory.ELECTROCYTE][enemy.species]
+	var amount := 1+floori(enemy.depth_rank/2.0)
+	bag.counts[11] += 1
+	bag.counts[item] += amount
+	game.note(tr("FOE_LOOT").format({"item":tr(Inventory.NAMES[item]),"amount":amount}))
+	enemy.queue_free()
 
 func bullets(dt: float) -> void:
+	if game.shots.is_empty():
+		return
+	# Pellets from one volley share the same shortlist. Skip killed targets immediately.
+	var candidates := _hostiles(pilot.core(),1250)
 	for i in range(game.shots.size()-1,-1,-1):
 		var s: Dictionary = game.shots[i]
-		s.pos += s.dir * dt * 485
+		var gun: Dictionary = Inventory.GUNS[s.id]
+		if not (gun.flags & Inventory.LASER):
+			if gun.flags & Inventory.SEEK and (gun.pellets==1 or float(gun.reach)/gun.speed-s.life>=.12):
+				_steer(s,candidates,dt)
+			var start: Vector2 = s.pos
+			var length: float = minf(s.life,dt)*gun.speed
+			var end := _trace(start,s.dir,length,gun.flags & Inventory.PHASE)
+			var victim: Foe
+			for foe in candidates:
+				if _contact(foe,start,end) and (not victim or start.distance_squared_to(foe.core())<start.distance_squared_to(victim.core())):
+					victim = foe
+			s.pos = end
+			if victim:
+				s.pos = Geometry2D.get_closest_point_to_segment(victim.core(),start,end)
+				_hit(victim,s.dir,gun.damage,gun.hue)
+				s.life = 0
+			elif start.distance_to(end)<length-.01:
+				var p := Planet.cell(end+s.dir*.1)
+				game.sound.terrain("hit",world.at(p.x,p.y),end,-9)
+				s.life = 0
+			if s.life<=dt:
+				game.burst(s.pos,gun.hue,6,55)
 		s.life -= dt
-		var p := Planet.cell(s.pos)
-		if world.solid(p.x,p.y):
-			game.sound.terrain("hit",world.at(p.x,p.y),s.pos,-9)
-			s.life = 0
-		else:
-			for enemy: Foe in game.foes:
-				if enemy.core().distance_squared_to(s.pos) < 16*16:
-					enemy.hp -= 23
-					game.sound.play(("ray_" if enemy.flying else "shell_") +
-						("fall" if enemy.hp <= 0 else "wound"),enemy.core())
-					enemy.velocity = s.dir * 168
-					enemy.flash = .13
-					s.life = 0
-					if enemy.hp <= 0:
-						world.defeated[enemy.index] = true
-						game.burst(enemy.core(),Color("ff8661"),15,78)
-						game.foes.erase(enemy)
-						enemy.queue_free()
-						bag.counts[11] += 1
-						game.note("潮晶 +1")
-					break
-		if s.life <= 0:
-			game.burst(s.pos,Color("59eafa"),6,55)
+		if s.life<=0:
 			game.shots.remove_at(i)

@@ -15,6 +15,15 @@ var landing := false
 var stride := 0.0
 var walked := 0.0
 var previous_floor := false
+var swimming := false
+var oxygen := 100.0
+var breach := 0.0
+
+func reset_dive() -> void:
+	swimming = false
+	breach = 0
+	oxygen = 100
+	motion_mode = MOTION_MODE_GROUNDED
 
 func _ready() -> void:
 	var collider := CollisionShape2D.new()
@@ -48,7 +57,7 @@ func hit(damage: int, impulse: Vector2) -> bool:
 	velocity = impulse
 	return true
 
-func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool) -> void:
+func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool, dive := false) -> void:
 	var grounded := is_on_floor()
 	hurt_time = maxf(0, hurt_time - dt)
 	regen_delay -= dt
@@ -56,6 +65,35 @@ func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool) -> v
 		energy = minf(100, energy + dt * 31)
 	if axis:
 		facing = signi(int(axis))
+	swimming = world.submerged(core())
+	breach = maxf(0,breach-dt)
+	motion_mode = MOTION_MODE_FLOATING if swimming else MOTION_MODE_GROUNDED
+	if swimming:
+		breach = 0
+		thrust = false
+		coyote = 0
+		jump_buffer = 0
+		landing = false
+		previous_floor = false
+		walked = 0
+		var rise := pressed or held
+		var direction := Vector2(axis,float(dive)-float(rise)).limit_length()
+		var goal := direction*133.0 if direction!=Vector2.ZERO else Vector2(0,-9)
+		var surface := core().y-Planet.WATER*Planet.T
+		# Slow the initial plunge. Float at breathing height; allow a diagonal breach.
+		velocity.y = minf(velocity.y,155)
+		if surface<12 and not dive:
+			goal.x = axis*134
+			goal.y = -318 if rise else 0
+		if hurt_time<.88:
+			velocity.x = move_toward(velocity.x,goal.x,dt*800)
+			velocity.y = move_toward(velocity.y,goal.y,dt*760)
+			if surface<12 and rise and not dive:
+				breach = .78
+				velocity.y = goal.y
+				velocity.x = axis*190
+		move_and_slide()
+		return
 	if pressed:
 		jump_buffer = .12
 	else:
@@ -77,7 +115,10 @@ func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool) -> v
 	else:
 		velocity.y = minf(535, velocity.y + dt * world.gravity() * (960 if not held and velocity.y < -40 else 695))
 	if hurt_time < .81:
-		velocity.x = move_toward(velocity.x, axis * 134.0, dt * (1200 if grounded else 730))
+		if grounded:
+			breach = 0
+		var speed := 190.0 if breach>0 else 134.0
+		velocity.x = move_toward(velocity.x,axis*speed,dt*(1200 if grounded else 730))
 	if grounded and axis and velocity.y >= 0:
 		var forward := Vector2(axis * 3, 0)
 		var up := Vector2(0, -Planet.T - .15)

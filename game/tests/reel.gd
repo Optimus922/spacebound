@@ -90,6 +90,18 @@ func play() -> void:
 	g.isolated = true
 	root.add_child(g)
 	g.focused = true
+	if g.prologue_demo:
+		# Let the film run on the same clock as the player's first walk.
+		for i in 1320:
+			if g.menu != "intro":
+				break
+			g.focused = true
+			await wait_frames(1)
+		if g.menu != "" or g.intro_pending:
+			push_error("Prologue did not return control")
+			g.finish(1)
+			return
+		await wait_frames(45)
 	await wait_frames(30)
 	await walk_to(Planet.HOME+4)
 	print("Walk: ",g.pilot.position)
@@ -97,13 +109,13 @@ func play() -> void:
 	await walk_to(Planet.HOME+10)
 	await gather(Planet.CRYSTAL,4)
 	print("Resources: ",g.bag.counts)
-	await wait_frames(9)
+	await wait_frames(65 if g.prologue_demo else 9)
 	tap(KEY_B)
 	aim(Vector2(493,281))
 	await wait_frames(25)
 	click(g.pointer,true)
 	click(g.pointer,false)
-	await wait_frames(19)
+	await wait_frames(72 if g.prologue_demo else 19)
 	tap(KEY_B)
 	await walk_to(Planet.HOME+5)
 	tap(KEY_E)
@@ -111,6 +123,11 @@ func play() -> void:
 	if not g.repaired:
 		push_error("The signal was not restored")
 		quit(1)
+		return
+	if g.prologue_demo:
+		await wait_frames(245)
+		print("Prologue: photo sent in ",frame," frames")
+		g.finish()
 		return
 	tap(KEY_M)
 	await wait_frames(28)
