@@ -77,7 +77,10 @@ func check_bench() -> void:
 	click(g.hud.WORK_TAB.get_center())
 	expect(g.menu=="arsenal","Mouse switches from bag to armory")
 	key(KEY_UP)
-	expect(g.hud.choice==8,"Keyboard wraps to last weapon")
+	expect(g.hud.choice==Inventory.GUNS.size()-1,"Keyboard wraps to last weapon")
+	for i in range(Inventory.GUNS.size()-9):
+		key(KEY_UP)
+	expect(g.hud.choice==8,"Return to Orbit ray")
 	await snap("orbit-ray")
 	key(KEY_UP)
 	await snap("veil-dart")
@@ -96,7 +99,7 @@ func check_bench() -> void:
 	key(KEY_Q)
 	expect(g.bag.equipped==0,"Cycle skips locked weapons")
 	key(KEY_G)
-	for i in 4:
+	for i in range(Inventory.GUNS.size()-5):
 		key(KEY_UP)
 	key(KEY_ENTER)
 	expect(g.menu=="" and g.bag.equipped==5 and old==g.bag.counts,"Reequip for free")
@@ -271,10 +274,16 @@ func check_saves(first: Vector2i) -> void:
 	expect(clone.planet.caches==p.caches and clone.bag.collect(clone.planet,first).is_empty(),"No reroll on reload")
 	for id in g.visited:
 		expect(clone.visited[id].caches==g.visited[id].caches,"Restore offworld chests")
+	state.version = 6
+	state.counts = state.counts.slice(0,27)
+	state.weapons = state.weapons.slice(0,9)
+	expect(store.valid(state),"Accept nine-gun v6 save")
+	store.restore(clone,state)
+	expect(clone.bag.counts.size()==Inventory.NAMES.size() and clone.bag.weapons.slice(0,9)==state.weapons and not clone.bag.weapons[9],"Preserve nine guns and expand inventory")
 	state.weapons = state.weapons.slice(0,7)
 	expect(store.valid(state),"Accept seven-gun v6 save")
 	store.restore(clone,state)
-	expect(clone.bag.equipped==6 and clone.bag.weapons.size()==9 and not clone.bag.weapons[7] and not clone.bag.weapons[8],"Keep old gun and lock additions")
+	expect(clone.bag.equipped==6 and clone.bag.weapons.size()==Inventory.GUNS.size() and not clone.bag.weapons[7] and not clone.bag.weapons[8],"Keep old gun and lock additions")
 	state.equipped = 8
 	expect(not store.valid(state),"Reject missing gun in legacy array")
 	state.equipped = 6

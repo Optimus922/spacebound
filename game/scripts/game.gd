@@ -47,6 +47,9 @@ var prize_start := Vector2.ZERO
 var prize_fall := 0.0
 var warden: Foe
 var boss_kind := -1
+var charging := -1
+var charge_time := 0.0
+const GRID_TIME = 5.0
 var rain_foe: Foe
 var last_rain_spawn := -1
 var trial_demo := OS.has_feature("trial_demo")
@@ -156,6 +159,8 @@ func _ready() -> void:
 		note(tr("TRIAL_DEMO"),10)
 	if arsenal_demo or trial_demo:
 		bag.hybrids = arsenal_demo
+		bag.forge_print = arsenal_demo
+		bag.arcane_print = arsenal_demo
 		for gun: Dictionary in Inventory.GUNS:
 			for item: int in gun.cost:
 				bag.counts[item] += gun.cost[item]
@@ -202,6 +207,7 @@ func cycle_language() -> void:
 			note(tr("LANG_ERROR"))
 
 func _bind_world() -> void:
+	charging = -1
 	if trial_demo:
 		planet.opened.fill(true)
 	pilot.gear = bag.gear
@@ -240,6 +246,8 @@ func _prepare(id: int) -> void:
 		visited[id] = target
 
 func storm_id() -> int:
+	if planet.frontier:
+		return -1-floori(elapsed/96.0)*2-int(planet.arcane)
 	return floori((elapsed + (13.0 if planet.frost else 0.0))/96.0)*3 + planet.kind
 
 func storm() -> float:
@@ -310,6 +318,8 @@ func _arrive() -> void:
 	note(tr("ARRIVED").format({"planet":planet.title(),"gravity":"%.2f"%planet.gravity()}),3)
 	if planet.ocean:
 		note(tr("DIVE_HINT"),7)
+	elif planet.frontier and planet.opened.has(false):
+		note(tr("GRID_START") if planet.forge else rune_hint(),6)
 	save_game()
 
 func _notification(what: int) -> void:
@@ -498,7 +508,12 @@ func nearby() -> Dictionary:
 			if not planet.opened[i] and planet.shelter(pilot.core())==i and absf(pos.x-at.x)<65:
 				return {"type":"dome","id":i,"text":tr("RESTORE_SITE").format({"site":tr(Planet.SITES[i])}),"at":at-Vector2(0,140)}
 			continue
+		if charging==i:
+			continue
 		if not planet.opened[i] and at.distance_to(pos) < 53:
+			if planet.frontier:
+				var text := tr("GRID_ON") if planet.forge else tr("RUNE_ON").format({"rune":tr(Planet.RUNES[i])})
+				return {"type":"grid" if planet.forge else "rune","id":i,"text":text,"at":at-Vector2(0,113)}
 			if planet.frost:
 				return {"type":"fork","id":i,"text":tr("FORK").format({"number":i+1}),"at":at-Vector2(0,112)}
 			return {"type":"vault","id":i,"text":tr("DECODE"),"at":at-Vector2(0,116)}
@@ -544,12 +559,14 @@ func interact() -> void:
 			warden.start(-1,Vector3i(Planet.HOME+7,Planet.HEART.y-6,Foe.GLIDER),6)
 			warden.warden = true
 			boss_kind = planet.kind
-			if planet.kind!=Planet.FOREST:
+			if planet.frontier:
+				warden.apex = Foe.Apex.new(planet.forge)
+			elif planet.kind!=Planet.FOREST:
 				warden.sentinel = Sentinel.new(planet.frost)
 			var body := warden.get_child(0) as CollisionShape2D
 			body.shape.radius = 30
 			warden.elapsed = 0
-			warden.max_hp = [1450,1250,1350][planet.kind]
+			warden.max_hp = [1450,1250,1350,1720,1580][planet.kind]
 			warden.hp = warden.max_hp
 			foes.append(warden)
 			add_child(warden)
@@ -565,6 +582,26 @@ func interact() -> void:
 			show_menu("loot")
 			sound.play("reward")
 			save_game()
+		"grid":
+			charging = target.id
+			charge_time = 0
+			var v := planet.vaults[charging]
+			# One temporary interceptor per relay. Retreating cannot farm parts.
+			for enemy in foes.duplicate():
+				if enemy.index==-3:
+					_retreat(enemy)
+			var guard := Foe.new()
+			guard.start(-3,Vector3i(v.x+5,v.y-4,Foe.DRONE),planet.level)
+			foes.append(guard)
+			add_child(guard)
+			sound.play("lay_metal",pilot.core())
+			note(tr("GRID_HOLD"),2)
+		"rune":
+			if target.id!=planet.next_rune():
+				sound.play("deny")
+				note(rune_hint(),4)
+				return
+			_finish_site(target.id)
 		"dome":
 			planet.opened[target.id] = true
 			pilot.oxygen = 100
@@ -578,9 +615,9 @@ func interact() -> void:
 			save_game()
 		"heart":
 			planet.attuned = true
-			var id := 11 if planet.ocean else 21 if planet.frost else 20
+			var id: int = Planet.DROPS[planet.core_ore()]
 			bag.counts[id] += 6
-			burst(pilot.core(),Color("73ffea") if planet.ocean else Planet.ORE_COLORS[id-16],42,103)
+			burst(pilot.core(),Color("73ffea") if id==11 else Planet.ORE_COLORS[id-16],42,103)
 			sound.play("reward")
 			note(tr("HEART_REWARD").format({"item":tr(Inventory.NAMES[id])}),4)
 			save_game()
@@ -634,6 +671,10 @@ func interact() -> void:
 
 func arm(id: int) -> void:
 	if bag.sealed(id):
+		if id>=Inventory.SEEK_ARC and bag.hybrids:
+			note(tr("GRID_LOCK" if id==Inventory.SEEK_ARC else "RUNE_LOCK" if id==Inventory.PHASE_INK else "DUAL_LOCK"))
+			sound.play("deny")
+			return
 		var forest: Planet = planet if planet.kind==Planet.FOREST else visited.get(Planet.FOREST)
 		note(tr("PRIZE_DROP" if forest and forest.prize!=Vector2i.ZERO else "TRIAL_LOCK"))
 		sound.play("deny")
@@ -730,10 +771,13 @@ func _input(event: InputEvent) -> void:
 		show_menu("pause" if menu in ["","reset","save_error","audio"] else "")
 	elif key == KEY_K and menu == "map" and biome_demo:
 		survey_land(Planet.HEART)
-	elif menu=="map" and biome_demo and planet.ocean and key>=KEY_1 and key<=KEY_3:
+	elif menu=="map" and biome_demo and (planet.ocean or planet.frontier) and key>=KEY_1 and key<=KEY_3:
 		survey_land(planet.vaults[key-KEY_1])
-	elif key == KEY_TAB and menu == "map" and biome_demo:
-		_prepare((planet.kind+1)%Planet.TITLES.size())
+	elif key in [KEY_TAB,KEY_4,KEY_5] and menu == "map" and biome_demo:
+		var id := (planet.kind+1)%Planet.TITLES.size() if key==KEY_TAB else Planet.FORGE if key==KEY_4 else Planet.ARCANE
+		if id==planet.kind:
+			return
+		_prepare(id)
 		_arrive()
 		toast_time = 0
 		show_menu("map")
@@ -805,6 +849,8 @@ func _physics_process(dt: float) -> void:
 	pilot.step(dt,planet,axis if capture == "" else 0.0,jump_tap,jump,dive)
 	if planet.ocean:
 		_breathe(dt,was_swimming)
+	if planet.frontier:
+		_frontier(dt)
 	_exposure(dt)
 	sound.movement(grounded and pilot.velocity.y < -200)
 	jump_tap = false
@@ -871,12 +917,60 @@ func _breathe(dt: float, was_swimming: bool) -> void:
 		sound.play("hurt")
 		note(tr("NO_AIR"),1.2)
 
+func rune_hint() -> String:
+	var i := planet.next_rune()
+	if i<0:
+		return tr("FRONTIER_DONE")
+	var v := planet.vaults[i]
+	return tr("RUNE_NEXT").format({"rune":tr(Planet.RUNES[i]),"x":v.x-Planet.HOME,"height":Planet.SEA-v.y})
+
+func _finish_site(i: int) -> void:
+	planet.opened[i] = true
+	charging = -1
+	bag.counts[Inventory.COIL if planet.forge else Inventory.SIGIL] += 2
+	pilot.energy = 100
+	sound.play("signal")
+	burst(pilot.core(),Color("ffc04f" if planet.forge else "ef90ff"),30,95)
+	if not planet.opened.has(false):
+		note(tr("FRONTIER_DONE"),6)
+	else:
+		note(tr("GRID_DONE").format({"count":planet.opened.count(true)}) if planet.forge else rune_hint(),5)
+	save_game()
+
+func _frontier(dt: float) -> void:
+	if charging>=0:
+		var base := Planet.center(planet.vaults[charging])-Vector2(0,8)
+		if pilot.position.distance_to(base)>94 or pilot.hp<=0:
+			charging = -1
+			note(tr("GRID_STOP"))
+		else:
+			charge_time += dt
+			if charge_time>=GRID_TIME:
+				_finish_site(charging)
+	var i := planet.field_at(pilot.position-Vector2(0,2))
+	if i<0:
+		return
+	if planet.arcane:
+		pilot.velocity.y = minf(pilot.velocity.y,-219)
+	elif planet.field_phase(i,elapsed)>3.0 and pilot.hit(15,Vector2.UP*230):
+		sound.play("hurt")
+		note(tr("GRID_SHOCK"))
+
 func _exposure(dt: float) -> void:
 	if pilot.position.y<Planet.POOL*Planet.T:
 		return
 	var feet := Planet.cell(pilot.position-Vector2(0,1))
 	var fluid := planet.at(feet.x,feet.y)
 	if fluid<Planet.MAGMA:
+		return
+	if planet.frontier:
+		if planet.forge:
+			pilot.energy = maxf(0,pilot.energy-dt*60)
+			pilot.regen_delay = 1.2
+		var impulse := Vector2.UP*205 if planet.forge else Vector2(0,-425)
+		if pilot.hit(bag.gear.pool_damage(11 if planet.attuned else 22),impulse):
+			sound.play("hurt")
+			note(tr("GRID_POOL" if planet.forge else "RUNE_POOL"))
 		return
 	var cold := fluid==Planet.NITROGEN
 	if cold:

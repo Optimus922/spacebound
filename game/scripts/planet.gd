@@ -1,14 +1,19 @@
 extends RefCounted
 
 const Biomes = preload("res://scripts/biomes.gd")
-enum { FOREST, ICE, OCEAN }
-const TITLES = ["ESTUARY","FROST","OCEAN"]
+enum { FOREST, ICE, OCEAN, FORGE, ARCANE }
+const TITLES = ["ESTUARY","FROST","OCEAN","FORGE","ARCANE"]
 const TRIALS = [
 	{name="TRIAL_NAME",call_key="TRIAL_CALL",hint="TRIAL_DODGE",phase="WARDEN_OPEN",warning="WARDEN_FAN",chest="PRIZE_GO",title="PRIZE_TITLE"},
 	{name="FROST_NAME",call_key="FROST_TRIAL",hint="FROST_HINT",phase="FROST_PHASE",warning="FROST_BEAM",chest="FROST_CHEST",title="FROST_CHEST"},
 	{name="OCEAN_NAME",call_key="OCEAN_TRIAL",hint="OCEAN_HINT",phase="OCEAN_PHASE",warning="OCEAN_RING",chest="OCEAN_CHEST",title="OCEAN_CHEST"},
+	{name="FORGE_NAME",call_key="FORGE_TRIAL",hint="FORGE_HINT",phase="FORGE_PHASE",warning="FORGE_WALL",chest="FORGE_CHEST",title="FORGE_CHEST"},
+	{name="ARCANE_NAME",call_key="ARCANE_TRIAL",hint="ARCANE_HINT",phase="ARCANE_PHASE",warning="ARCANE_SAFE",chest="ARCANE_CHEST",title="ARCANE_CHEST"},
 ]
-const SEED_MASK = [0,0x3ab1,0x716d]
+const SEED_MASK = [0,0x3ab1,0x716d,0x54c39,0x6db28]
+const RUNES = ["RUNE_DAWN","RUNE_DUSK","RUNE_NIGHT"]
+# Stable spawn IDs are shared with the actor and loot systems.
+enum Species { WALKER, GLIDER, EEL, JELLY, SCHOOL, RAM, DRONE, MOTH, SCRIBE }
 const SITES = ["HATCHERY","OBSERVATORY","ARCHIVE"]
 const GENERATOR = 2
 const OLD_W = 512
@@ -48,6 +53,8 @@ const RIME = 17
 const MAGMA = 18
 const NITROGEN = 19
 const BRINE = 20
+const PLASMA = 21
+const INK = 22
 const ORE_COLORS = [Color("ddaa8a"),Color("f1f8ff"),Color("567aff"),Color("d494ff"),Color("ff462c"),Color("6cffe5")]
 const DROPS = [-1, 2, 3, 10, 11, 4, 3, -1, 8, 9, 5, 7, 16, 17, 18, 19, 20, 21, -1, -1]
 const HARDNESS = [0.0, 0.14, 0.26, 0.43, 0.48, 0.16, 0.36, 999.0, 0.25, 0.12, 0.08, 0.15, .41, .47, .52, .58, .63, .63, 0, 0]
@@ -86,7 +93,35 @@ var frost: bool:
 var ocean: bool:
 	get: return kind==OCEAN
 
+var forge: bool:
+	get: return kind==FORGE
+var arcane: bool:
+	get: return kind==ARCANE
+var frontier: bool:
+	get: return forge or arcane
+var currents: Array[Vector2i] = []
+var rune_order: Array[int] = []
+
+func next_rune() -> int:
+	for i in rune_order:
+		if not opened[i]:
+			return i
+	return -1
+
+func field_at(p: Vector2) -> int:
+	var tile := cell(p)
+	for i in currents.size():
+		var d := tile-currents[i]
+		if absi(d.x)<=1 and d.y<0 and d.y>=(-3 if forge else -13):
+			return i
+	return -1
+
+func field_phase(i: int, clock: float) -> float:
+	return fposmod(clock+i*1.7,3.8)
+
 func gravity() -> float:
+	if frontier:
+		return 1.18 if forge else .67
 	return .80 if ocean else .48 if frost else 1.0
 
 func title() -> String:
@@ -195,7 +230,9 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	opened.fill(false)
 	defeated.clear()
 	caches.clear()
-	biomes = Biomes.new(value,frost,cols,rows,revision == 0,ocean)
+	currents.clear()
+	rune_order.clear()
+	biomes = Biomes.new(value,frost,cols,rows,revision == 0,ocean,kind if frontier else 0)
 	world_seed = value
 	cells.resize(cols * rows)
 	cells.fill(AIR)
@@ -207,7 +244,9 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	elif generation:
 		_landscape()
 		_islands()
-	if ocean:
+	if frontier:
+		_frontier()
+	elif ocean:
 		_outposts()
 	elif frost:
 		_glacier()
@@ -220,6 +259,13 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 			_reef_life()
 		else:
 			_patrols()
+			if frontier:
+				for i in nests.size():
+					var flying := nests[i].z==Species.GLIDER
+					if forge:
+						nests[i].z = Species.DRONE if flying else Species.RAM
+					else:
+						nests[i].z = Species.MOTH if flying else Species.SCRIBE
 	elif generation:
 		_wildlife()
 	for x in [0,cols-1]:
@@ -381,6 +427,57 @@ func _reef_life() -> void:
 		if absi(x-HOME)>17:
 			nests.append(Vector3i(x,POOL-11,2))
 
+func core_ore() -> int:
+	return [EMBER,RIME,CRYSTAL,TITANIUM,CRYSTAL][kind]
+
+func _frontier() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed ^ 0x83135
+	if forge:
+		vaults.assign([Vector2i(HOME+14,SEA),Vector2i(HOME-58,SEA),Vector2i(HOME+82,SEA+26)])
+		# A service ramp descends into the generator hall. Vent strips pulse out of sync.
+		for j in 42:
+			var x: int = HOME+48+j
+			var y := SEA+mini(26,j)
+			for row in range(y-7,y):
+				write(x,row,AIR)
+			write(x,y,ALLOY)
+		for dx in [-78,-41,-25,32,68]:
+			var v := Vector2i(HOME+dx,SEA+maxi(dx-48,0))
+			currents.append(v)
+			for x in range(v.x-1,v.x+2):
+				write(x,v.y,ALLOY)
+	else:
+		vaults.assign([Vector2i(HOME+13,SEA),Vector2i(HOME-41,SEA-8),Vector2i(HOME+63,SEA-18)])
+		rune_order.assign([0,1,2] if rng.randi()%2 else [0,2,1])
+		for dx in [-34,40,56]:
+			var x: int = HOME+dx
+			currents.append(Vector2i(x,SEA-7 if dx==56 else surface[x]))
+		for x in range(HOME+42,HOME+59):
+			write(x,SEA-7,ROCK)
+			if x%3:
+				write(x,SEA-6,CRYSTAL)
+	for v in vaults:
+		for x in range(v.x-5,v.x+6):
+			for y in range(v.y-7,v.y):
+				write(x,y,AIR)
+			write(x,v.y,ALLOY if forge else ROCK)
+			if arcane:
+				for d in range(1,6-absi(x-v.x)):
+					write(x,v.y+d,CRYSTAL if d==3 else ROCK)
+		if v!=vaults[0]:
+			nests.append(Vector3i(v.x-4,v.y,0))
+			nests.append(Vector3i(v.x+4,v.y-4,1))
+	for x in range(12,W-10,16):
+		var distance := absi(x-HOME)
+		if distance<24 or (x>HOME+44 and x<HOME+94):
+			continue
+		var fly := rng.randi_range(0,1)
+		if clear_above(x,surface[x]):
+			nests.append(Vector3i(x,surface[x]-fly*4,fly))
+		if distance>120 and rng.randf()<.32:
+			currents.append(Vector2i(x,surface[x]))
+
 func _legacy_forest() -> void:
 	var hills := _field(1, 0.016)
 	var veins := _field(17, 0.162)
@@ -526,6 +623,12 @@ func _glacier() -> void:
 # Each surface profile has its own relief. Crossfade at contacts before rounding to tiles.
 func _profile(kind: int, x: int, n: float) -> float:
 	match kind:
+		Biomes.YARD: return 2*roundf(n*2)
+		Biomes.FOUNDRY: return 4*roundf(.6+1.4*n+sin(x*.06))
+		Biomes.COILFIELD: return 2*roundf(3*n-2*absf(sin(x*.11)))
+		Biomes.SCRIPTORIUM: return 6*n+sin(x*.15)*2
+		Biomes.IRIS: return 6+5*n+sin(x*.08)*4
+		Biomes.OBELISK: return 6*n-10*pow(absf(sin(x*.07)),5)
 		Biomes.TIDEWOOD: return 5 + n*3 + sin(x*.12)
 		Biomes.HILL: return -5 + 2*roundf(n*4 + 1.8*sin(x*.13))
 		Biomes.ICE: return 4 + 2*roundf(n*1.6)
@@ -549,7 +652,12 @@ func _landscape() -> void:
 			var b := biomes.regions[biomes.land[contact]]
 			contour = lerpf(_profile(a.kind,x,n),_profile(b.kind,x,n),smoothstep(-10,10,x-contact))
 		var h := roundi(contour*smoothstep(17,45,absf(dx)))
-		if frost and dx >= -51 and dx < 0:
+		if frontier:
+			# Level approaches for the power grid; two open ravines below the floating shrines.
+			h = roundi(h*smoothstep(96,120,absf(dx)))
+			if arcane and absi(dx)>18 and absi(dx)<94:
+				h += roundi(4*smoothstep(18,31,absf(dx))*(1.0-smoothstep(82,94,absf(dx))))
+		elif frost and dx >= -51 and dx < 0:
 			h = maxi(h,-1) # Clearance under the tuning platforms.
 		elif not frost:
 			if dx >= -27 and dx <= -14:
@@ -587,6 +695,10 @@ func _ramp(j: int) -> int:
 
 func _hollow(field: FastNoiseLite, kind: int, x: int, y: int) -> bool:
 	match kind:
+		Biomes.CONDUIT: return y%21<6 or (x+int(y/42.0)*15)%53<5
+		Biomes.TURBINE: return (x%32-16)**2+(y%26-13)**2 < 96 or y%26<4
+		Biomes.CRYPT: return absf(field.get_noise_2d(x*.68,y*1.5))<.15
+		Biomes.PALIMPSEST: return field.get_noise_2d(x*1.3,y*.55)>.04+sin(x*.14)*.16
 		Biomes.MINE: return absf(field.get_noise_2d(x*.68,y*1.35)) < .165
 		Biomes.ROOT: return field.get_noise_2d(x*.64,y) > .09 + .12*sin(y*.41)
 		Biomes.DEEP: return absf(field.get_noise_2d(x*1.2,y*.45)) < .22
@@ -604,7 +716,7 @@ func _islands() -> void:
 		var x := area.start + rng.randi_range(10,17)
 		while x < area.end-5:
 			var radius := mini(rng.randi_range(5,12),mini(x-area.start-2,area.end-x-2))
-			if abs(x-mid) > radius + 24 and not (frost and x<mid and x+radius>=mid-52):
+			if abs(x-mid) > radius + (104 if frontier else 24) and not (frost and x<mid and x+radius>=mid-52):
 				_island(rng,x,radius,area.kind)
 			x += radius + rng.randi_range(17,26)
 
@@ -617,6 +729,14 @@ func _island(rng: RandomNumberGenerator, cx: int, radius: int, kind: int) -> voi
 		var top := cap
 		var thick := 1
 		match kind:
+			Biomes.GANTRY:
+				write(x,top,ALLOY)
+				if (x-cx)%6==0:
+					write(x,top+1,GLASS)
+				continue
+			Biomes.CLOISTER:
+				top -= roundi(f*1.7)
+				thick += roundi(f*f*8)
 			Biomes.GARDEN:
 				top -= roundi(2*f)
 				thick += roundi(5*f)
@@ -707,7 +827,7 @@ func _minerals() -> void:
 	rng.seed = world_seed ^ 0x9e071
 	# Short, branching veins, with overlap as players descend from one seam to the next.
 	for spec in [[IRON,12,126,1850],[SILVER,38,202,1340],[COBALT,92,286,1870],
-		[TITANIUM,178,342,1600],[CRYSTAL if ocean else RIME if frost else EMBER,276,345,720]]:
+		[TITANIUM,178,342,1600],[core_ore(),276,345,720]]:
 		for i in spec[3]:
 			var cx := rng.randi_range(5,W-6)
 			var cy := SEA+rng.randi_range(spec[1],spec[2])
@@ -725,8 +845,8 @@ func _minerals() -> void:
 
 func _core() -> void:
 	var field := _field(855,.022)
-	var special := CRYSTAL if ocean else RIME if frost else EMBER
-	var liquid := BRINE if ocean else NITROGEN if frost else MAGMA
+	var special := core_ore()
+	var liquid: int = [MAGMA,NITROGEN,BRINE,PLASMA,INK][kind]
 	for x in range(1,W-1):
 		var dx := absi(x-HOME)
 		var ceiling := CORE_TOP+6+roundi(5*field.get_noise_1d(x))

@@ -223,7 +223,7 @@ DEPTH,深度 {depth} m,{depth} m
 PLANET_RANK,星球等级   {level},Planet level   {level}
 BIOME_READOUT,{layer}   /   {name}   ·   {level} 级,{layer}   /   {name}   ·   Lv. {level}
 SURVEY_DEMO,群落试玩  /  退出后不保留进度,Biome demo  /  Progress is temporary
-SURVEY_HINT,点击降落  ·  Tab 换星  ·  K 星核  ·  M 收起,Click to land   /   Tab: Planet   /   K: Core   /   M: Close
+SURVEY_HINT,点击降落 · Tab 换星 · 4 铸衡 / 5 铭咒 · K 星核,Click: land / Tab: planet / 4: Kilnaxis / 5: Vellora / K: core
 SURVEY_EMPTY,这里没有安全落脚点，请换一片区域。,No safe landing here. Try another location.
 SURVEY_OPEN,按 M 查看群落，点击地图可换落点。,Press M to survey biomes and choose a landing site.
 ITEM_IRON,铁矿,Iron
@@ -378,7 +378,7 @@ GE_HINT,上下选择   回车确认   L 语言   V 关闭,Up/down: select   Ente
 GE_DEMO,临时试玩 · 防具与饰品,Temporary run · Armor & charms
 TRIAL_CALL,挑战熔潮守望者,Challenge the Tide Warden
 TRIAL_DEMO,试炼 · M 打开地图，Tab 换星，K 到星核，按两次 E 挑战,Trial: M for map / Tab to switch / K for core / E twice to fight
-TRIAL_MAP,Tab 换星  ·  K 前往星核  ·  E 同步后再按 E 挑战,Tab: switch planet   K: go to core   E: link then challenge
+TRIAL_MAP,Tab 换星 · 4 铸衡 / 5 铭咒 · K 星核 · E 两次挑战,Tab: planet / 4: Kilnaxis / 5: Vellora / K: core / E twice: fight
 TRIAL_DODGE,避开冲刺线 · 留在星核平台附近,Dodge the marked charge. Stay near the core.
 TRIAL_RETRY,已脱离战斗 · 回到星核按 E 重试,Left combat. Press E at the core to retry.
 TRIAL_WIN,守望者已击败 · 组合武器制作与掉落已解锁,Warden defeated. Hybrid recipes and drops unlocked.
@@ -412,8 +412,87 @@ OCEAN_HINT,吞潮者正在吸水 · 游出旋涡，躲开扑咬,Swim out of the 
 FROST_PHASE,霜冠巡礼者 · 日轮,Rime Crown / Solar Wheel
 OCEAN_PHASE,沉盐吞潮者 · 裂颚,Brine Maw / Splitjaw
 FROST_BEAM,霜冠展开 · 跟随光束旋转，避开光线,Move with the rotating beam and stay clear of its path.
-OCEAN_RING,裂颚激浪 · 从两条碧绿虚线之间穿过水压环,Swim through the gap between the two green lines.
+OCEAN_RING,裂颚激浪 · 避开两道摆动的水压刃,Dodge the two sweeping pressure blades.
 FROST_CHEST,霜冠宝箱,Rime Crown chest
 OCEAN_CHEST,沉盐宝箱,Brine Maw chest
 CHEST_OPEN,开启{chest},Open {chest}
 CHEST_DROP,{chest}已掉落 · 靠近按 E 开启,{chest} dropped. Approach and press E.
+FORGE,铸衡星,Kilnaxis
+ARCANE,铭咒星,Vellora
+FORGE_LABEL,铸衡  /  1.18 g,KILN  /  1.18 g
+ARCANE_LABEL,铭咒  /  0.67 g,VEIL  /  0.67 g
+BIOME_D,机械铸城  /  1.18 g  /  守住供电站,Machine city  /  1.18 g  /  Defend the grid
+BIOME_E,远古浮殿  /  0.67 g  /  循序解印,Ancient sky temples  /  0.67 g  /  Unseal the runes
+FLY_D,启航  /  铸衡星,Fly to Kilnaxis
+FLY_E,启航  /  铭咒星,Fly to Vellora
+SONG_D,玻璃轨道   /   GLASS ORBIT,GLASS ORBIT
+SONG_E,潜蓝洋流   /   BLUE CURRENT,BLUE CURRENT
+YARD,铆钉原,Rivet Yard
+FOUNDRY,铸造城,Foundry
+COILFIELD,线圈荒原,Coil Flats
+CONDUIT,输电廊,Power Ducts
+TURBINE,涡轮井,Turbine Pit
+GANTRY,天轨桁架,Sky Gantry
+DYNAMO,电浆炉,Dynamo
+SCRIPTORIUM,刻文台地,Scriptorium
+IRIS,幻花谷,Iris Vale
+OBELISK,碑林,Obelisks
+PALIMPSEST,重书岩窟,Ink Caverns
+CRYPT,静默墓室,Silent Crypt
+CLOISTER,浮空回廊,Sky Cloister
+ECLIPSE,蚀月渊,Eclipse
+GRID_START,沿地表找到三座供电站，东侧斜坡通往地下机房。,Find three relays. Take the east ramp to the underground one.
+GRID_ON,启动供电站,Start relay
+GRID_HOLD,留在金色弧线内防守 5 秒,Defend the relay inside the gold arc for 5 seconds.
+GRID_STOP,已离开供电范围，回到供电站按 E 重启。,Outside the grid. Press E at the relay to restart.
+GRID_DONE,供电站 {count}/3 · 感应线圈 +2,Relay {count}/3  /  Coils +2
+GRID_SHOCK,电涌！地面泛红时避开栅板。,Power surge! Avoid grates when they turn red.
+GRID_POOL,电浆正在消耗能量,Plasma drains energy.
+GRID_QUEST,重启供电网,Restore power
+GRID_COUNT,供电站 {count}/3,Relays {count}/3
+GRID_PIN,供电站   X {x}  深度 {depth},Relay   X {x}  Depth {depth}
+RUNE_DAWN,晨印,Dawn
+RUNE_DUSK,暮印,Dusk
+RUNE_NIGHT,夜印,Night
+RUNE_ON,解开{rune},Unseal {rune}
+RUNE_NEXT,乘青色气流去解{rune} · X {x} / 高度 {height} 米,Ride the updraft to {rune}  /  X {x}  /  Height {height} m
+RUNE_POOL,咒墨反冲，远离墨池！,Ink recoil! Stay clear of the pool.
+RUNE_QUEST,唤醒三印,Unseal runes
+RUNE_COUNT,符印 {count}/3,Runes {count}/3
+RUNE_PIN,{site}祭坛   X {x}  深度 {depth},{site} altar   X {x}  Depth {depth}
+FRONTIER_CLEAR,守护者已败,Guardian down
+FRONTIER_DONE,三处设施已激活 · 前往星核按 E · X 0 / 深度 371 米,All sites active. Press E at the core / X 0 / Depth 371 m
+FRONTIER_SURVEY,1–3 设施  ·  Tab 换星  ·  K 星核  ·  点击降落,1-3: Sites   /   Tab: Planet   /   K: Core   /   Click to land
+FORGE_NAME,铸天重锤,Skyhammer
+FORGE_TRIAL,挑战铸天重锤,Challenge Skyhammer
+FORGE_HINT,躲开落锤区，跳过沿地面扩散的冲击波。,Dodge the press and jump over the shockwaves.
+FORGE_PHASE,铸天重锤  /  双轨过载,Skyhammer  /  Twin rails
+FORGE_WALL,双轨过载 · 低电网跳过，高电网贴地走。,Twin rails: jump low fences and stay under high ones.
+FORGE_CHEST,重锤机匣,Hammer vault
+ARCANE_NAME,缄月司书,Moon Scribe
+ARCANE_TRIAL,挑战缄月司书,Challenge the Moon Scribe
+ARCANE_HINT,紫印会记录三次脚步 · 引开后离开印圈。,Bait three purple seals and leave before they burst.
+ARCANE_PHASE,缄月司书  /  开卷化翼,Moon Scribe  /  Unbound
+ARCANE_SAFE,法则逆转 · 进入绿色护印躲避全场咒爆！,Rule reversed: get INSIDE the green ward!
+ARCANE_CHEST,缄月秘匣,Moon reliquary
+ITEM_COIL,感应线圈,Coil
+ITEM_SIGIL,星纹残片,Rune shard
+SRC_COIL,铸衡机械,Kilnaxis bots
+SRC_SIGIL,铭咒灵体,Vellora spirits
+GUN_ARC,跳弧铳,Arc Splicer
+ARM_ARC,命中后向附近两名敌人依次放电。,Arcs to two more enemies on hit.
+GUN_INK,迟咒笔,Ink Fuse
+ARM_INK,落点留下咒印，稍后引爆周围区域。,Marks the impact for a delayed blast.
+GUN_CIRCUIT,巡弋电网,Hunt Circuit
+ARM_CIRCUIT,追踪 + 连锁 · 追击目标并电击周围敌人。,Homing bolt + two chain arcs.
+GUN_SCRIPT,隔界铭文,Veil Script
+ARM_SCRIPT,穿墙 + 符爆 · 隔墙引爆咒印。,Phase round + blast through walls.
+GUN_CONFLUENCE,雷篆共鸣,Storm Script
+ARM_CONFLUENCE,连锁 + 符爆 · 先连锁放电，再引爆原点。,Chain arcs + a blast at first impact.
+GRID_LOCK,开启铸衡星的重锤机匣,Open the Hammer vault on Kilnaxis.
+RUNE_LOCK,开启铭咒星的缄月秘匣,Open the Moon reliquary on Vellora.
+DUAL_LOCK,开启铸衡星与铭咒星的两只首领宝箱,Open the Kilnaxis and Vellora boss chests.
+PRINT_PRIMER,开启以下宝箱 · 金色为尚未取得,Open these chests. Gold means missing.
+PRINT_WAIT,收集图纸,Find blueprints
+GRID_PRINT,获得机铸图纸,Grid blueprint
+RUNE_PRINT,获得符印图纸,Rune blueprint

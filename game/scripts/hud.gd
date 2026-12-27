@@ -25,7 +25,8 @@ const GOLD = Color("ffc45c")
 const RED = Color("ff7168")
 const MENU = ["PAUSE_PLAY","PAUSE_SAVE","PAUSE_FULLSCREEN","PAUSE_SHAKE","PAUSE_SOUND",
 	"INT_REPLAY","GUIDE_ON","LANG_NAME","PAUSE_RESET","PAUSE_QUIT"]
-const GLOBES = [preload("res://art/estuary.png"),preload("res://art/saturn.png"),preload("res://art/thalune.png")]
+const GLOBES = [preload("res://art/estuary.png"),preload("res://art/saturn.png"),preload("res://art/thalune.png"),
+	preload("res://art/kilnaxis.png"),preload("res://art/vellora.png")]
 const NOTES = [Color("78e6ec"),Color("ffbc60"),Color("f394c7"),Color("bda4ff")]
 const DEPART = Rect2(232,264,176,32)
 const REPLAY = Rect2(252,270,136,28)
@@ -302,7 +303,10 @@ func _mission() -> void:
 	var objective := tr("REPAIR")
 	var sub := ""
 	var count := planet.opened.count(true)
-	if planet.ocean:
+	if planet.frontier:
+		objective = tr("GRID_QUEST" if planet.forge else "RUNE_QUEST") if count<3 else tr("FRONTIER_CLEAR")
+		sub = tr("GRID_COUNT" if planet.forge else "RUNE_COUNT").format({"count":count})
+	elif planet.ocean:
 		objective = tr("OCEAN_QUEST" if count<3 else "DOME_DONE")
 		sub = tr("DOME_COUNT").format({"count":count}) if count<3 else tr("DOME_POWER")
 	elif planet.frost:
@@ -441,7 +445,7 @@ func _recipe(i: int) -> Rect2:
 	return Rect2(270,84+26*i,138,24)
 
 func _cargo(i: int) -> Rect2:
-	return Rect2(78+(i%4)*43,82+(i>>2)*31,40,30)
+	return Rect2(74+(i%5)*36,84+floori(i/5.0)*35,35,34)
 
 func _bag() -> void:
 	_panel(tr("BAG_TITLE"))
@@ -457,11 +461,11 @@ func _bag() -> void:
 		var hover: bool = g.mouse_active and box.has_point(g.pointer)
 		var count := bag.counts[i]
 		frame(box,TEAL if hover else GOLD if i==g.slot else EDGE, Color("1d2943"))
-		icon(i,x+8,y-1,Color.WHITE if count else Color("69718d"))
+		icon(i,x+6,y-1,Color.WHITE if count else Color("69718d"))
 		if i>1:
-			text(str(count) if count<10000 else "9999+",x+20,y+17,PAPER if count else GRAY,true)
+			text(str(count) if count<10000 else "9999+",x+18,y+18,PAPER if count else GRAY,true)
 		else:
-			text(tr("PICK") if i==0 else tr("GUN"),x+20,y+17,GRAY,true)
+			text(tr("PICK") if i==0 else tr("GUN"),x+18,y+18,GRAY,true)
 		if hover:
 			tip = _slot_label(i)
 	text(tr("ITEM_JET") if pilot.boosted else tr("SUIT"),72,302,TEAL)
@@ -501,8 +505,16 @@ func _bag() -> void:
 	var locked := bag.locked(choice,g.repaired)
 	_button(MAKE,tr("LOCKED") if locked else tr("CRAFT") if bag.can_make(choice,g.repaired) else tr("SHORT"),true,bag.can_make(choice,g.repaired))
 
+const GUN_PAGE = 7
+const PREV_GUN = Rect2(74,265,57,27)
+const NEXT_GUN = Rect2(207,265,57,27)
+
+func _guns_visible() -> Array:
+	var start := choice-choice%GUN_PAGE
+	return range(start,mini(start+GUN_PAGE,Inventory.GUNS.size()))
+
 func _gun_row(i: int) -> Rect2:
-	return Rect2(74,68+i*26,190,24)
+	return Rect2(74,68+(i%GUN_PAGE)*27,190,25)
 
 const GEAR_TAB = Rect2(282,36,130,21)
 const Gear = Inventory.Gear
@@ -566,10 +578,10 @@ func _arsenal() -> void:
 	_panel(tr("ARM_TITLE"))
 	_button(GEAR_TAB,tr("GE_TITLE"))
 	_button(WORK_TAB,tr("ARM_BAG"))
-	for i in Inventory.GUNS.size():
+	for i in _guns_visible():
 		var row := _gun_row(i)
 		var info: Dictionary = Inventory.GUNS[i]
-		var selected := choice==i
+		var selected: bool = choice==i
 		var edge: Color = info.hue if selected else PAPER if g.mouse_active and row.has_point(g.pointer) else EDGE
 		frame(row,edge,BODY.lerp(info.hue,.15) if selected else BODY)
 		var y := row.position.y+2
@@ -581,6 +593,9 @@ func _arsenal() -> void:
 			text(tr("TRIAL_TAG"),239,y+2,GRAY,true)
 		elif bag.can_forge(i):
 			text(tr("ARM_READY"),239,y+2,GOLD,true)
+	_button(PREV_GUN,"<")
+	_button(NEXT_GUN,">")
+	text("%d / %d"%[1+floori(float(choice)/GUN_PAGE),ceili(float(Inventory.GUNS.size())/GUN_PAGE)],169,271,TEAL,true)
 	var gun: Dictionary = Inventory.GUNS[choice]
 	var hue: Color = gun.hue
 	frame(Rect2(275,68,290,49),EDGE,INK)
@@ -605,6 +620,16 @@ func _arsenal() -> void:
 	text(tr(gun.info),420,140,PAPER,true)
 	draw_rect(Rect2(279,160,281,1),EDGE)
 	if bag.sealed(choice):
+		if choice>=Inventory.SEEK_ARC:
+			text(tr("PRINT_PRIMER"),420,172,PAPER,true)
+			text(tr("PRIZE_GO"),420,194,TEAL if bag.hybrids else GOLD,true)
+			if choice!=Inventory.PHASE_INK:
+				text(tr("FORGE_CHEST"),420,215,TEAL if bag.forge_print else GOLD,true)
+			if choice!=Inventory.SEEK_ARC:
+				text(tr("ARCANE_CHEST"),420,236 if choice==Inventory.CONFLUENCE else 215,TEAL if bag.arcane_print else GOLD,true)
+			_button(ARM_ACTION,tr("PRINT_WAIT"),false,false)
+			text(tr("ARM_HELP"),320,303,GRAY,true)
+			return
 		var forest: Planet = planet if planet.kind==Planet.FOREST else g.visited.get(Planet.FOREST)
 		if forest and forest.prize!=Vector2i.ZERO:
 			text(tr("PRIZE_GO"),420,188,GOLD,true)
@@ -648,6 +673,8 @@ func _loot() -> void:
 	if boss:
 		PrizeView.coffer(self,Vector2(182,109),true,planet.kind)
 		text(tr(planet.trial.title),215,83,color)
+		if planet.frontier:
+			text(tr("GRID_PRINT" if planet.forge else "RUNE_PRINT"),402,151,TEAL,true)
 	else:
 		draw_texture_rect_region(CASES,Rect2(162,74,40,34),Rect2((2*loot.tier+1)*40,0,40,34))
 		text(tr(Planet.CACHE_NAMES[loot.tier]),215,83,color)
@@ -676,7 +703,7 @@ func _palette() -> PackedColorArray:
 		Color("f9a850"),Color("66e5dc"),Color("e1a863"),Color("25233e"),Color("15142e"),
 		Color("8da7ba"),Color("3686b2"),Color("fff8ac"),Color("57e8e5")])
 	colors.append_array(PackedColorArray(Planet.ORE_COLORS))
-	colors.append_array(PackedColorArray([Color("ff6330"),Color("5fe1ff"),Color("5cf5ae")]))
+	colors.append_array(PackedColorArray([Color("ff6330"),Color("5fe1ff"),Color("5cf5ae"),Color("32dcff"),Color("db46ca")]))
 	return colors
 
 func _draw_chart() -> void:
@@ -706,7 +733,7 @@ func _draw_chart() -> void:
 
 func _map() -> void:
 	_panel(tr("MAP_TITLE").format({"planet":planet.title()}))
-	text(tr("SEA_LABEL") if planet.ocean else "LYRA  02     0.48 g" if planet.frost else "ECHO  07     1.00 g",77,69,TEAL)
+	text(tr("FORGE_LABEL") if planet.forge else tr("ARCANE_LABEL") if planet.arcane else tr("SEA_LABEL") if planet.ocean else "LYRA  02     0.48 g" if planet.frost else "ECHO  07     1.00 g",77,69,TEAL)
 	text(tr("PLANET_RANK").format({"level":planet.level}),320,69,GOLD,true)
 	text(tr("MAP_SEED").format({"seed":planet.world_seed}),416,69,GRAY)
 	var origin := CHART.position
@@ -752,13 +779,13 @@ func _map() -> void:
 			var v := chart_point(planet.vaults[i])
 			if not CHART.has_point(v):
 				continue
-			var c := GRAY if planet.opened[i] else GOLD
+			var c := GRAY if planet.opened[i] else Color("cda0ff") if planet.arcane and i!=planet.next_rune() else GOLD
 			draw_circle(v,5,INK)
 			draw_circle(v,4,c,false,1)
 			digits(i+1,int(v.x)-1,int(v.y)-2,c)
 			if g.pointer.distance_to(v) < 10:
-				var pin := "MAP_DONE" if planet.opened[i] else "SITE_PIN" if planet.ocean else "MAP_FORK" if planet.frost else "MAP_POD"
-				tip = tr(pin).format({"site":tr(Planet.SITES[i]),"x":planet.vaults[i].x-Planet.HOME,"depth":planet.vaults[i].y-Planet.SEA})
+				var pin := "MAP_DONE" if planet.opened[i] else "GRID_PIN" if planet.forge else "RUNE_PIN" if planet.arcane else "SITE_PIN" if planet.ocean else "MAP_FORK" if planet.frost else "MAP_POD"
+				tip = tr(pin).format({"site":tr(Planet.RUNES[i] if planet.arcane else Planet.SITES[i]),"x":planet.vaults[i].x-Planet.HOME,"depth":planet.vaults[i].y-Planet.SEA})
 	if CHART.has_point(me):
 		draw_circle(me,5,TEAL,false,1)
 		draw_circle(me,2,PAPER)
@@ -769,7 +796,7 @@ func _map() -> void:
 	text(tr("BIOME_READOUT").format({"layer":tr(Biomes.LAYERS[area.layer]),
 		"name":tr(Biomes.KEYS[area.kind]),"level":area.level}),93,246,color)
 	text(tr("MAP_HERE").format({"x":location.x-Planet.HOME,"depth":location.y-Planet.SEA}),77,264,TEAL)
-	text(tr("DOME_COUNT" if planet.ocean else "MAP_FORKS" if planet.frost else "STATUS_POD").format({"count":planet.opened.count(true)}) if g.repaired else tr("MAP_LOCKED"),446,264,GOLD)
+	text(tr("GRID_COUNT" if planet.forge else "RUNE_COUNT" if planet.arcane else "DOME_COUNT" if planet.ocean else "MAP_FORKS" if planet.frost else "STATUS_POD").format({"count":planet.opened.count(true)}) if g.repaired else tr("MAP_LOCKED"),446,264,GOLD)
 	icon(10,76,280)
 	text(tr("ITEM_COPPER"),104,285)
 	icon(11,157,280)
@@ -781,9 +808,17 @@ func _map() -> void:
 	if Planet.mineral(id):
 		text(tr(Inventory.NAMES[Planet.DROPS[id]]),445,246,PAPER)
 	if g.biome_demo:
-		text(tr("TRIAL_MAP" if g.trial_demo else "DIVE_SURVEY" if planet.ocean else "SURVEY_HINT"),320,305,GOLD,true)
+		text(tr("TRIAL_MAP" if g.trial_demo else "FRONTIER_SURVEY" if planet.frontier else "DIVE_SURVEY" if planet.ocean else "SURVEY_HINT"),320,305,GOLD,true)
 	else:
-		text(tr("DIVE_MAP" if planet.ocean else "MAP_ORES"),320,305,GRAY,true)
+		if planet.frontier:
+			var hint: String = tr("FRONTIER_CLEAR") if planet.prize_claimed else tr("FRONTIER_DONE")
+			if planet.prize!=Vector2i.ZERO:
+				hint = tr("CHEST_DROP").format({"chest":tr(planet.trial.chest)})
+			if planet.opened.has(false):
+				hint = tr("GRID_START") if planet.forge else g.rune_hint()
+			text(hint,320,305,GRAY,true)
+		else:
+			text(tr("DIVE_MAP" if planet.ocean else "MAP_ORES"),320,305,GRAY,true)
 
 func _pause_rect(i: int) -> Rect2:
 	return Rect2(215,64+i*27,210,24)
@@ -818,7 +853,7 @@ func _stars(box: Rect2, speed: float) -> void:
 		draw_line(p,p+Vector2(minf(speed*.14+1,box.end.x-p.x),0),c)
 
 func _orbit_box(i: int) -> Rect2:
-	return Rect2(71+i*168,66,162,179)
+	return Rect2(66+i*102,66,99,151)
 
 func _orbit() -> void:
 	_panel(tr("ORBIT"))
@@ -834,11 +869,11 @@ func _orbit() -> void:
 			frame(box,accent,Color("192b48"))
 		if selected or here:
 			text(tr("HERE" if here else "DESTINATION"),x,71,accent,true)
-		draw_texture_rect(GLOBES[i],Rect2(x-78,88+roundf(sin(t*.6+i)*3),156,94),false)
-		text(tr(Planet.TITLES[i]),x,183,accent,true)
-		text(tr(["BIOME_A","BIOME_B","BIOME_C"][i]),x,203,PAPER,true)
-		text(tr("PLANET_RANK").format({"level":Biomes.LEVELS[i]}),x,222,GRAY,true)
-	_button(DEPART,tr(["FLY_A","FLY_B","FLY_C"][g.destination]) if g.repaired else tr("LOCK"),true,g.repaired)
+		draw_texture_rect(GLOBES[i],Rect2(x-49,98+roundf(sin(t*.6+i)*3),98,60),false)
+		text(tr(Planet.TITLES[i]),x,166,accent,true)
+		text(tr("PLANET_RANK").format({"level":Biomes.LEVELS[i]}),x,188,GRAY,true)
+	text(tr(["BIOME_A","BIOME_B","BIOME_C","BIOME_D","BIOME_E"][g.destination]),320,229,PAPER,true)
+	_button(DEPART,tr(["FLY_A","FLY_B","FLY_C","FLY_D","FLY_E"][g.destination]) if g.repaired else tr("LOCK"),true,g.repaired)
 	text(tr("PLOT_ROUTE"),320,302,GRAY,true)
 
 func _flight() -> void:
@@ -883,7 +918,7 @@ func _tuner() -> void:
 
 func _audio() -> void:
 	_panel(tr("MIXER"))
-	text(tr(["SONG_A","SONG_B","SONG_C"][planet.kind]),320,76,GOLD,true)
+	text(tr(["SONG_A","SONG_B","SONG_C","SONG_D","SONG_E"][planet.kind]),320,76,GOLD,true)
 	for i in 3:
 		var y := 126+42*i
 		var amount: int = g.sound.levels[i]
@@ -1052,7 +1087,11 @@ func click(button: int) -> void:
 	elif g.menu in ["arsenal","bag"] and WORK_TAB.has_point(p):
 		g.show_menu("bag" if g.menu=="arsenal" else "arsenal")
 	elif g.menu=="arsenal":
-		for i in Inventory.GUNS.size():
+		if PREV_GUN.has_point(p) or NEXT_GUN.has_point(p):
+			var start := choice-choice%GUN_PAGE
+			choice = posmod(start+(-GUN_PAGE if PREV_GUN.has_point(p) else GUN_PAGE),Inventory.GUNS.size())
+			return
+		for i in _guns_visible():
 			if _gun_row(i).has_point(p):
 				choice = i
 		if ARM_ACTION.has_point(p):

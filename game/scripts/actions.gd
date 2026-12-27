@@ -298,7 +298,7 @@ func shoot(aim: Vector2) -> void:
 func _hostiles(origin: Vector2, radius: float) -> Array[Foe]:
 	var list: Array[Foe] = []
 	for foe: Foe in game.foes:
-		if foe.species<=Foe.EEL and foe.hp>0 and origin.distance_squared_to(foe.core())<=radius*radius:
+		if foe.hostile() and foe.hp>0 and origin.distance_squared_to(foe.core())<=radius*radius:
 			list.append(foe)
 	return list
 
@@ -385,18 +385,67 @@ func _hit(enemy: Foe, dir: Vector2, damage: int, hue: Color) -> void:
 		enemy.queue_free()
 		game.drop_prize(enemy.core())
 		return
+	if enemy.index==-3:
+		game.foes.erase(enemy)
+		enemy.queue_free()
+		return
 	if enemy.rain_only:
 		game.rain_foe = null
 	else:
 		world.defeated[enemy.index] = true
 	game.burst(enemy.core(),Color("ff8661"),15,78)
 	game.foes.erase(enemy)
-	var item: int = [Inventory.CARAPACE,Inventory.FEELER,Inventory.ELECTROCYTE][enemy.species]
+	var item: int
+	match enemy.species:
+		Foe.WALKER: item = Inventory.CARAPACE
+		Foe.GLIDER: item = Inventory.FEELER
+		Foe.EEL: item = Inventory.ELECTROCYTE
+		Foe.RAM,Foe.DRONE: item = Inventory.COIL
+		Foe.MOTH,Foe.SCRIBE: item = Inventory.SIGIL
+		_: return
 	var amount := 3 if enemy.rain_only else 1+floori(enemy.depth_rank/2.0)
 	bag.counts[11] += 1
 	bag.counts[item] += amount
 	game.note(tr("FOE_LOOT").format({"item":tr(Inventory.NAMES[item]),"amount":amount}))
 	enemy.queue_free()
+
+func _impact(s: Dictionary, victim: Foe, candidates: Array[Foe]) -> void:
+	var gun: Dictionary = Inventory.GUNS[s.id]
+	var pos: Vector2 = s.pos
+	if gun.flags & Inventory.ECHO:
+		game.shots.append({"id":s.id,"pos":pos,"life":.42,"echo":true})
+	if not victim or not (gun.flags & Inventory.CHAIN):
+		return
+	# Each link is a separate line of sight. Never bounce back to the first victim.
+	var struck := [victim]
+	for hop in 2:
+		var nearest: Foe
+		var distance := 128.0
+		for target in candidates:
+			if target.hp<=0 or target in struck:
+				continue
+			var d := pos.distance_to(target.core())
+			if d<distance and _trace(pos,pos.direction_to(target.core()),d,0).is_equal_approx(target.core()):
+				distance = d
+				nearest = target
+		if not nearest:
+			break
+		var end := nearest.core()
+		struck.append(nearest)
+		game.shots.append({"id":s.id,"from":pos,"pos":end,"life":.16,"arc":true})
+		_hit(nearest,pos.direction_to(end),roundi(gun.damage*(.8 if not hop else .55)),gun.hue)
+		pos = end
+
+func _detonate(s: Dictionary, candidates: Array[Foe]) -> void:
+	var gun: Dictionary = Inventory.GUNS[s.id]
+	var at: Vector2 = s.pos
+	for target in candidates:
+		var d := at.distance_to(target.core())
+		var dir := at.direction_to(target.core())
+		if target.hp>0 and d<64 and _trace(at,dir,d,gun.flags & Inventory.PHASE).is_equal_approx(target.core()):
+			_hit(target,dir,gun.damage,gun.hue)
+	game.sound.play("shard",at,-6,1.4)
+	game.burst(at,gun.hue,21,126)
 
 func bullets(dt: float) -> void:
 	if game.shots.is_empty():
@@ -406,7 +455,10 @@ func bullets(dt: float) -> void:
 	for i in range(game.shots.size()-1,-1,-1):
 		var s: Dictionary = game.shots[i]
 		var gun: Dictionary = Inventory.GUNS[s.id]
-		if not (gun.flags & Inventory.LASER):
+		if s.has("echo"):
+			if s.life<=dt:
+				_detonate(s,candidates)
+		elif not s.has("arc") and not (gun.flags & Inventory.LASER):
 			if gun.flags & Inventory.SEEK and (gun.pellets==1 or float(gun.reach)/gun.speed-s.life>=.12):
 				_steer(s,candidates,dt)
 			var start: Vector2 = s.pos
@@ -424,8 +476,10 @@ func bullets(dt: float) -> void:
 			elif start.distance_to(end)<length-.01:
 				var p := Planet.cell(end+s.dir*.1)
 				game.sound.terrain("hit",world.at(p.x,p.y),end,-9)
+				s.pos = end-s.dir*.1
 				s.life = 0
 			if s.life<=dt:
+				_impact(s,victim,candidates)
 				game.burst(s.pos,gun.hue,6,55)
 		s.life -= dt
 		if s.life<=0:

@@ -96,7 +96,7 @@ func play(id: String, at := Vector2.INF, gain := -6.0, pitch := 1.0) -> void:
 func terrain(kind: String, tile: int, pos: Vector2, gain := -7.0) -> void:
 	var material := "rock"
 	match tile:
-		Planet.EARTH: material = "snow" if g.planet.frost else "soil"
+		Planet.EARTH: material = "metal" if g.planet.forge else "glass" if g.planet.arcane else "snow" if g.planet.frost else "soil"
 		Planet.WOOD: material = "wood"
 		Planet.ALLOY,Planet.COPPER,Planet.PAD,Planet.IRON,Planet.SILVER,Planet.COBALT,Planet.TITANIUM: material = "metal"
 		Planet.GLASS,Planet.CRYSTAL,Planet.LAMP,Planet.EMBER,Planet.RIME: material = "glass"
@@ -153,19 +153,20 @@ func tick(dt: float) -> void:
 	var music := mix * (.13 if g.menu == "tune" else .48 if g.menu == "pause" else 1.0)
 	var air := mix * exposed * (.35 if g.menu != "" else 1.0)
 	for i in 2:
-		var here := world.kind == i
+		var here := world.kind == i or (world.forge and i==1)
 		_mix(THEMES[i], music*(.48-.29*depth) if here else 0.0,dt,1.3)
-		_mix(AMBIENCE[i],air*(.29-.16*weather) if here else 0.0,dt,2.0)
+		var ambience: float = air*.38 if world.arcane and i==1 else air*(.29-.16*weather) if here else 0.0
+		_mix(AMBIENCE[i],ambience,dt,2.0)
 		_mix(AMBIENCE[i+2],air*weather*.58 if here else 0.0,dt,3.0)
 	_mix("depth",mix*depth*.48,dt,1.8)
 	_mix("surf",air*.51 if world.ocean else 0.0,dt,2.5)
-	_mix("blue_current",music*(.45-.12*depth) if world.ocean else 0.0,dt,1.3)
+	_mix("blue_current",music*(.45-.12*depth) if world.ocean or world.arcane else 0.0,dt,1.3)
 	_mix("jet",.48 if live and g.pilot.thrust else 0.0,dt,21)
 	_mix("drill",.35 if live and g.beam else 0.0,dt,28)
 	flash = maxf(0,flash-dt*2.5)
 	if live and weather > .93 and weather_cycle != g.storm_id():
 		weather_cycle = g.storm_id()
 		flash = 1
-		storm_player.stream = cues["shard" if world.frost else "thunder"]
+		storm_player.stream = cues["shard" if world.frost or world.arcane else "thunder"]
 		storm_player.play()
 	storm_player.volume_db = linear_to_db(maxf(.0001,air*.42))

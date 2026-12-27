@@ -2,7 +2,7 @@ extends RefCounted
 
 const Planet = preload("res://scripts/planet.gd")
 const Inventory = preload("res://scripts/inventory.gd")
-const VERSION = 6
+const VERSION = 7
 const MAIN = "user://tidewake_01.sav"
 var file := MAIN
 var recovered := false
@@ -17,7 +17,7 @@ func read() -> Dictionary:
 		var handle := FileAccess.open(file + suffix, FileAccess.READ)
 		if not handle:
 			continue
-		if handle.get_length() < 20 or handle.get_length() > 6*Planet.W*Planet.H+2000000:
+		if handle.get_length() < 20 or handle.get_length() > 2*Planet.TITLES.size()*Planet.W*Planet.H+2000000:
 			continue
 		var state = handle.get_var(false)
 		handle.close()
@@ -28,7 +28,7 @@ func read() -> Dictionary:
 	return {}
 
 func valid(state) -> bool:
-	if not state is Dictionary or state.get("version") not in [1,2,3,4,5,VERSION]:
+	if not state is Dictionary or state.get("version") not in [1,2,3,4,5,6,VERSION]:
 		return false
 	for key in ["intro_pending","guide_enabled","guide_moved"]:
 		if state.has(key) and not state[key] is bool:
@@ -59,9 +59,10 @@ func valid(state) -> bool:
 	for key in types:
 		if typeof(state.get(key)) != types[key]:
 			return false
-	var slots := Inventory.NAMES.size() if state.version>=6 else 24 if state.version>=4 else 16
+	var slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
 	if state.version>=6:
-		if not state.get("weapons") is Array or state.weapons.size() not in [7,Inventory.GUNS.size()]:
+		var sizes := [Inventory.GUNS.size()] if state.version>=7 else [7,9]
+		if not state.get("weapons") is Array or state.weapons.size() not in sizes:
 			return false
 		for owned in state.weapons:
 			if not owned is bool:
@@ -100,7 +101,9 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 		return false
 	if version==3 and state.get("generation") not in [0,1]:
 		return false
-	if world_id==Planet.OCEAN and state.get("heritage")!=-1:
+	if world_id>=Planet.FORGE and version<7:
+		return false
+	if world_id>=Planet.OCEAN and state.get("heritage")!=-1:
 		return false
 	var types := {"seed":TYPE_INT, "cells":TYPE_PACKED_BYTE_ARRAY, "trees":TYPE_DICTIONARY,
 		"herbs":TYPE_DICTIONARY, "opened":TYPE_ARRAY, "defeated":TYPE_DICTIONARY}
@@ -127,9 +130,9 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 					return false
 	if state.cells.size() != width * height or state.opened.size() != 3:
 		return false
-	var max_tile := Planet.BRINE if world_id==Planet.OCEAN else Planet.NITROGEN if current else Planet.PAD
+	var max_tile: int = [Planet.NITROGEN,Planet.NITROGEN,Planet.BRINE,Planet.PLASMA,Planet.INK][world_id] if current else Planet.PAD
 	for id in state.cells:
-		if id > max_tile:
+		if id > max_tile or (id>=Planet.BRINE and id!=max_tile):
 			return false
 	if state.has("walls"):
 		if not state.walls is PackedByteArray or state.walls.size() != width * height:
@@ -212,6 +215,10 @@ func restore(game, state: Dictionary) -> void:
 	game.panels = state.get("panels",1)
 	game.shaking = state.shake and state.get("shake_opt_in",false)
 	game.bag.hybrids = version>=6 and state.get("hybrids",false)
+	var forge: Planet = game.planet if id==Planet.FORGE else game.visited.get(Planet.FORGE)
+	var arcane: Planet = game.planet if id==Planet.ARCANE else game.visited.get(Planet.ARCANE)
+	game.bag.forge_print = forge!=null and forge.prize_claimed
+	game.bag.arcane_print = arcane!=null and arcane.prize_claimed
 	# Older v6 saves only tracked the Warden reward in the shared inventory.
 	if game.bag.hybrids:
 		var forest: Planet = game.planet if id==Planet.FOREST else game.visited[Planet.FOREST]

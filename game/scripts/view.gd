@@ -52,6 +52,10 @@ const Inventory = preload("res://scripts/inventory.gd")
 const GUNS = preload("res://art/sidearms.png")
 const CASES = preload("res://art/caches.png")
 const BAYS = preload("res://art/salvage_bays.png")
+const APEX = preload("res://art/apex.png")
+const FRONTIER_SKIES = [preload("res://art/kilnaxis_sky.png"), preload("res://art/vellora_sky.png")]
+const FRONTIER_RANGES = [preload("res://art/kilnaxis_range.png"), preload("res://art/vellora_range.png")]
+const FRONTIER_LIFE = preload("res://art/frontier_life.png")
 const GARDEN = preload("res://art/reef_garden.png")
 
 var game
@@ -174,6 +178,11 @@ func _sky() -> void:
 	var travel := cam.x - Planet.ORIGIN.x + 320
 	var dy := horizon - 219
 	var tint := Color.WHITE.lerp(Color("374589"), night)
+	if planet.frontier:
+		var id := int(planet.arcane)
+		draw_texture(FRONTIER_SKIES[id],Vector2.ZERO,tint)
+		_tiled(FRONTIER_RANGES[id],travel*.32,roundf(dy*.23),tint)
+		return
 	if planet.frost:
 		draw_texture(POLAR,Vector2.ZERO,Color.WHITE.lerp(Color("adb4ed"),night))
 		draw_texture(RINGS,Vector2(roundf(210-travel*.036),-20+roundf(dy*.038)))
@@ -304,8 +313,8 @@ func _walls() -> void:
 
 # Original basalt coffer; the same seal opens in the reward panel.
 static func coffer(canvas: CanvasItem, p: Vector2, opened: bool, kind: int) -> void:
-	var gold: Color = [Color("ffb449"),Color("8beaff"),Color("60ffce")][kind]
-	var rim: Color = [Color("49233c"),Color("27337c"),Color("134864")][kind]
+	var gold: Color = [Color("ffb449"),Color("8beaff"),Color("60ffce"),Color("ffb73f"),Color("ff92ff")][kind]
+	var rim: Color = [Color("49233c"),Color("27337c"),Color("134864"),Color("434b69"),Color("513984")][kind]
 	var lid := p-Vector2(0,8 if opened else 0)
 	canvas.draw_rect(Rect2(p-Vector2(19,20),Vector2(38,20)),Color("15132b"))
 	canvas.draw_rect(Rect2(p-Vector2(17,17),Vector2(34,14)),rim)
@@ -317,6 +326,17 @@ static func coffer(canvas: CanvasItem, p: Vector2, opened: bool, kind: int) -> v
 		canvas.draw_rect(Rect2(p+Vector2(side*14-2,-15),Vector2(4,13)),gold)
 		canvas.draw_rect(Rect2(lid+Vector2(side*14-2,-25),Vector2(4,8)),Color("fa6844") if kind==Planet.FOREST else GOLD)
 	var center := p-Vector2(0,15)
+	if kind==Planet.FORGE:
+		for i in 8:
+			var arm := Vector2.RIGHT.rotated(i*PI/4)
+			canvas.draw_line(center+arm*5,center+arm*10,gold,4)
+		canvas.draw_circle(center,7,gold)
+		canvas.draw_circle(center,4,rim)
+		canvas.draw_circle(center,2,CYAN)
+		return
+	if kind==Planet.ARCANE:
+		canvas.draw_arc(center,12,PI*.1,PI*.9,16,CYAN,2)
+		canvas.draw_arc(center,12,PI*1.1,PI*1.9,16,CYAN,2)
 	if kind==Planet.OCEAN:
 		for r in [9,7,4]:
 			canvas.draw_circle(center,r,rim if r==9 else Color("ff7186") if r==7 else Color("fffac0"))
@@ -374,6 +394,9 @@ func _stations() -> void:
 		_glow(ship - Vector2(17,85), 12, Color("ff6241"), .46 + .4 * sin(clock * 5))
 		_glow(ship - Vector2(4,47), 17, GOLD, .32)
 		_glow(ship - Vector2(64,40), 14, CYAN, .4)
+	if planet.frontier:
+		_frontier_sites()
+		return
 	var b := Planet.BEACON - cam
 	if planet.ocean:
 		_domes()
@@ -449,7 +472,13 @@ func _terrain() -> void:
 				tint = Color.WHITE
 			var kind := planet.biome(x,y).kind
 			var local := planet.generation and kind not in [Biomes.SNOW,Biomes.VALE]
-			if planet.ocean and id==Planet.EARTH:
+			if planet.forge and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+				var rail: Color = Biomes.ACCENT[kind]
+				_tile(x,y,Planet.ALLOY if id==Planet.EARTH else Planet.BASALT,p,tint*Color(.8,.87,1))
+				if x%6==0 or y%7==0:
+					draw_rect(Rect2(p+Vector2(0,5),Vector2(16,4)),INK)
+					draw_rect(Rect2(p+Vector2(0,6),Vector2(16,1)),rail)
+			elif planet.ocean and id==Planet.EARTH:
 				_tile(x,y,id,p,Color(1.75,2.15,1.95)*tint)
 			elif local and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
 				var accent: Color = Biomes.ACCENT[kind]
@@ -462,7 +491,14 @@ func _terrain() -> void:
 			if id == Planet.CRYSTAL:
 				_glow(p + Vector2(8,8), 22, CYAN, .26 + sin(clock * 3 + x) * .09)
 			if planet.at(x,y-1) in [Planet.AIR,Planet.LAMP]:
-				if planet.ocean and id==Planet.EARTH:
+				if planet.frontier and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+					var rim: Color = Biomes.ACCENT[kind]
+					draw_rect(Rect2(p,Vector2(16,3)),rim)
+					if planet.forge:
+						draw_line(p+Vector2(3,0),p+Vector2(6,3),INK,3)
+					else:
+						draw_rect(Rect2(p+Vector2(2,3),Vector2(2,2+x%5)),rim)
+				elif planet.ocean and id==Planet.EARTH:
 					draw_rect(Rect2(p,Vector2(16,2)),Color("ffdc9d"))
 				elif local and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
 					draw_texture_rect_region(LIPS,Rect2(p,Vector2(16,16)),Rect2((x*7%8)*16,(kind if kind<16 else 11 if planet.frost else 6)*16,16,16))
@@ -532,7 +568,16 @@ func _actors() -> void:
 			continue
 		var tint := Color(2.9, 2.9, 2.9) if foe.flash > 0 else Color.WHITE
 		if foe.warden:
-			if foe.sentinel:
+			if foe.apex:
+				var at := (foe.core()-cam).round()
+				var index := int(foe.exposed)+2*int(planet.arcane)
+				var aura: Color = [GOLD,CYAN,Color("eb87ff"),Color("6fffc1")][index]
+				_glow(at,109,aura,.38+.1*sin(clock*5))
+				draw_texture_rect_region(APEX,Rect2(at-Vector2(88,64),Vector2(176,128)),Rect2(176*index,0,176,128),tint)
+				foe.apex.draw(self,cam)
+				if foe.flash>0:
+					draw_circle(at+foe.impact,25-foe.flash*142,Color.WHITE,false,2)
+			elif foe.sentinel:
 				_draw_sentinel(foe)
 			else:
 				_draw_warden(foe)
@@ -546,7 +591,21 @@ func _actors() -> void:
 			tint = Color.WHITE.lerp(Color("8aefff" if planet.frost else "ff7550"),foe.depth_rank*.12)
 			for i in foe.depth_rank:
 				draw_rect(Rect2(p.x+i*4-foe.depth_rank*2,p.y-38,3,2),CYAN if planet.frost else GOLD)
-		if foe.species>=Foe.EEL:
+		if foe.species>=Foe.RAM:
+			var index := (foe.species-Foe.RAM)*4+posmod(int(foe.elapsed*8),4)
+			_sprite(FRONTIER_LIFE,p,Vector2(44,40),index,foe.facing,tint)
+			if foe.warning:
+				if foe.species==Foe.SCRIBE:
+					draw_circle(foe.mark-cam,43,Color("ffa1ff"),false,2)
+					draw_circle(foe.mark-cam,43*(1-foe.cooldown),Color("ff85bd",.32))
+				else:
+					draw_dashed_line(foe.core()-cam,foe.mark-cam,GOLD,1,4)
+			if foe.species==Foe.SCRIBE and not foe.warning and foe.cooldown>2.1:
+				draw_circle(foe.mark-cam,43,Color("ff87df",.62))
+			for bolt in foe.bolts:
+				draw_line(bolt.pos-cam-bolt.v*.06,bolt.pos-cam,GOLD,4)
+				draw_circle(bolt.pos-cam,3,Color.WHITE)
+		elif foe.species>=Foe.EEL:
 			_sea_creature(foe,p,tint)
 		elif foe.flying:
 			_sprite(GLIDER, p+Vector2(0,6), Vector2(42,34), int(clock*10)%6, foe.facing, tint)
@@ -596,7 +655,22 @@ func _actors() -> void:
 		var at: Vector2 = shot.pos - cam
 		var gun: Dictionary = Inventory.GUNS[shot.id]
 		var hue: Color = gun.hue
-		if gun.flags & Inventory.LASER:
+		if shot.has("echo"):
+			var r: float = 64*(1-shot.life/.42)
+			draw_circle(at,64,Color(hue,.14))
+			draw_circle(at,r,hue,false,2)
+			for i in 4:
+				var ray := Vector2.RIGHT.rotated(i*PI/2+clock*4)
+				draw_line(at+ray*r,at+ray.rotated(PI/2)*r,hue,1)
+		elif shot.has("arc"):
+			var a: Vector2 = shot.from-cam
+			var pts := PackedVector2Array([a])
+			for j in range(1,8):
+				pts.append(a.lerp(at,j/8.0)+Vector2(5*sin(clock*90+j),6*cos(clock*90+j*3)))
+			pts.append(at)
+			draw_polyline(pts,hue,4)
+			draw_polyline(pts,Color.WHITE,1)
+		elif gun.flags & Inventory.LASER:
 			var start: Vector2 = shot.from-cam
 			var decay: float = shot.life/.135
 			draw_line(start,at,Color(hue,.26*decay),11)
@@ -647,7 +721,7 @@ func _weather() -> void:
 		exposure.append(light/16.0)
 	var gust := 12.0*sin(clock*.9)
 	for i in int(force*258)+(55 if icy else 0):
-		var speed := 34+i%43 if icy else 293+i%131
+		var speed := 34+i%43 if icy or planet.frontier else 293+i%131
 		var drift := clock*(44+i%28)+gust if icy else clock*97
 		var x := roundf(fposmod(i*97.8+sin(i*37.0)*57-cam.x-drift,658)-9)
 		var y := roundf(fposmod(i*189.2-cam.y+clock*speed,376)-8)
@@ -655,7 +729,12 @@ func _weather() -> void:
 		if col<0 or col>=roofs.size() or y >= roofs[col]:
 			continue
 		var fade := exposure[col]*smoothstep(0,18,roofs[col]-y)*smoothstep(-90,20,horizon)
-		if icy:
+		if planet.frontier:
+			var light := Color("ffb35d" if planet.forge else "abffd9",fade*.78)
+			draw_rect(Rect2(x,y,2,2),light)
+			if i%4==0:
+				draw_line(Vector2(x,y),Vector2(x+2,y-6),light)
+		elif icy:
 			draw_rect(Rect2(x,y,1+i%3,1+i%2),Color(.88,1,1,fade*(.51+.26*sin(i+clock))))
 		else:
 			draw_line(Vector2(x+3,y-10),Vector2(x,y),Color(.73,.89,1,fade*(.28+.07*(i%5))))
@@ -678,7 +757,9 @@ func _draw() -> void:
 	_caves()
 	if last_y>=Planet.CORE_TOP:
 		_heart()
-	if planet.ocean:
+	if planet.frontier:
+		_frontier_ruins()
+	elif planet.ocean:
 		_garden()
 	else:
 		_plants()
@@ -799,7 +880,7 @@ func _sea_creature(foe: Foe, p: Vector2, tint: Color) -> void:
 
 func _heart() -> void:
 	var center := Planet.center(Planet.HEART)-cam-Vector2(0,97+roundf(4*sin(clock*1.8)))
-	var tone := Color("5fffc9" if planet.ocean else "72e8ff" if planet.frost else "ff7342")
+	var tone := Color("ffac36" if planet.forge else "e68cff" if planet.arcane else "5fffc9" if planet.ocean else "72e8ff" if planet.frost else "ff7342")
 	var waterline := Planet.POOL*T-cam.y
 	for i in 50:
 		var x := roundf(fposmod(i*137-cam.x+sin(clock+i)*8,680)-20)
@@ -816,7 +897,19 @@ func _heart() -> void:
 		draw_arc(center,radius,0,TAU,64,Color(tone,(111-radius)*.008))
 	var pos := Planet.center(Planet.HEART)-cam-Vector2(0,8)
 	draw_line(pos,center,tone,2)
-	if planet.ocean:
+	if planet.frontier:
+		if game.warden:
+			return
+		for i in 12 if planet.forge else 6:
+			var dir := Vector2.RIGHT.rotated(clock*.41+i*TAU/(12 if planet.forge else 6))
+			if planet.forge:
+				draw_line(center+dir*30,center+dir*47,tone,11)
+			else:
+				draw_line(center+dir*50,center+dir.rotated(TAU/3)*50,tone,2)
+		draw_circle(center,35,INK)
+		draw_circle(center,31,tone,false,5)
+		draw_circle(center,17,Color.WHITE if planet.attuned else tone)
+	elif planet.ocean:
 		for i in 12:
 			var orb := center+Vector2.RIGHT.rotated(i*TAU/12+clock*.4)*(35+sin(clock*2+i*3)*6)
 			draw_circle(orb.round(),6,INK)
@@ -836,7 +929,11 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 	var bright := Color("88fbff" if cold else "ffce51")
 	var mid := Color("1587cf" if cold else "ed381c")
 	var dark := Color("131d61" if cold else "6b1031")
-	if planet.ocean:
+	if planet.frontier:
+		bright = Color("f3fcff" if planet.forge else "ffceff")
+		mid = Color("16a6de" if planet.forge else "b73ca7")
+		dark = Color("18305a" if planet.forge else "301444")
+	elif planet.ocean:
 		bright = Color("93ffd4")
 		mid = Color("008c82")
 		dark = Color("103253")
@@ -850,3 +947,100 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 		_glow(p,59,bright,.28)
 	var shimmer := roundf(4+3*sin(clock*3+x*7+y*11))
 	draw_rect(Rect2(p.x+shimmer,p.y+9+roundf(wave*4),8,2),Color(bright,.44))
+
+func _frontier_ruins() -> void:
+	for x in range(first_x,last_x):
+		var y := planet.surface[x]
+		if y<first_y or y>last_y+6 or not planet.solid(x,y) or planet.solid(x,y-1):
+			continue
+		if planet.protected(x,y) or x%5 or absi(x-Planet.HOME)<13:
+			continue
+		var p := Vector2(x*T+8,y*T)-cam
+		var local := planet.biome(x,y).kind
+		var tint: Color = Biomes.ACCENT[local]
+		var height := 14+posmod(x*31+planet.world_seed,51)
+		if planet.forge:
+			for dx in [-7,7]:
+				draw_rect(Rect2(p.x+dx-4,p.y-height,8,height),INK)
+				draw_rect(Rect2(p.x+dx-3,p.y-height,3,height),Color("778396"))
+			for j in range(0,height,11):
+				draw_rect(Rect2(p.x-13,p.y-height+j,26,5),Color("2e364c"))
+				draw_rect(Rect2(p.x-10,p.y-height+j,20,1),tint)
+		else:
+			for arm in [-1,0,1]:
+				var tip := p+Vector2(arm*11,-height+absi(arm)*12)
+				draw_line(p,tip,Color("49356a"),6)
+				draw_line(p,tip,tint,1)
+				var orb := tip-Vector2(0,5+sin(clock*2+x+arm)*3)
+				draw_colored_polygon(PackedVector2Array([orb+Vector2.UP*8,orb+Vector2.RIGHT*4,orb+Vector2.DOWN*8,orb+Vector2.LEFT*4]),tint)
+				_glow(orb,17,tint,.4)
+	for i in planet.currents.size():
+		var v := planet.currents[i]
+		if v.x<first_x-2 or v.x>last_x+2 or v.y<first_y or v.y>last_y+14:
+			continue
+		var p := Planet.center(v)-cam-Vector2(0,8)
+		if planet.forge:
+			var phase := planet.field_phase(i,clock)
+			var color := CYAN if phase>3 else Color("ff5e49") if phase>2 else GOLD
+			draw_rect(Rect2(p.x-24,p.y-7,48,7),INK)
+			for j in 6:
+				var x := p.x-22+j*8
+				draw_rect(Rect2(x,p.y-6,4,4),color)
+				if phase>3:
+					draw_polyline(PackedVector2Array([Vector2(x,p.y),Vector2(x+5*sin(clock*55+j),p.y-25),Vector2(x,p.y-48)]),color,2)
+			if phase>2:
+				draw_rect(Rect2(p.x-24,p.y-48,48,48),Color(color,.28))
+		else:
+			draw_rect(Rect2(p.x-24,p.y-208,48,208),Color(CYAN,.1))
+			for j in 7:
+				var a := p-Vector2(0,fposmod(clock*74+j*30,208))
+				for side in [-1,1]:
+					draw_line(a,a+Vector2(11*side,6),Color(CYAN,.77),2)
+			_glow(p,47,CYAN,.47)
+
+func _frontier_sites() -> void:
+	for i in planet.vaults.size():
+		var p := Planet.center(planet.vaults[i])-cam-Vector2(0,8)
+		if not Rect2(-96,-8,832,498).has_point(p):
+			continue
+		var c := CYAN if planet.opened[i] else GOLD
+		var center := p-Vector2(0,48)
+		draw_rect(Rect2(p.x-52,p.y-8,104,8),INK)
+		draw_rect(Rect2(p.x-49,p.y-7,98,2),c)
+		if planet.forge:
+			draw_rect(Rect2(p.x-43,p.y-82,86,75),Color("1f2036"))
+			for side in [-1,1]:
+				var x: float = p.x+side*34
+				draw_rect(Rect2(x-8,p.y-90,16,79),INK)
+				draw_rect(Rect2(x-6,p.y-87,12,76),Color("8184a4"))
+				for j in 7:
+					draw_rect(Rect2(x-8,p.y-84+j*11,16,6),Color("583542"))
+					draw_rect(Rect2(x-7,p.y-83+j*11,14,2),c)
+			draw_circle(center,24,Color("536481"))
+			draw_circle(center,21,INK)
+			draw_circle(center,17,c,false,2)
+			for j in 4:
+				var dir := Vector2.RIGHT.rotated(clock*(4 if planet.opened[i] else .6)+j*PI*.5)
+				draw_line(center+dir*5,center+dir*14,c,6)
+			if game.charging==i:
+				draw_rect(Rect2(p.x-45,p.y-106,90,9),INK)
+				draw_rect(Rect2(p.x-43,p.y-104,86*game.charge_time/game.GRID_TIME,5),CYAN)
+				draw_arc(p,94,PI,TAU,36,Color(GOLD,.75),2)
+		else:
+			if not planet.opened[i] and i!=planet.next_rune():
+				c = Color("b495df")
+			for side in [-1,1]:
+				var x: float = p.x+side*39
+				draw_rect(Rect2(x-7,p.y-67,14,61),INK)
+				draw_rect(Rect2(x-5,p.y-68,10,58),Color("8775bf"))
+				for j in 3:
+					draw_rect(Rect2(x-9,p.y-69+25*j,18,4),c)
+			draw_arc(center,39,PI,TAU,40,INK,9)
+			draw_arc(center,39,PI,TAU,40,c,2)
+			center.y += roundf(sin(clock*2)*4)
+			draw_circle(center,25,INK)
+			draw_circle(center,22,c,false,2)
+			for j in i+1:
+				var pos := center+Vector2((j-i*.5)*10,0)
+				draw_colored_polygon(PackedVector2Array([pos+Vector2.UP*12,pos+Vector2.RIGHT*4,pos+Vector2.DOWN*12,pos+Vector2.LEFT*4]),c)
+		_glow(center,66,c,.36+.16*sin(clock*3))

@@ -2,7 +2,8 @@
 from pixels import INK, sheet, mix, bevel, disk, stroke, put, strip, star
 
 STEEL, LIGHT, DARK, WHITE = '#657d9b', '#b5cada', '#283554', '#fff8df'
-PALETTE = ['#61eafb', '#ffac55', '#ff6d8d', '#77ff9e', '#bf95ff', '#ffe67b', '#5bffdf', '#f592ff', '#73bcff']
+PALETTE = ['#61eafb', '#ffac55', '#ff6d8d', '#77ff9e', '#bf95ff', '#ffe67b', '#5bffdf', '#f592ff', '#73bcff',
+           '#ffb63c', '#e092ff', '#69f4fb', '#ff7db1', '#ffe983']
 
 
 def gun(i):
@@ -43,6 +44,25 @@ def gun(i):
             bevel(d, (9, 1, 21, 5), INK, 1)
             d.rectangle((12, 2, 20, 3), STEEL)
             d.rectangle((19, 2, 20, 3), c)
+    elif i >= 9:
+        if i in (9, 11, 13):
+            for y in (6, 11):
+                bevel(d, (14, y, 34, y+3), INK, 1)
+                d.rectangle((19, y+1, 32, y+1), LIGHT)
+            for x in (22, 26, 30):
+                bevel(d, (x-1, 4, x+1, 14), low, 1)
+                stroke(d, [(x, 5), (x, 11)], c)
+            if i == 11:
+                d.polygon([(3, 1), (20, 7), (13, 8), (5, 7)], c, INK)
+                disk(d, 31, 9, 3, 3, c)
+        if i in (10, 12, 13):
+            for sign in (-1, 1):
+                arc = [(11, 9), (21, 9+sign*7), (28, 9+sign*6), (34, 9+sign*8)]
+                stroke(d, arc, INK, 3)
+                stroke(d, arc, c)
+            for x in ([25, 32] if i == 12 else [28]):
+                d.polygon([(x-4, 9), (x, 3), (x+4, 9), (x, 15)], c, INK)
+                star(d, x, 9, 2, WHITE)
     elif i == 7:
         for sign in (-1, 1):
             line = [(15, 9), (21, 9+sign*6), (29, 9+sign*4), (33, 9+sign*2)]
@@ -78,7 +98,7 @@ def gun(i):
     d.rectangle((10, 8, 17, 10), INK)
     for x in range(11, 17, 2):
         d.point((x, 9), WHITE)
-    if i in (3, 4, 6):
+    if i in (3, 4, 6, 10, 11, 12, 13):
         disk(d, 13, 8, 5, 5, INK)
         disk(d, 13, 8, 4, 4, c)
         disk(d, 13, 8, 3, 3, low)
@@ -88,7 +108,17 @@ def gun(i):
 
 def material(i):
     im, d = sheet(24, 24)
-    if i == 0:
+    if i == 3:
+        bevel(d, (2, 5, 21, 19), INK)
+        for x in (5, 10, 15):
+            bevel(d, (x, 3, x+4, 20), '#ab5738', 1)
+            d.rectangle((x, 5, x+2, 15), '#ffa643')
+            d.rectangle((x, 7, x+2, 9), WHITE)
+    elif i == 4:
+        d.polygon([(3, 12), (12, 1), (21, 12), (12, 22)], '#ba82fa', INK)
+        d.polygon([(7, 12), (12, 5), (17, 12), (12, 18)], DARK)
+        star(d, 12, 12, 3, '#80ffed')
+    elif i == 0:
         for x, y in [(13, 7), (11, 10), (9, 13)]:
             d.polygon([(x-7, y), (x, y-5), (x+7, y-3), (x+7, y+3), (x, y+7), (x-7, y+5)], INK)
             d.polygon([(x-6, y), (x, y-4), (x+6, y-2), (x, y+3)], '#fa9361')
@@ -186,6 +216,6 @@ def shelter(i):
 
 
 put(strip([gun(i) for i in range(len(PALETTE))]), 'sidearms')
-put(strip([material(i) for i in range(3)]), 'bio_parts')
+put(strip([material(i) for i in range(5)]), 'bio_parts')
 put(strip([case(i, opened) for i in range(3) for opened in (False, True)]), 'caches')
 put(strip([shelter(i) for i in range(2)]), 'salvage_bays')

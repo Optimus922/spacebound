@@ -3,7 +3,22 @@ extends CharacterBody2D
 const Planet = preload("res://scripts/planet.gd")
 const Pilot = preload("res://scripts/pilot.gd")
 const Sentinel = preload("res://scripts/sentinel.gd")
-enum { WALKER, GLIDER, EEL, JELLY, SCHOOL }
+const WALKER = Planet.Species.WALKER
+const GLIDER = Planet.Species.GLIDER
+const EEL = Planet.Species.EEL
+const JELLY = Planet.Species.JELLY
+const SCHOOL = Planet.Species.SCHOOL
+const RAM = Planet.Species.RAM
+const DRONE = Planet.Species.DRONE
+const MOTH = Planet.Species.MOTH
+const SCRIBE = Planet.Species.SCRIBE
+const Apex = preload("res://scripts/apex.gd")
+var apex: Apex
+var mark := Vector2.ZERO
+
+func hostile() -> bool:
+	return species not in [JELLY,SCHOOL]
+
 var warden := false
 var sentinel: Sentinel
 var exposed := false
@@ -40,7 +55,7 @@ var alarm := 0.0
 func start(i: int, spawn: Vector3i, level: int) -> void:
 	index = i
 	species = spawn.z
-	flying = spawn.z != 0
+	flying = species not in [WALKER,RAM,SCRIBE]
 	depth_rank = clampi(floori((spawn.y-Planet.SEA)/64.0),0,5)
 	max_hp = (42 if flying else 65) + 4*(level-2) + 11*depth_rank
 	hp = max_hp
@@ -70,9 +85,13 @@ func step(dt: float, pilot: Pilot, sound, world: Planet) -> bool:
 	flash = maxf(0, flash - dt)
 	if warden:
 		hit_time = maxf(0,hit_time-dt)
+		if apex:
+			return apex.step(dt,self,pilot,sound)
 		if sentinel:
 			return sentinel.step(dt,self,pilot,sound)
 		return _warden(dt,pilot,offset,dist,sound,world)
+	if species>=RAM:
+		return _frontier(dt,pilot,offset,dist,sound,world)
 	if species>=EEL:
 		return _swim(dt,pilot,dist,sound,world)
 	var aggro := dist < 176 + 8*depth_rank and pilot.position.distance_to(Planet.ORIGIN) > 240
@@ -99,6 +118,65 @@ func step(dt: float, pilot: Pilot, sound, world: Planet) -> bool:
 	if dist < 24 and aggro:
 		return pilot.contact_hit(damage, Vector2(signf(offset.x) * 155, -167))
 	return false
+
+func _frontier(dt: float, pilot: Pilot, offset: Vector2, dist: float, sound, world: Planet) -> bool:
+	var alert := dist<230 and pilot.position.distance_to(Planet.ORIGIN)>136
+	var hit := false
+	if not warning and absf(offset.x)>2:
+		facing = 1 if offset.x>0 else -1
+	if not flying:
+		velocity.y = minf(450,velocity.y+dt*700*world.gravity())
+	if alert and cooldown<=0 and not warning:
+		mark = pilot.core()
+		warning = true
+		cooldown = .94 if species==SCRIBE else .58
+	if warning and cooldown<=0:
+		warning = false
+		cooldown = 2.3
+		match species:
+			RAM:
+				velocity.x = facing*268
+				if is_on_floor():
+					velocity.y = -90
+				sound.play("lay_metal",core(),-5,.75)
+			DRONE:
+				bolts.append({"pos":core(),"v":core().direction_to(mark)*218,"life":1.3})
+				sound.play("ion",core(),-9,.69)
+			MOTH:
+				charge = core().direction_to(mark)*244
+				velocity = charge
+				sound.play("ray_call",core(),-8,1.18)
+			SCRIBE:
+				if mark.distance_to(pilot.core())<43:
+					hit = pilot.contact_hit(damage,Vector2.UP*158)
+				sound.play("shard",mark,-6,1.2)
+	if flash<=0:
+		match species:
+			RAM:
+				if cooldown<1.7:
+					velocity.x = move_toward(velocity.x,0 if warning else facing*43 if alert else sin(elapsed)*28,dt*920)
+			DRONE,MOTH:
+				var goal := nest+Vector2(sin(elapsed)*44,cos(elapsed*2)*16)
+				if alert:
+					goal = pilot.core()+Vector2(-facing*123,-53+sin(elapsed*3)*26) if species==DRONE else pilot.core()+Vector2(sin(elapsed*2)*96,-83)
+				if warning:
+					velocity = Vector2.ZERO
+				elif species==DRONE or cooldown<1.8:
+					velocity = velocity.move_toward((goal-core()).limit_length(114),dt*520)
+			SCRIBE:
+				velocity.x = move_toward(velocity.x,0,dt*600)
+	move_and_slide()
+	for i in range(bolts.size()-1,-1,-1):
+		var bolt := bolts[i]
+		bolt.pos += bolt.v*dt
+		bolt.life -= dt
+		var p := Planet.cell(bolt.pos)
+		if bolt.life<=0 or world.solid(p.x,p.y):
+			bolts.remove_at(i)
+		elif pilot.bounds().grow(4).has_point(bolt.pos):
+			hit = pilot.contact_hit(damage,bolt.v*.65) or hit
+			bolts.remove_at(i)
+	return hit or (alert and dist<23 and pilot.contact_hit(damage,Vector2(facing*128,-112)))
 
 func _swim(dt: float, pilot: Pilot, dist: float, sound, world: Planet) -> bool:
 	var nearby := pilot.swimming and dist<164+8*depth_rank

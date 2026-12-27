@@ -3,16 +3,22 @@ extends RefCounted
 # Region IDs identify individual tracts. Kind is the ecology, shared by distant tracts.
 enum { VALE, TIDEWOOD, HILL, SNOW, ICE, SPINE,
 	MINE, ROOT, DEEP, PRISM, CHASM, BRINE, GARDEN, REEF, FLOE, AURORA, CALDERA, CRYO,
-	ATOLL, CORAL, KELP, TRENCH, VENTS, HADAL }
+	ATOLL, CORAL, KELP, TRENCH, VENTS, HADAL,
+	YARD, FOUNDRY, COILFIELD, CONDUIT, TURBINE, GANTRY, DYNAMO,
+	SCRIPTORIUM, IRIS, OBELISK, PALIMPSEST, CRYPT, CLOISTER, ECLIPSE }
 const KEYS = ["VALE", "TIDEWOOD", "HILL", "SNOW", "ICE", "SPINE",
 	"MINE", "ROOT", "DEEP", "PRISM", "CHASM", "BRINE", "GARDEN", "REEF", "FLOE", "AURORA", "CALDERA", "CRYO",
-	"ATOLL","CORAL","KELP","TRENCH","VENTS","HADAL"]
+	"ATOLL","CORAL","KELP","TRENCH","VENTS","HADAL",
+	"YARD","FOUNDRY","COILFIELD","CONDUIT","TURBINE","GANTRY","DYNAMO",
+	"SCRIPTORIUM","IRIS","OBELISK","PALIMPSEST","CRYPT","CLOISTER","ECLIPSE"]
 const ACCENT = [Color("ff8060"),Color("5fe7ad"),Color("ee90d9"),Color("a2e3ff"),Color("3ed8cf"),Color("b095ff"),
 	Color("ffa653"),Color("6dea9c"),Color("539eff"),Color("c296ff"),Color("54b8ff"),Color("72ffda"),
 	Color("bce872"),Color("ffb456"),Color("99eaff"),Color("f09dff"),Color("ff7641"),Color("6cedff"),
-	Color("ffdb8a"),Color("ff978b"),Color("69f7b4"),Color("87baff"),Color("bf91ff"),Color("63ffdf")]
+	Color("ffdb8a"),Color("ff978b"),Color("69f7b4"),Color("87baff"),Color("bf91ff"),Color("63ffdf"),
+	Color("ffae54"),Color("ff7240"),Color("63dbff"),Color("8facd2"),Color("fb9060"),Color("f9d874"),Color("59eeff"),
+	Color("b190ff"),Color("ee99b9"),Color("83f3c3"),Color("b878fb"),Color("8484de"),Color("ffd894"),Color("ea77ff")]
 const LAYERS = ["BIOME_SKY", "BIOME_SURFACE", "BIOME_CAVE", "BIOME_CORE","BIOME_SEA"]
-const LEVELS = [2, 5, 4]
+const LEVELS = [2, 5, 4, 6, 7]
 
 class Region:
 	var kind: int
@@ -41,7 +47,7 @@ var level: int
 var rng := RandomNumberGenerator.new()
 var warp := FastNoiseLite.new()
 
-func _init(value: int, ice: bool, w: int, h: int, legacy: bool, ocean := false) -> void:
+func _init(value: int, ice: bool, w: int, h: int, legacy: bool, ocean := false, frontier := 0) -> void:
 	width = w
 	height = h
 	level = LEVELS[int(ice)]
@@ -50,6 +56,19 @@ func _init(value: int, ice: bool, w: int, h: int, legacy: bool, ocean := false) 
 	warp.seed = value ^ 0xa369
 	warp.frequency = .014
 	warp.fractal_octaves = 2
+	if frontier:
+		level = LEVELS[frontier]
+		var metal := frontier==3
+		var terrain := [YARD,FOUNDRY,COILFIELD] if metal else [SCRIPTORIUM,IRIS,OBELISK]
+		var bands := _shuffle_caves(terrain,35)
+		for i in 3:
+			bands[16+i] = terrain[(i+2)%3]
+		land = _bands(bands,1)
+		for count in [29,24,20,17,14]:
+			mantle.append(_bands(_shuffle_caves([CONDUIT,TURBINE] if metal else [CRYPT,PALIMPSEST],count),2))
+		sky = _bands([GANTRY if metal else CLOISTER],0)
+		regions.append(Region.new(DYNAMO if metal else ECLIPSE,level+1,3,0,w))
+		return
 	if ocean:
 		level = LEVELS[2]
 		regions.append(Region.new(ATOLL,level-1,1,0,w))
