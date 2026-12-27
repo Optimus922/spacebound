@@ -1,10 +1,20 @@
 潮汐信标  /  TIDEWAKE
-武器工坊 · 遗迹寻宝  |  单人离线  |  简体中文 / English
+五星探索 · 机械与法术  |  单人离线  |  简体中文 / English
 
 Mac：Tidewake.app 继续正式进度。Tidewake-Prologue.app 从序章开始。
 Tidewake-Biomes.app 直接试玩深层探索。Tidewake-Ocean.app 从澜汐星码头开始。
 Tidewake-Mining.app 自带相位镐，开局即可试用 3×3 采掘。
 Tidewake-Arsenal.app 从遗迹开始，自带足够制作所有武器的原料。除 Tidewake.app 外均为临时进度。
+
+机械与法术 / Kilnaxis and Vellora
+1. Tidewake-Biomes.app 保留任务；Tidewake-Trial.app 直接完成设施任务。按 M 打开地图，4 去铸衡星，5 去铭咒星，Tab 轮换五颗星球。M 收起地图，或按 1、2、3 到当地设施。
+2. 铸衡星：X +14、−58、+82 分别有供电站，向东沿检修斜坡进地下机房。按 E 启动后在金弧内防守 5 秒。地上栅板泛红时尽快跳开。
+3. 铭咒星：先去 X +13 解晨印，按金色提示依次解印。西侧一道气流，东侧两道。站在青色箭头上，升过平台后向侧面移动。
+4. 三处设施完成后前往 X 0、深度 371 米，临时试玩可按 M → K。按两次 E 同步、挑战，击败后靠近金色宝箱按 E 领取。
+5. 铸天重锤：躲开落锤再跳过地波，变蓝后跳低网、贴地过高网。缄月司书：先躲开脚下三道紫印，展翼后进入绿色保护圈。
+6. 工坊第二页有跳弧铳、迟咒笔。开启守望者宝箱后，重锤机匣解锁巡弋电网，缄月秘匣解锁隔界铭文，三箱齐备可制作雷篆共鸣。
+In the Biomes or Trial demo press M, then 4 for Kilnaxis or 5 for Vellora. Choose 1–3 for sites or K for the core. Trial skips all site tasks. Press E twice to link and fight. Open the dropped chest with E.
+Defend each relay for five seconds or ride the updrafts to the marked altar. Jump low fences and walk beneath high ones. Leave purple seals and enter green wards. Open all three chests (Warden, Hammer, Moon) to craft Storm Script.
 
 武器与寻宝
 1. 靠近宝箱按 E，回车装备新枪，或选择稍后装备。M 打开地图，Z 切换到局部查看箱子。
@@ -44,7 +54,7 @@ Enter each dome through the roof or sides and press E at the console. Power all 
 1. 当地重力为 0.48 g。按 M 查找音叉：降落点右侧、左侧高空浮冰、右侧地下。
 2. 靠近音叉按 E。等“回传频谱”出现后，按 1 至 4 或点击音键复奏。
    也可以看灯光和数字完成。回车可重播，答错自动重播，不消耗材料。
-3. 三座音叉全部校准后，所有枪械每次射击节省 3 点能量，在三颗星球上都生效。
+3. 三座音叉全部校准后，所有枪械每次射击节省 3 点能量，在五颗星球上都生效。
 4. 按住 R 召回本星降落点，向左走到登陆艇即可返航。背包共享，各星球地形独立保留。
 
 深层探索
@@ -89,12 +99,14 @@ F5 / F11               保存进度 / 切换全屏
 基地关键建筑和复活点有保护，造房子建议选基地两侧的平地。
 生命耗尽后会回到降落点，背包物品保留。急救包可以用焰果制作。
 每 30 秒以及开箱、制作、修复、解码、校准、启航、抵达和正常退出时自动保存。
-支持读取第一至五版存档，保存时升级至第六版。旧区域保留，往原边界外探索可找到新矿脉。
+支持读取第一至六版存档，保存时升级至第七版。旧区域保留，往原边界外探索可找到新矿脉。
 新建世界会替换所有星球进度。
 Windows 存档：%APPDATA%\Godot\app_userdata\Tidewake\tidewake_01.sav
 Mac 存档：~/Library/Application Support/Godot/app_userdata/Tidewake/tidewake_01.sav
 备份：同目录下的 tidewake_01.sav.bak
 音量：同目录下的 tidewake_mix.cfg
+语言：同目录下的 tidewake_language.cfg
+换机继续玩：退出游戏后单独复制存档和备份。仅拉取 Git 仓库不会同步个人进度。
 notices 目录包含原创声音来源、Godot 与字体的许可及第三方声明。
 
 

@@ -1,6 +1,20 @@
 # 潮汐信标 / Tidewake
 
-原创 2D 像素探索沙盒，项目暂名。单人离线试玩版，基于 **0.2.0 双星回声** 新增序章「来自长夏的回声」、生物群落、深层探索、第三颗星球澜汐星、武器工坊与宝箱。
+原创 2D 像素探索沙盒，单人离线试玩版。当前的五颗核心星球是霁潮星、弦霜星、澜汐星、铸衡星和铭咒星。后续围绕这五种环境深化探索、战斗、建造与装备。
+
+换机接手：[开发步骤](#换机开发) · [项目记录与当前进度](PROJECT_CHATLOG.md) · [长期规则](AGENTS.md)。
+
+**快速试玩**：`build/Tidewake-Biomes.app` 保留任务流程；`build/Tidewake-Trial.app` 预置每颗星球的三处设施已完成。两者均使用临时进度。从霁潮星按 `M`，`4` 直达铸衡星、`5` 直达铭咒星（`Tab` 依次换星），`M` 关闭地图。新星球地图中 `1`–`3` 可直达设施，`K` 直达星核。先按 `E` 同步，再按 `E` 开战，战胜后靠近金色箱子按 `E` 领取。正式版修复信标后在登陆艇按 `E` 选目的地。
+
+| 星球 | 任务与地形 | 星核首领 / 半血变化 |
+| --- | --- | --- |
+| 霁潮星 | 雨林与矿道，修复信标、解码三舱 | 熔潮守望者：冲锋 → 展甲散射 |
+| 弦霜星 | 低重力冰原，校准三座音叉 | 霜冠巡礼者：冰柱 → 橙金旋转光束 |
+| 澜汐星 | 潜水管理氧气，恢复三座海底站 | 沉盐吞潮者：吸水 → 珊红裂颚双刃 |
+| 铸衡星 / Kilnaxis | 1.18 g，天轨、检修廊和涡轮井。供电站位于 X +14、−58、+82，第三处沿东坡下到 26 米。每站按 E 后守住金弧 5 秒，电栅泛红时跳过。撞锤车与巡弋机掉感应线圈。 | 铸天重锤：避开压锤、起跳越过地波 → 展开青蓝双轨，跳低网、贴地过高网。电浆池会耗能。 |
+| 铭咒星 / Vellora | 0.67 g，乘青色气流登浮殿。先解 X +13 晨印，再按本局地图提示解西侧暮印与东侧夜印。东侧分两段上升。符蛾与抄经像掉星纹残片。 | 缄月司书：瞬移并记录三次站位，避开紫印 → 金绿羽翼展开，进入交替出现的绿色保护圈。咒墨池会弹飞角色。 |
+
+Fly from the lander after repairing the beacon. Defend each Kilnaxis relay for five seconds. Ride the Vellora updrafts and follow the rune order on the map. Link each core, press E again to fight and open each boss chest manually. In the temporary Trial build, use M → 4 or 5 → K → E twice.
 
 **熔潮试炼**：正式模式中，修复霁潮星信标、解码三座地下信号舱，在 X 0、深度 371 米同步星核后，再按 E 挑战熔潮守望者。避开冲刺线，半血后甲壳展开，改为交替发射五枚和六枚扇形弹幕。远离平台或死亡可回来重试。击败后跟随金色标记，靠近守望者宝箱按 E 开启，获得一把未拥有的组合枪及材料。开箱后，四把组合枪才可在工坊制作或从未开启的深层遗物箱获得。此前开出组合枪的奖励改为额外 5 潮晶；旧档已有枪可继续用。镜头震动默认关闭，Esc 可以重新开启。
 
@@ -32,7 +46,11 @@ Open `Tidewake-Mining.app` to try the phase pick without touching your save. Pre
 
 Open `Tidewake-Arsenal.app` for a temporary run with crafting supplies. Press `E` at the cache, `Enter` to equip, `G` to craft, `Q` to cycle guns, `2` to draw, and hold left click to fire. Use `M` then `Z` to see unopened caches on the local map.
 
-九把枪共用武器库。旧 v6 存档保留原有七把枪的解锁状态；新增两把在通过熔潮试炼后可从工坊制作或深层遗物箱获得。
+14 把枪共用武器库。工坊点击左右翻页，或用滚轮、方向键连续选择。旧 v6 的 7 把或 9 把枪按原编号保留。新星球的普通宝箱只会抽取当地基础枪，或用本地材料制作：跳弧铳最多再跳两名可见敌人，迟咒笔在落点延时 0.42 秒爆炸。
+
+守望者箱开启组合武器权限。重锤机匣再解锁巡弋电网（追踪 + 连锁），缄月秘匣再解锁隔界铭文（穿墙 + 符爆）。三箱齐备后可制作雷篆共鸣（连锁 + 符爆）。新星球可先去，先开本地箱会保留图纸；后开本地箱则优先奖励对应组合成枪。跨星组合只可制作。
+
+The Warden chest enables hybrids. The Hammer vault adds Hunt Circuit (homing + chain), and the Moon reliquary adds Veil Script (phase + delayed blast). Open all three to craft Storm Script (chain + blast).
 
 Veil Dart homes through rock and hits one foe. Orbit Ray locks onto a visible enemy on each pulse and stops at walls. Rift Lance pierces walls and enemies in a straight line.
 
@@ -61,13 +79,16 @@ In `Tidewake-Biomes.app`, press `M` for the map, `Z` or scroll to zoom, click to
 每颗星球 4096 × 432 格，横向是原来的 8 倍，面积是原来的 24 倍。地下有五层群落，越往下敌人越强。前 15 米维持初始采掘速度，天然地层与矿石到 350 米时耗时为浅层的 3.7 倍。初始镐仍可挖通所有普通矿层。
 
 - 新世界首个信号舱右侧约 6 米有铁矿。`B` 制作强化镐（6 铁、3 铜，2×2、1.65 倍采速），再用强化镐、6 钴、4 钛制作相位镐（3×3、2.65 倍采速）。制作后自动选中最大范围；旧存档按已有镐解锁，之后记住选中的范围。砍树、拆背景墙、直接瞄准灯具和金属等设施仍是单格。除铜、潮晶外，铁、银、钴、钛依次在更深处出现，矿带有交叠。
-- 全星图底部圆环标出星核，位于 X 0、深度 371 米。霁潮星的熔潮内海有岩浆和熔心石，弦霜星的液氮深渊有液氮和霜髓晶。岩浆灼伤，液氮还会减速、消耗能量。靠近中央平台按 `E` 同步，每颗星可领取一次 6 份特有矿物，并永久减半本星核液伤害。
-- 存档 v6：保存武器库、当前枪、怪物材料和各星球宝箱状态。兼容 v5 三星档和 v4 双星档，已探索星球只在空地补箱，不改地形和背景墙。读取 v1–v3 时将原地貌、建筑、背景墙与角色平移到新星球中央，打开旧边界。旧区域不重新布矿，请在原边界以外或更深处寻找新矿藏。
+- 全星图底部圆环标出星核，位于 X 0、深度 371 米。霁潮星的熔潮内海有岩浆和熔心石，弦霜星的液氮深渊有液氮和霜髓晶。岩浆灼伤，液氮还会减速、消耗能量。靠近中央平台按 `E` 同步，每颗星可领取一次 6 份当地矿物，并永久减半本星核液伤害。
+- 存档 v7：兼容 v6 的 27 个物品栏与两版武器库。保存武器库、当前枪、怪物材料和各星球宝箱状态。兼容 v5 三星档和 v4 双星档，已探索星球只在空地补箱，不改地形和背景墙。读取 v1–v3 时将原地貌、建筑、背景墙与角色平移到新星球中央，打开旧边界。旧区域不重新布矿，请在原边界以外或更深处寻找新矿藏。
 
 | 星球 | 地表 | 地下 | 天空 |
 | --- | --- | --- | --- |
 | 霁潮星 · 2 级 | 绯叶谷、碧潮林、紫雾丘 | 回音矿层、荧根窟、深蓝断层 | 云上庭、琥珀浮礁 |
 | 弦霜星 · 5 级 | 弦雪原、镜冰谷、紫晶脊 | 棱镜洞、冰裂渊、盐霜廊 | 浮冰阶、极光尖岛 |
+| 澜汐星 · 4 级 | 晴环礁及水下的珊瑚浅滩、巨藻林、暮蓝深沟 | 烟囱洞群 | — |
+| 铸衡星 · 6 级 | 铆钉原、铸造城、线圈荒原 | 输电廊、涡轮井 | 天轨桁架 |
+| 铭咒星 · 7 级 | 刻文台地、幻花谷、碑林 | 重书岩窟、静默墓室 | 浮空回廊 |
 
 每处群落的等级在母星等级 ±1 之间，着陆区低一级。等级影响当地敌人的生命与接触伤害。地表坡度、树种、地下洞形、矿脉密度和浮岛形状由所在群落决定。同一种子和生成版本可重建同一分布。原有星球保留旧地貌；尚未访问的星球按新规则生成。
 
@@ -96,12 +117,40 @@ For a fresh, temporary playthrough open `Tidewake-Prologue.app`. `Tidewake.app` 
 - `notices/`：引擎与字体许可、音频来源，发布时一起保留。
 - `PROJECT_CHATLOG.md`：项目需求、阶段成果和后续开发上下文，便于在其他机器继续工作。
 
-## 开发
+## 换机开发
+
+新机器安装 Git 和 **Godot 4.6.3 标准版**。首次拉取：
+
+```sh
+git clone --branch main https://github.com/Optimus922/spacebound.git
+cd spacebound
+git status -sb
+git log -3 --oneline
+```
+
+已有副本时先在仓库根目录检查 `git status -sb`。本地修改先另存或提交，工作区干净后用 `git switch main`、`git pull --ff-only origin main` 更新。开发助手从仓库根目录读取 `AGENTS.md`、`PROJECT_CHATLOG.md` 和本文件。Godot 项目管理器导入 **`game/project.godot`**，主场景是 `game/main.tscn`。
+
+PNG、音频、字体和中英翻译随仓库提供，首次导入会重建 `game/.godot/`。仅开发和测试无需复制旧机器的 `build/`、`.cache/`，也无需安装 Python 或导出模板。以下命令从仓库根目录运行，假设 `godot` 在 PATH 上；macOS 可将 `godot` 替换成 `/Applications/Godot.app/Contents/MacOS/Godot`，PowerShell 可替换成 `& $godot`（见下节）。
+
+```sh
+godot --headless --path game --import --quiet
+godot --headless --path game --fixed-fps 60 --script res://tests/smoke.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/frontier.gd
+```
+
+先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看两组测试是否全过。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。改动枪械或旧存档后再跑 `arsenal.gd`；改动首领或掉落后再跑 `trial.gd`。
+
+**个人游戏进度单独迁移**：Git 只同步工程。若想接着玩，先退出游戏，备份目标机器已有存档，再将原机 `tidewake_01.sav` 和已有的 `.sav.bak` 复制到新机对应目录。语言和音量偏好可另带 `tidewake_language.cfg`、`tidewake_mix.cfg`。只继续开发可跳过。
+
+- macOS：`~/Library/Application Support/Godot/app_userdata/Tidewake/`
+- Windows：`%APPDATA%\Godot\app_userdata\Tidewake\`
+
+## 开发与导出
 
 用 Godot 导入 `game/project.godot`，按 F6 或 F5 运行主场景。也可在项目根目录用 PowerShell：
 
 ```powershell
-$godot = 'H:\download\Chrome\Godot_v4.6.3-stable_win64.exe\Godot_v4.6.3-stable_win64_console.exe'
+$godot = 'C:\Tools\Godot\Godot_v4.6.3-stable_win64_console.exe' # 换成当前机器上的实际路径
 & $godot --headless --path game --import
 & $godot --path game -- --prologue
 & $godot --path game -- --prologue --lang=en
@@ -112,6 +161,7 @@ $godot = 'H:\download\Chrome\Godot_v4.6.3-stable_win64.exe\Godot_v4.6.3-stable_w
 & $godot --headless --path game --fixed-fps 60 --script res://tests/mining.gd
 & $godot --path game -- --arsenal
 & $godot --headless --path game --fixed-fps 60 --script res://tests/arsenal.gd
+& $godot --headless --path game --fixed-fps 60 --script res://tests/frontier.gd
 & $godot --path game -- --ocean
 & $godot --headless --path game --fixed-fps 60 --script res://tests/ocean.gd
 & $godot --headless --path game --fixed-fps 60 --script res://tests/biomes.gd
@@ -142,7 +192,7 @@ ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1280:720:flags=neighbor -pix_fmt y
 
 生成声音：安装 NumPy（本机 2.5.5），确保支持 `libvorbis` 的 `ffmpeg` 在 PATH 上，再执行 `python tools/soundtrack.py`。完成后重新导入 Godot 工程。此操作会覆盖同名声音。仅玩游戏或编辑 GDScript 时无需执行。
 
-导出：`powershell -NoProfile -File tools/package.ps1`。本机缓存位于 `.cache/templates/`。迁移机器时，从与编辑器完全匹配的官方模板包中提取 `templates/windows_release_x86_64.exe` 和 `templates/windows_debug_x86_64.exe` 到 `.cache/templates/`，或将预设中的两个自定义模板路径清空并安装官方模板。
+Windows 导出：从匹配 Godot 4.6.3 的官方模板包中提取 `templates/windows_release_x86_64.exe` 和 `templates/windows_debug_x86_64.exe` 到仓库的 `.cache/templates/`，在 PowerShell 中指定上面的 `$godot`，再执行 `powershell -NoProfile -File tools/package.ps1 -Godot $godot`。macOS 安装匹配的导出模板后执行 `python3 tools/package_macos.py`；非默认安装路径可通过 `GODOT` 环境变量指定。成品均放在 `build/`。
 
 ## 结构
 
@@ -150,12 +200,13 @@ ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1280:720:flags=neighbor -pix_fmt y
 | --- | --- |
 | `biomes.gd` / `tools/biomes.py` | 地表、地下、天空的种子分区、群落等级和专属像素图生成 |
 | `planet.gd` / `ground.gd` | 确定性地貌、双层地块、矿脉、星核和任务房间；在角色周围按行合并碰撞 |
-| `pilot.gd` / `foe.gd` | Godot 角色物理、移动、喷射、两类敌人 |
+| `pilot.gd` / `foe.gd` | 角色物理、移动、喷射、游泳、各星生物及熔潮守望者 |
+| `sentinel.gd` / `apex.gd` | 弦霜星与澜汐星、铸衡星与铭咒星的 Boss 攻击和预警 |
 | `actions.gd` / `inventory.gd` | 采集、建造、拆除、枪械、道具、配方及材料结算 |
 | `view.gd` / `darkness.gdshader` | 分层视差、角色帧、昼夜、动态灯光、粒子 |
 | `hud.gd` / `tuner.gd` | 界面、地图、航图、音叉出题与复奏、音量设置 |
 | `prologue.gd` / `field_guide.gd` | 开场演出、矿石引导、制作与首个信标回信 |
-| `game.gd` / `save.gd` | 主循环、航行、单槽三星存档、版本迁移和备份 |
+| `game.gd` / `save.gd` | 主循环、航行、单槽五星存档、版本迁移和备份 |
 | `sound.gd` / `default_bus_layout.tres` | 分轨混音、方位与衰减、天气和洞穴环境、星球主题切换、限幅 |
 
 ## 资产记录
@@ -176,18 +227,4 @@ ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1280:720:flags=neighbor -pix_fmt y
 2d13900c20b57a01c00eea13b1f050a96a3392d1db7fbf2b1b6b8aee59ca7859  fusion-pixel-font-12px-monospaced-ttf-v2026.11.10.zip
 ```
 
-
-其他星球的星核 Boss：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段转为旋转光束，颜色从青白改成橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。它是侧身游动的深海裂颚巨兽：第一阶段张口吸水牵引，第二阶段张开上下颚，用两道水压刃交替扑咬，颜色从碧绿改成珊红。两者击败后都掉落独立 Boss 宝箱，宝箱位置按各星球分别保存，冰箱给霜髓晶，沉盐箱给电鳗囊。
-
-Other core bosses: the Rime Crown uses timed ice columns, then becomes a rotating beam after its shell changes from cyan-white to amber. The Brine Maw is a side-swimming splitjaw predator: it inhales water in phase one, then snaps two pressure blades across the arena in phase two. Each boss drops a persistent local chest with planet-specific materials.
-
-**三颗星球的最终 Boss**：弦霜星完成三座音叉并同步星核后，挑战霜冠巡礼者。第一阶段用间歇冰柱封锁站位，第二阶段改为旋转光束，颜色从青白切到橙金。澜汐星接通三座海底站并同步星核后，挑战沉盐吞潮者。它改为侧身游动的裂颚巨兽，第一阶段张口吸水，第二阶段张开上下颚并交替发射两道水压刃，颜色从碧绿切到珊红。两颗星球的 Boss 都会在击败后掉落本星独立宝箱，靠近按 `E` 开箱领取。
-
-The Rime Crown uses timed ice columns, then a rotating beam after its shell changes from cyan-white to amber. The Brine Maw pulls the player into a shrinking vortex, then leaves moving gaps in a coral-red pressure ring. Each boss drops a persistent local chest.
-
-## 后续里程碑
-
-1. 试玩反馈：核对两星音量平衡、长期聆听感受、低重力手感与音叉难度。当前只有一个活动存档，新世界会替换全部星球进度。
-2. 基地与航行：登陆艇内部、可放置工作站和仓储。
-3. 内容扩展：更多生物行为、遗迹事件、装备分支、生态与任务线。
-4. 商业化准备：核查最终名称和资产许可、键位自定义、手柄、多语言、存档迁移、性能与兼容性测试、外部试玩、发行构建和商店材料。当前没有上传、签名或接入 Steam 服务。
+新星球的像素图源在 `tools/frontier.py` 和 `tools/arsenal.py`；动态机关、符阵和攻击预警由 `view.gd`、`apex.gd` 绘制。铸衡星和铭咒星目前分别沿用本作《玻璃轨道》和《潜蓝洋流》。
