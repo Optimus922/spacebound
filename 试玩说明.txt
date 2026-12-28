@@ -30,8 +30,13 @@ Press L in the field to switch languages. Use B to craft a pick and Z on the map
 
 Windows 构建：解压整个文件夹后，选择一种方式开始：
 Tidewake.exe   正常探索。首次从霁潮星绯叶谷开始，再次启动自动读档。
+Biomes.cmd     五星勘探。保留设施任务，按 M 打开地图，Tab 切换星球。
+Trial.cmd      首领试炼。设施已完成，按 M 打开地图，K 到星核，再按两次 E 同步并挑战。
 Voyage.cmd     快速试航。已修复信标、装备喷射背包，在艇旁按 E 再按回车即可启航。
-               试航不读写正式存档或音量偏好，退出后进度清空。
+三个 .cmd 入口均使用临时进度，不读写正式存档，退出后清空试玩进度。
+Windows: extract the whole folder. Tidewake.exe uses your campaign save. For a temporary run,
+use Biomes.cmd for exploration, Trial.cmd for bosses with all sites complete, or Voyage.cmd
+to start at the lander with the beacon repaired. These demos leave your campaign save untouched.
 
 第一段航程
 1. 白色登陆艇右侧是降落点。选择 1，靠近脚下的橙色铜矿，按住左键采掘。

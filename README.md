@@ -108,7 +108,8 @@ For a fresh, temporary playthrough open `Tidewake-Prologue.app`. `Tidewake.app` 
 
 修复霁潮星信标后，在登陆艇旁按 `E` 再按回车，前往重力为 0.48 g 的弦霜星。用 `M` 找到三座音叉，靠近按 `E`，待“回传频谱”出现后用 `1` 至 `4` 或鼠标复奏。数字和灯光足以在静音时完成。全部校准后，离子枪每发耗能从 7 降至 4，返航后依然有效。
 
-- `build/Tidewake/Tidewake.exe`：Windows x86_64 导出路径；现有 0.2.0 包早于本次深层探索更新。
+- `build/Tidewake/Tidewake.exe`：Windows x86_64 五星版，使用正式存档。解压完整的 `build/Tidewake-0.2.0-win64.zip` 后，可从同目录的三个启动脚本进入临时试玩。
+- `Biomes.cmd` 保留五星设施任务，`Trial.cmd` 预先完成设施任务，方便挑战星核首领。地图快捷键与上方「快速试玩」相同。
 - `build/Tidewake/Voyage.cmd`：试航模式，已修复信标、装备背包并在艇旁出生，不读取或覆盖正式存档和音量。构建目录和压缩包由打包脚本在本地生成。
 - `试玩说明.txt`：按键、任务、备份路径与操作提示。
 - `preview/`：Godot 截图与演示。`Glass-Orbit.mp4` 使用游戏实际混音和脚本输入，预置共振芯和天气时间；`Tidewake-Gameplay.mp4` 是第一阶段的无声录像。图集部分场景预置时间、物资和位置。
