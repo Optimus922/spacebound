@@ -14,6 +14,11 @@ const Tuner = preload("res://scripts/tuner.gd")
 const Sentinel = preload("res://scripts/sentinel.gd")
 const Prologue = preload("res://scripts/prologue.gd")
 const FieldGuide = preload("res://scripts/field_guide.gd")
+const Cabin = preload("res://scripts/cabin.gd")
+const Deck = preload("res://scripts/deck.gd")
+var deck := Deck.new(self)
+var cabin := Cabin.new()
+var cabin_demo := OS.has_feature("cabin_demo")
 const LANGUAGE_FILE = "user://tidewake_language.cfg"
 var intro := Prologue.new()
 var guide := FieldGuide.new()
@@ -87,6 +92,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--voyage":
 			demo = true
+		if arg=="--cabin":
+			cabin_demo = true
 		if arg == "--biomes":
 			biome_demo = true
 		if arg == "--mining":
@@ -107,7 +114,7 @@ func _ready() -> void:
 			prologue_demo = true
 		if arg.begins_with("--lang="):
 			language = arg.trim_prefix("--lang=")
-	biome_demo = biome_demo or ocean_demo or arsenal_demo or mining_demo or gear_demo or trial_demo
+	biome_demo = biome_demo or ocean_demo or arsenal_demo or mining_demo or gear_demo or trial_demo or cabin_demo
 	isolated = isolated or capture != "" or demo or prologue_demo or biome_demo
 	var cfg := ConfigFile.new()
 	if language.is_empty() and not isolated and cfg.load(LANGUAGE_FILE)==OK:
@@ -174,6 +181,14 @@ func _ready() -> void:
 			pilot.position = Planet.center(p)-Vector2(42,8)
 			break
 		note(tr("ARM_DEMO"),8)
+	if cabin_demo:
+		cabin.inside = true
+		cabin.slots[4] = Cabin.GARDEN
+		cabin.stock[Cabin.SOFA] = 1
+		cabin.stock[Cabin.GALLERY] = 1
+		for id in Cabin.CARGO:
+			bag.counts[id] += 24
+		toast_time = 0
 	sound = Sound.new()
 	add_child(sound)
 	sound.bind(self)
@@ -208,6 +223,8 @@ func cycle_language() -> void:
 
 func _bind_world() -> void:
 	charging = -1
+	deck.street = false
+	deck.place_post(planet)
 	if trial_demo:
 		planet.opened.fill(true)
 	pilot.gear = bag.gear
@@ -294,6 +311,8 @@ func survey_land(tile: Vector2i) -> void:
 	show_menu("")
 
 func _arrive() -> void:
+	cabin.inside = false
+	deck.walk_to = -1
 	visited[planet.kind] = planet
 	planet = visited[destination]
 	visited.erase(destination)
@@ -373,6 +392,8 @@ func finish(exit_code := 0) -> void:
 	get_tree().quit(exit_code)
 
 func new_world() -> void:
+	var previous_cabin := cabin
+	cabin = Cabin.new()
 	var previous_worlds := visited
 	visited = {}
 	var previous := [planet,bag,pilot.position,pilot.hp,pilot.energy,repaired,elapsed,slot,storage.blocked]
@@ -397,6 +418,7 @@ func new_world() -> void:
 		intro_pending = old_pending
 		guide = old_guide
 		visited = previous_worlds
+		cabin = previous_cabin
 		planet = previous[0]
 		bag = previous[1]
 		pilot.position = previous[2]
@@ -448,6 +470,10 @@ func home() -> void:
 	note(tr("HOME"))
 
 func show_menu(id: String) -> void:
+	if menu=="hold" and deck.dirty:
+		deck.dirty = false
+		save_game()
+	deck.walk_to = -1
 	if id not in ["flight","tune","complete","resonance","intro"] and menu not in ["flight","intro"]:
 		sound.play("switch",Vector2.INF,-15)
 	menu = id
@@ -492,6 +518,13 @@ func fullscreen() -> void:
 
 func nearby() -> Dictionary:
 	var pos := pilot.position
+	if repaired and pos.distance_to(deck.post)<33:
+		return {"type":"crew","text":tr(Cabin.CREW[planet.kind] if cabin.crew[planet.kind]!=2 else Deck.TOWNS[planet.kind]),"at":deck.post-Vector2(0,93)}
+	var story_id := deck.story_site(planet)
+	if story_id>=0 and planet.opened[story_id]:
+		var site_pos := Planet.center(planet.vaults[story_id])-Vector2(0,8)
+		if (planet.ocean and planet.shelter(pilot.core())==story_id and absf(pos.x-site_pos.x)<65) or (planet.frost and pos.distance_to(site_pos)<53):
+			return {"type":"story","text":tr("STORY_ARCHIVE" if planet.ocean else "STORY_FORK"),"at":site_pos-Vector2(0,112)}
 	var heart := Planet.center(Planet.HEART)-Vector2(0,8)
 	if not planet.attuned and pos.distance_to(heart)<68:
 		return {"type":"heart","text":tr("HEART_LINK"),"at":heart-Vector2(0,162)}
@@ -521,7 +554,7 @@ func nearby() -> Dictionary:
 		return {"type":"beacon","text":tr("READ") if repaired else tr("FIX"),
 			"at":Planet.BEACON-Vector2(0,110)}
 	if pos.distance_to(Planet.LANDER) < 58:
-		return {"type":"ship","text":tr("REFUEL"),"at":Planet.LANDER-Vector2(0,104)}
+		return {"type":"ship","text":tr("CAB_PORT"),"at":Planet.LANDER-Vector2(0,104)}
 	for point: Vector2i in planet.caches:
 		var at := Planet.center(point)-Vector2(0,8)
 		if pos.distance_squared_to(at)>52*52 or planet.caches[point].opened:
@@ -544,6 +577,8 @@ func interact() -> void:
 		note(tr("NO_OBJECT"))
 		return
 	match target.type:
+		"story": deck.panel("story")
+		"crew": deck.talk()
 		"prize":
 			var at := prize_floor()
 			planet.prize = Vector2i.ZERO
@@ -734,6 +769,10 @@ func _input(event: InputEvent) -> void:
 			hud.slide()
 		hud.queue_redraw()
 	if event is InputEventMouseButton:
+		if menu in Deck.PANELS or (menu=="" and (cabin.inside or deck.street)):
+			if event.pressed:
+				deck.click(event.button_index,pointer)
+			return
 		if menu == "intro":
 			if event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 				intro.click(self,pointer)
@@ -763,15 +802,25 @@ func _input(event: InputEvent) -> void:
 		fullscreen()
 	elif menu == "intro":
 		intro.input(self,key)
-	elif key == KEY_L and menu in ["","pause","bag","arsenal","gear","loot"]:
+	elif key == KEY_L and (menu in Deck.PANELS or menu in ["","pause","bag","arsenal","gear","loot","map","orbit"]):
 		cycle_language()
+	elif key==KEY_N and menu=="" and deck.street:
+		deck.toggle_town()
+	elif key==KEY_N and menu=="orbit" and cabin.inside:
+		show_menu("")
+	elif key==KEY_N and menu in ["","orbit"]:
+		deck.board()
+	elif key==KEY_ESCAPE:
+		show_menu("pause" if menu in ["","reset","save_error","audio"] else "")
+	elif menu in Deck.PANELS or ((cabin.inside or deck.street) and menu==""):
+		deck.input(key,event.shift_pressed)
 	elif key == KEY_H and menu in ["","pause"]:
 		guide.toggle(self)
-	elif key == KEY_ESCAPE:
-		show_menu("pause" if menu in ["","reset","save_error","audio"] else "")
+	elif key==KEY_J and menu=="map":
+		hud.toggle_story()
 	elif key == KEY_K and menu == "map" and biome_demo:
 		survey_land(Planet.HEART)
-	elif menu=="map" and biome_demo and (planet.ocean or planet.frontier) and key>=KEY_1 and key<=KEY_3:
+	elif menu=="map" and biome_demo and (planet.ocean or planet.frontier or cabin_demo) and key>=KEY_1 and key<=KEY_3:
 		survey_land(planet.vaults[key-KEY_1])
 	elif key in [KEY_TAB,KEY_4,KEY_5] and menu == "map" and biome_demo:
 		var id := (planet.kind+1)%Planet.TITLES.size() if key==KEY_TAB else Planet.FORGE if key==KEY_4 else Planet.ARCANE
@@ -833,12 +882,26 @@ func _physics_process(dt: float) -> void:
 		tune.tick(self,dt)
 	if menu != "":
 		return
+	if cabin.inside or deck.street:
+		var walk := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))
+		walk -= float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
+		deck.clock += dt
+		if deck.street:
+			deck.town_step(dt,walk)
+		else:
+			deck.step(dt,walk)
+		cabin.advance(dt)
+		save_timer += dt
+		if save_timer>30 and not storage.blocked:
+			save_game()
+		return
 	if respawn_time > 0:
 		respawn_time -= dt
 		if respawn_time <= 0:
 			home()
 		return
 	elapsed += dt
+	cabin.advance(dt)
 	var axis := float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT))
 	axis -= float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
 	var jump := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)

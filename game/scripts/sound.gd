@@ -3,7 +3,7 @@ extends Node
 const Planet = preload("res://scripts/planet.gd")
 const BUSES = [&"Score", &"Weather", &"Foley"]
 const SETTINGS = "user://tidewake_mix.cfg"
-const THEMES = ["red_canopy", "glass_orbit", "blue_current"]
+const THEMES = ["red_canopy", "glass_orbit", "blue_current", "windowlight"]
 const AMBIENCE = ["leaves", "polar", "rain", "sleet", "depth", "surf"]
 const MOTORS = ["jet", "drill"]
 const MATERIALS = ["soil", "rock", "wood", "metal", "glass", "snow"]
@@ -132,6 +132,15 @@ func _mix(id: String, target: float, dt: float, speed: float) -> void:
 		player.volume_db = linear_to_db(maxf(amp,.00001))
 
 func tick(dt: float) -> void:
+	var aboard: bool = g.cabin.inside and g.menu not in ["intro","flight"]
+	_mix("windowlight",(.43 if g.focused else .05) if aboard else 0.0,dt,1.9)
+	if aboard:
+		for id in loops:
+			if id!="windowlight":
+				_mix(id,0,dt,4.0)
+		storm_player.stop()
+		flash = 0.0
+		return
 	if g.menu=="intro":
 		var level := .5 if g.focused and not g.intro.paused else .065
 		_mix("red_canopy",level,dt,2.5)

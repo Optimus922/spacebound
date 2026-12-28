@@ -2,7 +2,8 @@ extends RefCounted
 
 const Planet = preload("res://scripts/planet.gd")
 const Inventory = preload("res://scripts/inventory.gd")
-const VERSION = 7
+const Cabin = preload("res://scripts/cabin.gd")
+const VERSION = 8
 const MAIN = "user://tidewake_01.sav"
 var file := MAIN
 var recovered := false
@@ -28,7 +29,9 @@ func read() -> Dictionary:
 	return {}
 
 func valid(state) -> bool:
-	if not state is Dictionary or state.get("version") not in [1,2,3,4,5,6,VERSION]:
+	if not state is Dictionary or state.get("version") not in [1,2,3,4,5,6,7,VERSION]:
+		return false
+	if state.version>=8 and not Cabin.valid(state.get("cabin")):
 		return false
 	for key in ["intro_pending","guide_enabled","guide_moved"]:
 		if state.has(key) and not state[key] is bool:
@@ -59,6 +62,8 @@ func valid(state) -> bool:
 	for key in types:
 		if typeof(state.get(key)) != types[key]:
 			return false
+	if state.version>=8 and state.cabin.inside and (state.hp<=0 or state.pos.distance_to(Planet.LANDER)>=58):
+		return false
 	var slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
 	if state.version>=6:
 		var sizes := [Inventory.GUNS.size()] if state.version>=7 else [7,9]
@@ -183,6 +188,9 @@ func _restore_world(state: Dictionary, world_id: int, version: int) -> Planet:
 
 func restore(game, state: Dictionary) -> void:
 	var version: int = state.get("version",1)
+	game.cabin = Cabin.new()
+	if version>=8:
+		game.cabin.restore(state.cabin)
 	var id: int = state.world_id if version>=5 else int(version>=2 and state.get("frost",false))
 	game.planet = _restore_world(state,id,version)
 	game.visited.clear()
@@ -250,6 +258,7 @@ func commit(game) -> bool:
 	for id in game.visited:
 		visited[id] = _snapshot(game.visited[id])
 	state.merge({"version":VERSION,"world_id":game.planet.kind,"oxygen":game.pilot.oxygen,
+		"cabin":game.cabin.snapshot(),
 		"intro_pending":game.intro_pending,"guide_enabled":game.guide.enabled,"guide_moved":game.guide.moved,
 		"pick_width":game.bag.pick_width,"gear":{"owned":game.bag.gear.owned,"worn":game.bag.gear.worn},
 		"visited":visited,"counts":game.bag.counts,"weapons":game.bag.weapons,"equipped":game.bag.equipped,

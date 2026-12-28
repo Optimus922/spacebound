@@ -92,7 +92,7 @@ func run() -> void:
 	for stream in g.sound.cues.values():
 		if stream == null or stream.get_length()<=0:
 			expect(false,"Short audio failed to decode")
-	expect(g.sound.cues.size()==53 and g.sound.loops.size()==11,"Sound bank complete")
+	expect(g.sound.cues.size()==53 and g.sound.loops.size()==12,"Sound bank complete")
 	expect(g.sound.loops.red_canopy.playing and not g.sound.loops.glass_orbit.playing,"Forest score")
 	g.elapsed = 32
 	await frames(15)

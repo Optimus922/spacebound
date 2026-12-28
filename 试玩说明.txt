@@ -1,10 +1,34 @@
 潮汐信标  /  TIDEWAKE
-五星探索 · 机械与法术  |  单人离线  |  简体中文 / English
+五星探索 · 登陆艇家园  |  单人离线  |  简体中文 / English
+
+登陆艇家园 / Cabin
+1. Windows 打开 Cabin.cmd，从屋顶照片前开始。附带建造材料，退出后清空。正式进度请开 Tidewake.exe。
+2. 舱内 A / D 走动，E 使用设施，鼠标点设施可走过去使用。走到家具或空位前按 C 布置，右端舱门可扩建两次。
+3. 仓库上下选物品，左取右存，按住 Shift 操作整组。温室用一枚焰果种出三枚，活动 60 秒成熟。
+4. E 查看照片，左右选择多出的星，回车确认。舱内 J 查日志，M 选航线，N 离船。地面 M 打开地图后按 J 定位主线。
+5. 在弦霜星用 1 号音叉，在澜汐星用深海档案馆。完成设施后再按 E 读线索。家园试玩的地面地图按 1 / 3 可直达这两处。
+6. 长按 R 回到着陆点，向左走到登陆艇旁按 N 登船。修好信标后，到附近摊位按 E 交易或完成委托，再选邀请登船。
+7. 交易时按 V 进街区，调查两个地点可获得舷窗纪念旗。N 返回地面。船员登船后，在舱内按 P 对话。
+Start Cabin.cmd for a temporary run with building supplies. Tidewake.exe uses your campaign save.
+Walk with A/D and use E or click a station. C furnishes a bay. Extend the hull at the right end.
+In storage use up/down to choose an item, left to take and right to store. Hold Shift for a stack.
+Plant one emberfruit and harvest three after 60 seconds of play. J opens the log aboard. M plots a flight.
+Compare the two photos. Use the arrows and Enter to mark a star. Follow the clues to Chimefrost and Thalune.
+In the field use M then J to track the story. The Cabin demo allows M then 1 at Chimefrost or 3 at Thalune.
+Press E again after tuning the fork or powering the archive. Hold R to recall and press N by the lander to board.
+After beacon repair press E at the stall. Trade, help a resident and invite them aboard. V enters town from the stall.
+Visit both landmarks for a pennant. N exits the town or cabin. Press P aboard to speak to crew.
 
 Mac：Tidewake.app 继续正式进度。Tidewake-Prologue.app 从序章开始。
 Tidewake-Biomes.app 直接试玩深层探索。Tidewake-Ocean.app 从澜汐星码头开始。
 Tidewake-Mining.app 自带相位镐，开局即可试用 3×3 采掘。
 Tidewake-Arsenal.app 从遗迹开始，自带足够制作所有武器的原料。除 Tidewake.app 外均为临时进度。
+
+五星导航 / Navigation
+在登陆艇按 E 查看各星进度。选中已到访星球可查看下一目标和坐标。金色“宝箱待领”表示还需亲自开箱。
+按 M 打开地图，按 T 或点击“定位目标”查看金色方框，再按 T 看自己。按 L 切换语言。
+Press E at the lander to check all five worlds. Select a visited world for coordinates. A gold chest status means the reward is waiting.
+Open the map with M. Press T to focus the gold brackets and T again to find yourself. Press L to switch languages.
 
 机械与法术 / Kilnaxis and Vellora
 1. Tidewake-Biomes.app 保留任务；Tidewake-Trial.app 直接完成设施任务。按 M 打开地图，4 去铸衡星，5 去铭咒星，Tab 轮换五颗星球。M 收起地图，或按 1、2、3 到当地设施。
@@ -33,7 +57,8 @@ Tidewake.exe   正常探索。首次从霁潮星绯叶谷开始，再次启动�
 Biomes.cmd     五星勘探。保留设施任务，按 M 打开地图，Tab 切换星球。
 Trial.cmd      首领试炼。设施已完成，按 M 打开地图，K 到星核，再按两次 E 同步并挑战。
 Voyage.cmd     快速试航。已修复信标、装备喷射背包，在艇旁按 E 再按回车即可启航。
-三个 .cmd 入口均使用临时进度，不读写正式存档，退出后清空试玩进度。
+Cabin.cmd      登陆艇家园。自带物资和温室，从第一章照片调查开始。
+四个 .cmd 入口均使用临时进度，不读写正式存档，退出后清空试玩进度。
 Windows: extract the whole folder. Tidewake.exe uses your campaign save. For a temporary run,
 use Biomes.cmd for exploration, Trial.cmd for bosses with all sites complete, or Voyage.cmd
 to start at the lander with the beacon repaired. These demos leave your campaign save untouched.

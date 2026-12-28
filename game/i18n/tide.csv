@@ -173,7 +173,26 @@ ROUTE_OFF,航线离线，请先修复霁潮星信标,Repair the Breaktide beacon
 LOOT,透镜 +1   铜矿 +4   潮晶 +3   急救包 +1,Lens +1   Copper +4   Tide crystal +3   Medkit +1
 TRY,频率偏离，正在重播,Out of tune. Listen again.
 REWARD,音叉已校准   /   潮晶 +5   急救包 +1,Tuned   /   Tide crystal +5   Medkit +1
-ORBIT,登陆艇    /    三星航图,LANDER    /    STAR CHART
+ORBIT,登陆艇    /    五星航图,LANDER    /    FIVE-WORLD CHART
+NAV_TOTAL,已领首领宝箱  {count} / {total},Boss chests claimed  {count} / {total}
+NAV_NEW,未到访,Unvisited
+NAV_FIRST,首次着陆后打开地图，按 T 定位目标。,On arrival open the map and press T to locate your objective.
+NAV_SITES,设施 {count}/3,Sites {count}/3
+NAV_LEVEL,{level} 级,Lv. {level}
+NAV_GRAVITY,{gravity} g,{gravity} g
+NAV_BOSS,可挑战首领,Boss ready
+NAV_FIGHT,战斗中,In combat
+NAV_CHEST,宝箱待领,Chest waiting
+NAV_CLAIMED,宝箱已领,Chest claimed
+NAV_DONE,已领取{chest}，可返回登陆艇选择航线。,{chest} claimed. Return to the lander to choose a route.
+NAV_LANDER,返回登陆艇,Return to lander
+NAV_POD,解码 {number} 号信号舱,Decode pod {number}
+NAV_RELAY,防守 {number} 号供电站,Defend relay {number}
+NAV_BATTLE,击败{boss},Defeat {boss}
+NAV_DEPTH,{goal}   /   X {x}   /   深度 {depth} 米,{goal}   /   X {x}   /   Depth {depth} m
+NAV_HEIGHT,{goal}   /   X {x}   /   高度 {height} 米,{goal}   /   X {x}   /   Height {height} m
+NAV_FOCUS,[T] 定位目标,[T] Find target
+NAV_BACK,[T] 回到自身,[T] Find me
 BIOME_A,赤杉林  /  1.00 g,Red forest  /  1.00 g
 BIOME_B,晶雪原  /  0.48 g,Ice fields  /  0.48 g
 HERE,当前轨道,Current orbit
@@ -196,7 +215,7 @@ BACK,返回,Back
 TUNED_ALL,星海和弦,In harmony
 ALL_PODS,回声已归航,Echoes home
 COIL,谐振线圈已接入，离子枪每发消耗降至 4。,Resonance coil fitted. Ion shots now cost 4 EN.
-READY_B,三处信号已同步，登陆艇可通往弦霜星。,All pods synced. The route to Chimefrost is open.
+READY_B,三舱已同步，前往星核继续试炼。,All pods synced. Continue at the core.
 ERROR_SAVE,无法保存,Save failed
 RESET_WARNING,所有星球和背包进度将被覆盖。,This replaces all planets and your pack.
 QUIT_WARNING,退出将丢失尚未保存的进度。,You will lose unsaved progress.
@@ -496,3 +515,176 @@ PRINT_PRIMER,开启以下宝箱 · 金色为尚未取得,Open these chests. Gold
 PRINT_WAIT,收集图纸,Find blueprints
 GRID_PRINT,获得机铸图纸,Grid blueprint
 RUNE_PRINT,获得符印图纸,Rune blueprint
+CAB_ENTER,[N] 进入船舱,[N] Board
+CAB_LEAVE,[N] 返回地面,[N] Go outside
+CAB_SHIP,登陆艇家园  /  {name},Home  /  {name}
+CAB_DEMO,临时试玩  /  登陆艇家园,Cabin demo  /  Temporary
+CAB_PLAY,A / D 走动    E 使用    C 布置    M 航图    N 离船,A / D Walk    E Use    C Furnish    M Chart    N Leave
+CAB_TALK,[P] 船员 {n},[P] Crew {n}
+CAB_SONG,舷窗灯火  /  WINDOWLIGHT,WINDOWLIGHT
+CAB_EMPTY,空位,Empty bay
+CAB_HELM,驾驶台,Navigation
+CAB_LOCKER,共享仓库,Cargo hold
+CAB_PHOTO,屋顶照片,Roof photo
+CAB_HATCH,返回地面,Go outside
+CAB_EXTEND,扩建船舱,Extend cabin
+CAB_FERN,赤杉盆栽,Cedar fern
+CAB_SOFA,绒面沙发,Velvet sofa
+CAB_BENCH,武器工作台,Weapon bench
+CAB_CLINIC,医疗舱,Med bay
+CAB_GARDEN,焰果温室,Fruit garden
+CAB_GALLERY,首领陈列柜,Trophy case
+CAB_LANTERN,落地灯,Floor lamp
+CAB_BOOKS,航海书架,Log shelf
+CAB_PROJECTOR,长夏星图仪,Summer projector
+CAB_FIT,舱内布置  /  第 {n} 格,Furnish  /  Bay {n}
+CAB_FIXED,这里是固定设施。走到家具或空位旁按 C。,Fixed station. Press C by furniture or an empty bay.
+CAB_DETAILS,当前摆放  /  {name},In place  /  {name}
+CAB_REMOVE,收起当前家具,Pack furniture
+CAB_UNPACK,摆放  /  库存 {n},Place  /  {n} stored
+CAB_MAKE,制作并摆放,Build and place
+CAB_PLACED,摆放完成，替换的家具已收好。,Furnished. Replaced items go into storage.
+CAB_PACKED,已收起，可免费重新摆放。,Packed. Place it again for free.
+CAB_SAME,已摆放,Already placed
+CAB_FIND,完成照片调查后获得,Finish the photo investigation
+CAB_MOVED,请先收起星图仪,Pack the projector first
+CAB_FULL,船舱已完全展开,Cabin fully extended
+CAB_TIER,舱段 {n} / 3   ·   新增四个布置位,Section {n} / 3   ·   Add four bays
+CAB_EXPANDED,新舱段已接通，向右走走看。,New section online. Walk to the right.
+CAB_BUILD,接通新舱段,Connect section
+CAB_PRICE,{name}  {have} / {need},{name}  {have} / {need}
+CAB_SELECT,上下选择   回车确认   Esc 返回,Up / down to select    Enter to confirm    Esc to return
+CAB_HOLD_ITEM,背包  {n},Pack  {n}
+CAB_HOLD_CARGO,仓库  {n},Hold  {n}
+CAB_TAKE,取出 1,Take 1
+CAB_STORE,存入 1,Store 1
+CAB_ALL_TAKE,全部取出,Take all
+CAB_ALL_STORE,全部存入,Store all
+CAB_HOLD_HELP,上下选物品   左取右存   按住 Shift 转移整组   Esc 返回,Up / down select    Left take    Right store    Shift all    Esc back
+CAB_WAIT,焰果还有 {n} 秒成熟。,Fruit ripens in {n} s.
+CAB_SOW,种下 1 枚焰果,Plant 1 emberfruit
+CAB_GROW,已种下焰果，探索或在船上走动 60 秒后收获。,Planted. Spend 60 s exploring or aboard to harvest.
+CAB_REAP,采摘 3 枚焰果,Harvest 3 emberfruit
+CAB_REST,靠窗坐了一会儿。体力和能量已恢复。,A quiet moment by the window. Health and energy restored.
+CAB_FIRST_AID,消耗 1 枚焰果，制成 2 个急救包。,Used one emberfruit to make two medkits.
+CAB_TROPHIES,已领首领宝箱  {n} / 5,Boss chests claimed  {n} / 5
+CAB_NO_TROPHY,等待开箱,Unclaimed
+CAB_HOME,返回船舱,Back to cabin
+CAB_LIGHT,切换船舱照明,Toggle cabin lights
+CAB_WALK,[E] {name},[E] {name}
+CAB_IDLE,[C] 布置家具,[C] Furnish
+CAB_GUIDE,[J] 航行日志,[J] Ship log
+CAB_MORE,新增舱段需从右端舱门接通。,Extend the cabin at the far right.
+CAB_FIELD,[N] 登船,[N] Board
+CAB_SITE,{planet}  /  {name},{planet}  /  {name}
+CAB_NONE,还没有船员。到登陆艇右侧的摊位接委托吧。,No crew yet. Visit the stall right of the lander.
+CAB_CRAFT_HINT,收起和替换会保留原家具。,Packing or replacing keeps your old furniture.
+CAB_NOTE_FERN,绯叶谷的嫩芽在舷窗边舒展开来。,New leaves reach for the light.
+CAB_NOTE_SOFA,坐下休息，恢复生命和能量。,Rest to restore health and energy.
+CAB_NOTE_BENCH,制作、切换和查看武器。,Craft and equip weapons.
+CAB_NOTE_CLINIC,用一枚焰果制作两个急救包。,Turn one emberfruit into two medkits.
+CAB_NOTE_GARDEN,种一收三。所有温室共用一批焰果。,Grow three from one. Gardens share a crop.
+CAB_NOTE_GALLERY,开启各星首领宝箱，点亮五件藏品。,Claim boss chests to light five trophies.
+CAB_NOTE_LANTERN,切换舱内的暖色照明。,Switch the cabin lights on or off.
+CAB_NOTE_BOOKS,翻阅航行日志和船员名册。,Read the log and crew roster.
+CAB_NOTE_PROJECTOR,重放长夏号留下的航迹。,Replay the trail of the Long Summer.
+CAB_NOTE_PACK,把这件家具收回库存。,Return this piece to storage.
+CREW_CANOPY,绯栖木匠  ·  栗枝,Bough carpenter  /  Pip
+CREW_FROST,弦冠调音师  ·  凇,Crown tuner  /  Rill
+CREW_TIDE,澜游医师  ·  泠,Drifter medic  /  Mere
+CREW_SMITH,熔甲技师  ·  砧,Shell mechanic  /  Anvil
+CREW_QUILL,浮殿抄写员  ·  夕墨,Sky scribe  /  Vesper
+CREW_JOB_0,风把育苗屋的顶掀走了。能匀我几根赤杉木吗？,The gale took the nursery roof. Got any red cedar?
+CREW_JOB_1,我们用潮晶留住声音。想听听今冬的第一场雪吗？,We save sounds in crystals. Want to hear the first snow?
+CREW_JOB_2,下潜的孩子们怕冷，我想给他们煮一锅焰果汤。,The young divers are cold. I'll make emberfruit soup.
+CREW_JOB_3,升降机又卡住了。有铁矿我就能打出新齿轮。,Our lift jammed again. I can cut a new gear from iron.
+CREW_JOB_4,碑文只在月光下显现。银粉能让它留到天亮。,Silver dust keeps the moonlit script visible until dawn.
+CREW_TALE_0,你带来的种子发芽了。留个窗边的位置给它吧。,The seed I brought has sprouted. Save it a window seat.
+CREW_TALE_1,第五个音结束后，还有人在很远的地方应了一声。,After the fifth note someone answered far away.
+CREW_TALE_2,第七医疗舱那种缝合线，我只在深海档案里见过。,I saw those Med Bay Seven sutures in the deep archives.
+CREW_TALE_3,你看见过双轨熄灯吗？那是守夜人互道平安。,When both rails go dark the night crews are saying hello.
+CREW_TALE_4,船名会褪色，航迹却能撒满一整片天空。,A ship's name may fade. Its wake writes across the sky.
+CREW_THANKS,有你帮忙，今天能早点收工。下一站带上我吗？,That saves me a day. Could I come along on your next trip?
+CREW_HELP,交付委托,Fill request
+CREW_RECRUIT,邀请登船,Invite aboard
+CREW_JOINED,已加入船员,Aboard
+CREW_SHOP,交换物资,Trade
+CREW_COST,交付 {item} × {n},Give {item} × {n}
+CREW_REWARD,获得 {item} × {n},Receive {item} × {n}
+CREW_WELCOME,{name} 已登船。在舱内按 P 交谈。,{name} joined. Press P aboard to talk.
+CREW_HINT,上下选择   回车确认   Esc 返回,Up / down select    Enter confirm    Esc back
+CREW_NEXT,下一位 [P],Next [P]
+CREW_END,结束交谈,Goodbye
+CREW_LOG,船员名册  /  {n} 人,Crew roster  /  {n} aboard
+CREW_WAIT,驻地,At outpost
+CREW_FREE,可邀请,Available
+CREW_POST,{name} 的摊位,{name} stall
+STORY_TITLE,第一章  /  照片里多了一颗星,I   /   One More Star
+STORY_LOCK,修复霁潮星信标，把屋顶照片发给姐姐。,Repair the Breaktide beacon to send the rooftop photo.
+STORY_0,船舱收到了回信。到屋顶照片前按 E。,Mail aboard. Press E at the rooftop photo.
+STORY_1,前往弦霜星，校准 1 号音叉后再按 E。,Tune fork 1 on Chimefrost. Press E there again.
+STORY_2,前往澜汐星，接通深海档案馆后再按 E。,Power the Abyss Archive on Thalune. Press E there again.
+STORY_3,返回任意星球的船舱，在照片前按 E 对照航迹。,Return to the photo aboard your ship and compare the trail.
+STORY_4,长夏号仍在航行。按 C 在舱内摆放长夏星图仪。,The ship is moving. Press C to place the Summer projector.
+STORY_FORK,解析照片回波,Read the photo echo
+STORY_ARCHIVE,调取长夏号航迹,Retrieve the ship's trail
+STORY_LOG,航行日志,Ship log
+STORY_ORIGINAL,地球  /  发出的照片,Earth  /  Sent
+STORY_RETURN,第七医疗舱  /  回传的照片,Med Bay Seven  /  Received
+STORY_LINE_0,姐姐把照片发回来了。屋顶上方，怎么多了一颗星？,She sent the picture back. Was that star always there?
+STORY_LINE_1,音叉响了三声。那颗星在回应，信号来自深海档案馆。,Three pulses. The star answered through the Abyss Archive.
+STORY_LINE_2,这组坐标每年都在变。档案末尾有姐姐的签名。,The coordinates change each year. My sister signed the log.
+STORY_LINE_3,把十七年的记录叠到照片上，光点连成了一道航迹。,Seventeen years of light trace a course across our sky.
+STORY_LINE_4,「给你留了靠窗的位置。跟着这道光走，别跟丢啦。」,“I saved you a window seat. Follow the light. Stay close.”
+STORY_SIGN,长夏号   /   第七医疗舱   /   2471,LONG SUMMER   /   MED BAY 07   /   2471
+STORY_CHECK,标记多出的星 [Enter],Mark the extra star [Enter]
+STORY_LEFT,上一个,Prev
+STORY_RIGHT,下一个,Next
+STORY_GUESS,左右键选择回传照片中的光点，或直接点击。,Select a star in the reply with the arrows or click it.
+STORY_WRONG,原图上也有这颗星。再对照一下。,That star is in both photos. Look again.
+STORY_FINISH,记录航迹，领取星图仪,Save trail and take projector
+STORY_TRACE,记录信号,Log signal
+STORY_EXIT,关闭,Close
+STORY_HINT,[J] 航行日志,[J] Ship log
+STORY_BOARD,进入船舱 [N],Board [N]
+STORY_GUIDE,[J] 查看下一条线索,[J] Check the next clue
+STORY_DEMO,临时试玩  /  地图按 1 到音叉，按 3 到档案馆,Demo  /  On map use 1 for fork or 3 for archive
+STORY_LOG_HELP,登陆艇旁按 N 登船。摊位在登陆艇右边。,Press N at the lander. The stall is to its right.
+STORY_NAV,[J] 主线,[J] Story
+STORY_FOCUS,[J] 星球任务,[J] Sites
+TOWN_ENTER,[V] 走进{name},[V] Visit {name}
+TOWN_LEAVE,[V] 返回着陆点,[V] Back to landing
+TOWN_EXIT,[N] 离开街区,[N] Leave town
+TOWN_HINT,A / D 走动   E 交谈或调查   N 返回着陆点,A / D Walk    E Talk or inspect    N Back to landing
+TOWN_GIFT,两处见闻已收录，船窗挂上了当地的纪念旗。,Both stories logged. A pennant now hangs by your window.
+TOWN_PROGRESS,当地见闻  {n} / 2,Local stories  {n} / 2
+TOWN_TRADE,集市,Market
+TOWN_RECORDED,已记录,Logged
+TOWN_0,赤叶里,Redleaf Row
+TOWN_1,听雪台,Snowbell Rise
+TOWN_2,珠灯港,Pearl Pier
+TOWN_3,余烬坊,Ember Ward
+TOWN_4,墨云阁,Cloudscript Court
+PLACE_00,风铃苗圃,Windbell nursery
+PLACE_01,树心邮局,Heartwood post
+PLACE_10,回音塔,Echo tower
+PLACE_11,听雪教室,Snow school
+PLACE_20,育潮药房,Reef dispensary
+PLACE_21,引水灯塔,Tide lantern
+PLACE_30,换班炉,Shift furnace
+PLACE_31,天轨站,Rail stop
+PLACE_40,晾墨庭,Ink courtyard
+PLACE_41,无字书楼,Blank library
+VOICE_00,每个离家的人都留下一株树苗。风一吹，铃声就像点名。,We plant a tree for each traveler. The wind calls the roll.
+VOICE_01,这封信漂了十七年。收件人只写了「屋顶上等我的人」。,Seventeen years in transit. Addressed to someone on a roof.
+VOICE_10,雪落在塔顶，塔把声音存进冰里。春天来时才听得见。,The tower saves falling snow in ice. We hear it in spring.
+VOICE_11,我们班有个听不见的孩子。她用四种颜色教大家唱歌。,One child here cannot hear. She taught us to sing in color.
+VOICE_20,这份药方来自长夏号。她在页边画了两个人坐在屋顶上。,A Long Summer recipe. Two figures sit on a roof in the margin.
+VOICE_21,潮落时把灯调暗，让刚出生的小鳗鱼能看清月亮。,At low tide we dim the lights so the eels can see the moon.
+VOICE_30,每次换班，最后走的人给下一班留一壶滚水。,The last worker leaves a hot kettle for the next shift.
+VOICE_31,十七年前有一列空车，满载着送往第七医疗舱的氧气。,A train left here carrying only oxygen for Med Bay Seven.
+VOICE_40,晾在绳子上的是昨天的梦。墨干之前，请别念出声。,Yesterday's dreams hang here. Read quietly until the ink dries.
+VOICE_41,书里没有字。把它对准星光，纸上就会出现回家的路。,No words. Hold the page to starlight to find the way home.
+CAB_PORT,补给与航图   [N] 登船,Refuel and navigate   [N] Board
+STORY_TUNED,弦霜星 1 号音叉已校准。在音叉旁按 E 解析回波。,Fork 1 is tuned. Press E there on Chimefrost to read the echo.
+STORY_POWERED,深海档案馆已通电。在澜汐星档案馆按 E 调取航迹。,Archive online. Press E there on Thalune to read the trail.

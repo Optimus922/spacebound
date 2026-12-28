@@ -4,6 +4,30 @@
 
 换机接手：[开发步骤](#换机开发) · [项目记录与当前进度](PROJECT_CHATLOG.md) · [长期规则](AGENTS.md)。
 
+## 登陆艇家园与第一章《照片里多了一颗星》
+
+Windows 从 `build/Tidewake/Cabin.cmd` 开始，或使用 Godot 参数 `-- --cabin`。这是独立的临时试玩，预置材料、温室和背包，退出后清空。正式档在任一星球的登陆艇旁按 `N` 进出，也能从 `E` 航图进入。修复信标后收到姐姐的回信，并开放五处集市。
+
+- 舱内用 A / D 走动、E 互动，或点击设施自动走过去。C 在当前可用位置布置或收起家具。地图和日志分别用 M 和 J，P 与船员交谈。L 切换语言。
+- 舱体初始有三个可布置位置，右端每次扩建增加四个。第一段用 8 合金板、4 舷窗、3 铁矿，第二段用 3 感应线圈、3 星纹残片、4 舷窗。收起或替换不会丢失家具，制作和委托从背包扣料。
+- 仓库上下选物品，左取右存，Shift 操作整组。所有温室共享一批焰果，种一枚，活动 60 秒后收三枚。收起全部温室会暂停生长。医疗舱可把一枚焰果制成两个急救包。武器工作台连接原工坊，陈列柜按各星实际开箱记录点亮。
+- 靠近摊位按 E，完成一次委托后可以邀请居民上船。交易界面按 V 到当地街区，走近两处建筑按 E 记录见闻，每处街区奖励一面舷窗纪念旗。N 退出街区，存档后重进从摊位旁继续。招募后仍可在终端交易。
+- 查看屋顶照片，选中多出的星。前往弦霜星 1 号音叉和澜汐星深海档案馆，完成对应设施后再按 E。旧档已完成的设施可直接调查。返回照片前查看结果。地面地图按 J 跟踪主线，T 切换视野。家园试玩中，弦霜星地图按 1，澜汐星地图按 3 可直达。
+
+Open `Cabin.cmd` to try the story with temporary supplies. Press E at the photo, use the arrows to compare stars and press Enter. Walk with A/D or click a station. C furnishes the current bay, J opens your log, M plots a course, N boards or leaves and P talks to crew. In the field use M then J to track the chapter. Help a resident at each stall, then invite them aboard. Press V at the stall to explore the district. Visit both landmarks for a pennant.
+
+![家园与照片调查，测试进度实机画面](preview/Cabin.png)
+
+![五处街区和居民委托，测试进度实机画面](preview/Districts.png)
+
+## 五星探索
+
+**五星导航**　Windows 打开 `build/Tidewake/Biomes.cmd` 进入临时勘探。在登陆艇按 `E`，可看各星的设施、星核、首领和宝箱进度，选中已到访的星球会显示下一步。按 `M` 打开地图，按 `T` 或点击「定位目标」查看金色方框，再按一次回到自己的位置。定位只移动视野。地图与航图内都能按 `L` 切换语言。
+
+Press E at the lander to check progress across all five worlds. Select a visited world for the next objective. Open the map with M and press T to focus the gold brackets. Press T again to find yourself. L changes the language in either view.
+
+![五星航图、目标和待领宝箱，测试进度下的中英文实机画面](preview/Routes.png)
+
 **快速试玩**：`build/Tidewake-Biomes.app` 保留任务流程；`build/Tidewake-Trial.app` 预置每颗星球的三处设施已完成。两者均使用临时进度。从霁潮星按 `M`，`4` 直达铸衡星、`5` 直达铭咒星（`Tab` 依次换星），`M` 关闭地图。新星球地图中 `1`–`3` 可直达设施，`K` 直达星核。先按 `E` 同步，再按 `E` 开战，战胜后靠近金色箱子按 `E` 领取。正式版修复信标后在登陆艇按 `E` 选目的地。
 
 | 星球 | 任务与地形 | 星核首领 / 半血变化 |
@@ -80,7 +104,7 @@ In `Tidewake-Biomes.app`, press `M` for the map, `Z` or scroll to zoom, click to
 
 - 新世界首个信号舱右侧约 6 米有铁矿。`B` 制作强化镐（6 铁、3 铜，2×2、1.65 倍采速），再用强化镐、6 钴、4 钛制作相位镐（3×3、2.65 倍采速）。制作后自动选中最大范围；旧存档按已有镐解锁，之后记住选中的范围。砍树、拆背景墙、直接瞄准灯具和金属等设施仍是单格。除铜、潮晶外，铁、银、钴、钛依次在更深处出现，矿带有交叠。
 - 全星图底部圆环标出星核，位于 X 0、深度 371 米。霁潮星的熔潮内海有岩浆和熔心石，弦霜星的液氮深渊有液氮和霜髓晶。岩浆灼伤，液氮还会减速、消耗能量。靠近中央平台按 `E` 同步，每颗星可领取一次 6 份当地矿物，并永久减半本星核液伤害。
-- 存档 v7：兼容 v6 的 27 个物品栏与两版武器库。保存武器库、当前枪、怪物材料和各星球宝箱状态。兼容 v5 三星档和 v4 双星档，已探索星球只在空地补箱，不改地形和背景墙。读取 v1–v3 时将原地貌、建筑、背景墙与角色平移到新星球中央，打开旧边界。旧区域不重新布矿，请在原边界以外或更深处寻找新矿藏。
+- 当前存档为 v8。v7 及更早版本获得初始船舱，保留原来的星球进度、背包和武器。v8 记录舱段、摆设、库存、仓库、作物、照明、船员、见闻、第一章和舱内位置。兼容 v6 的 27 个物品栏与两版武器库、v5 三星档和 v4 双星档，已探索星球只在空地补箱。读取 v1–v3 时将原地貌、建筑、背景墙与角色平移到新星球中央，打开旧边界。旧区域不重新布矿，请在原边界以外或更深处寻找新矿藏。
 
 | 星球 | 地表 | 地下 | 天空 |
 | --- | --- | --- | --- |
@@ -108,7 +132,7 @@ For a fresh, temporary playthrough open `Tidewake-Prologue.app`. `Tidewake.app` 
 
 修复霁潮星信标后，在登陆艇旁按 `E` 再按回车，前往重力为 0.48 g 的弦霜星。用 `M` 找到三座音叉，靠近按 `E`，待“回传频谱”出现后用 `1` 至 `4` 或鼠标复奏。数字和灯光足以在静音时完成。全部校准后，离子枪每发耗能从 7 降至 4，返航后依然有效。
 
-- `build/Tidewake/Tidewake.exe`：Windows x86_64 五星版，使用正式存档。解压完整的 `build/Tidewake-0.2.0-win64.zip` 后，可从同目录的三个启动脚本进入临时试玩。
+- `build/Tidewake/Tidewake.exe` 是 Windows x86_64 正式存档入口。解压完整的 `build/Tidewake-0.2.0-win64.zip` 后，可从四个启动脚本进入临时试玩，包括家园版 `Cabin.cmd`。
 - `Biomes.cmd` 保留五星设施任务，`Trial.cmd` 预先完成设施任务，方便挑战星核首领。地图快捷键与上方「快速试玩」相同。
 - `build/Tidewake/Voyage.cmd`：试航模式，已修复信标、装备背包并在艇旁出生，不读取或覆盖正式存档和音量。构建目录和压缩包由打包脚本在本地生成。
 - `试玩说明.txt`：按键、任务、备份路径与操作提示。
@@ -137,9 +161,10 @@ PNG、音频、字体和中英翻译随仓库提供，首次导入会重建 `gam
 godot --headless --path game --import --quiet
 godot --headless --path game --fixed-fps 60 --script res://tests/smoke.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/frontier.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/routes.gd
 ```
 
-先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看两组测试是否全过。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。改动枪械或旧存档后再跑 `arsenal.gd`；改动首领或掉落后再跑 `trial.gd`。
+先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看三组测试是否全过。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。`routes.gd` 验证航图与目标定位，去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出八张双语检查图。改动枪械或旧存档后再跑 `arsenal.gd`，改动首领或掉落后再跑 `trial.gd`。
 
 **个人游戏进度单独迁移**：Git 只同步工程。若想接着玩，先退出游戏，备份目标机器已有存档，再将原机 `tidewake_01.sav` 和已有的 `.sav.bak` 复制到新机对应目录。语言和音量偏好可另带 `tidewake_language.cfg`、`tidewake_mix.cfg`。只继续开发可跳过。
 
@@ -157,6 +182,8 @@ $godot = 'C:\Tools\Godot\Godot_v4.6.3-stable_win64_console.exe' # 换成当前�
 & $godot --path game -- --prologue --lang=en
 & $godot --headless --path game --fixed-fps 60 --script res://tests/prologue.gd
 & $godot --path game -- --isolated
+& $godot --path game -- --cabin
+& $godot --headless --path game --fixed-fps 60 --script res://tests/cabin.gd
 & $godot --path game -- --biomes
 & $godot --path game -- --mining
 & $godot --headless --path game --fixed-fps 60 --script res://tests/mining.gd
@@ -208,9 +235,12 @@ Windows 导出：从匹配 Godot 4.6.3 的官方模板包中提取 `templates/wi
 | `hud.gd` / `tuner.gd` | 界面、地图、航图、音叉出题与复奏、音量设置 |
 | `prologue.gd` / `field_guide.gd` | 开场演出、矿石引导、制作与首个信标回信 |
 | `game.gd` / `save.gd` | 主循环、航行、单槽五星存档、版本迁移和备份 |
+| `cabin.gd` / `deck.gd` | 船舱状态与校验、装修和交易、街区与船员、第一章交互和绘制 |
 | `sound.gd` / `default_bus_layout.tres` | 分轨混音、方位与衰减、天气和洞穴环境、星球主题切换、限幅 |
 
 ## 资产记录
+
+船舱和居民街区的原始像素绘制脚本为 `tools/cabin.py`。舱内主题曲《舷窗灯火 / Windowlight》由 `tools/cabin_audio.py` 调用项目合成工具生成。运行 `tests/cabin.gd` 时去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出双语检查图。
 
 角色、装备、地貌、界面像素图、建筑和敌人均由本项目脚本绘制，未提取或描摹参考游戏的贴图、代码、角色、地图或剧情。未使用 Unity 或外部生成式图像服务。
 

@@ -195,6 +195,8 @@ func mine(dt: float) -> void:
 		game.burst(Planet.center(point),_tint(id),10 if targets.size()==1 else 4,72)
 	for y: int in rows:
 		game.ground.refresh(y)
+	if rows.has(Planet.SEA):
+		game.deck.place_post(world)
 	game.sound.terrain("break",stroke_tile,game.beam_end)
 	game.view.shake = 1.3
 	if ores.size()==1:
@@ -246,6 +248,8 @@ func build(slot: int) -> void:
 			if rect.grow(30 if enemy.warden else 10).has_point(enemy.core()):
 				return
 	world.write(x,y,id)
+	if absi(x-Planet.HOME)<=4 and y>=Planet.SEA-5 and y<=Planet.SEA:
+		game.deck.place_post(world)
 	game.sound.terrain("lay",id,Planet.center(tile))
 	bag.counts[slot] -= 1
 	game.ground.refresh(y)

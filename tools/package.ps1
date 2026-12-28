@@ -24,7 +24,7 @@ Run-Godot --fixed-fps 60 --script res://tests/voyage.gd
 Run-Godot --export-release Windows $exe --quiet
 if (!(Test-Path -LiteralPath $exe)) { throw 'Missing game executable' }
 Copy-Item -LiteralPath (Join-Path $root '试玩说明.txt') -Destination $dist -Force
-foreach ($launcher in 'Voyage.cmd', 'Biomes.cmd', 'Trial.cmd') {
+foreach ($launcher in 'Voyage.cmd', 'Biomes.cmd', 'Trial.cmd', 'Cabin.cmd') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $launcher) -Destination $dist -Force
 }
 Copy-Item -LiteralPath (Join-Path $root 'notices') -Destination $dist -Recurse -Force

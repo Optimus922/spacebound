@@ -388,6 +388,8 @@ func _caches() -> void:
 				draw_line(marker,marker+Vector2(5*side,-5),c,2)
 
 func _stations() -> void:
+	if game.repaired and game.menu!="intro":
+		game.deck.outpost(self,game.deck.post-cam)
 	var ship := Planet.LANDER - cam
 	if game.menu != "intro" and ship.x > -80 and ship.x < 720 and ship.y > 0:
 		draw_texture(LANDER, ship - Vector2(68,88))

@@ -228,6 +228,7 @@ func run() -> void:
 		store.restore(g,state)
 		g._bind_world()
 		check(g.bag.arcane_print and g.planet.prize_claimed and not g.bag.forge_print,"Restore claimed print")
+		check(g.hud.objective(g.visited[Planet.FORGE]).tile==forge_prize and g.hud.objective(g.planet).tile==Planet.cell(Planet.LANDER),"Route to saved chest only on the unclaimed world")
 		travel(Planet.FORGE)
 		check(g.planet.prize==forge_prize and not g.boss_ready(),"Unopened prize survives travel and reload")
 		claim()

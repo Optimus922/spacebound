@@ -28,6 +28,7 @@ def main():
                              ("macOS Ocean", "Tidewake-Ocean.app"),
                              ("macOS Arsenal", "Tidewake-Arsenal.app"),
                              ("macOS Trial", "Tidewake-Trial.app"),
+                             ("macOS Cabin", "Tidewake-Cabin.app"),
                              ("macOS Gear", "Tidewake-Gear.app"),
                              ("macOS Mining", "Tidewake-Mining.app")):
             app = Path(stage)/name

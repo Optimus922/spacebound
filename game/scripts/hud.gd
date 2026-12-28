@@ -28,7 +28,7 @@ const MENU = ["PAUSE_PLAY","PAUSE_SAVE","PAUSE_FULLSCREEN","PAUSE_SHAKE","PAUSE_
 const GLOBES = [preload("res://art/estuary.png"),preload("res://art/saturn.png"),preload("res://art/thalune.png"),
 	preload("res://art/kilnaxis.png"),preload("res://art/vellora.png")]
 const NOTES = [Color("78e6ec"),Color("ffbc60"),Color("f394c7"),Color("bda4ff")]
-const DEPART = Rect2(232,264,176,32)
+const DEPART = Rect2(298,264,216,32)
 const REPLAY = Rect2(252,270,136,28)
 const BACK = Rect2(254,258,132,29)
 const WIDTH_BUTTON = Rect2(79,319,65,27)
@@ -37,6 +37,7 @@ const BAG = Rect2(557,318,32,31)
 const REGION = Rect2(485,10,144,40)
 const QUEST = Rect2(485,53,144,43)
 const CHART = Rect2(64,95,512,144)
+const LOCATE = Rect2(452,64,113,24)
 const ZOOM = Rect2(439,281,126,22)
 const MAP = Rect2(595,318,32,31)
 const MAKE = Rect2(420,265,141,29)
@@ -53,6 +54,9 @@ var dragging := -1
 var tip := ""
 var chart: ImageTexture
 var overview := false
+var tracking := false
+var tracking_story := false
+const STORY_NAV = Rect2(330,281,104,22)
 var chart_start := Vector2i.ZERO
 
 func bind(game) -> void:
@@ -70,6 +74,8 @@ func reset_focus() -> void:
 	elif g.menu=="loot":
 		choice = int(g.loot.weapon!=0 and not g.loot.salvaged)
 	elif g.menu == "map":
+		tracking = false
+		tracking_story = false
 		overview = g.biome_demo
 		_chart_focus(Planet.cell(pilot.position))
 	elif g.menu=="orbit":
@@ -250,6 +256,8 @@ func _radar() -> void:
 		else:
 			_marker(foe.core(),RED)
 	_marker(g.view.drone,TEAL,2,true)
+	if g.repaired:
+		_marker(g.deck.post-Vector2(0,16),TEAL,2,true)
 	if planet.prize!=Vector2i.ZERO:
 		_marker(g.prize_floor()-Vector2(0,16),GOLD,3)
 	for ally in get_tree().get_nodes_in_group("friendly_npc"):
@@ -418,7 +426,7 @@ func tag_box(s: String, at: Vector2) -> Rect2:
 	at.y = clampf(at.y,11,349)
 	var box := Rect2(roundf(at.x-width/2),at.y-9,width,19)
 	# Keep the entire work area clear, including the block beneath the crosshair.
-	if g.menu == "" and g.mouse_active and box.grow(40).has_point(g.pointer):
+	if g.menu == "" and not g.cabin.inside and not g.deck.street and g.mouse_active and box.grow(40).has_point(g.pointer):
 		box.position.y = 95 if g.pointer.y > 174 else 262
 	return box
 
@@ -731,11 +739,77 @@ func _draw_chart() -> void:
 			image.set_pixel(u,v,c)
 	chart = ImageTexture.create_from_image(image)
 
+class Objective:
+	var status: String
+	var action: String
+	var tile: Vector2i
+
+	func _init(label: String, task: String, at: Vector2i) -> void:
+		status = label
+		action = task
+		tile = at
+
+# Read only existing worlds. Browsing a route must never generate a destination.
+func objective(world: Planet) -> Objective:
+	if not g.repaired and world.kind==Planet.FOREST:
+		return Objective.new(tr("MAP_LOCKED"),tr("REPAIR"),Planet.cell(Planet.BEACON))
+	if world.prize_claimed:
+		return Objective.new(tr("NAV_CLAIMED"),tr("NAV_LANDER"),Planet.cell(Planet.LANDER))
+	if world.prize!=Vector2i.ZERO:
+		return Objective.new(tr("NAV_CHEST"),tr("CHEST_OPEN").format({"chest":tr(world.trial.chest)}),world.prize)
+	var i := world.next_rune() if world.arcane else world.opened.find(false)
+	if world==planet and g.charging>=0:
+		i = g.charging
+	if i>=0:
+		var task: String
+		match world.kind:
+			Planet.OCEAN: task = tr("RESTORE_SITE").format({"site":tr(Planet.SITES[i])})
+			Planet.ARCANE: task = tr("RUNE_ON").format({"rune":tr(Planet.RUNES[i])})
+			Planet.ICE: task = tr("FORK").format({"number":i+1})
+			Planet.FORGE: task = tr("NAV_RELAY").format({"number":i+1})
+			_: task = tr("NAV_POD").format({"number":i+1})
+		return Objective.new(tr("NAV_SITES").format({"count":world.opened.count(true)}),task,world.vaults[i])
+	if not world.attuned:
+		return Objective.new(tr("TRIAL_GO"),tr("HEART_LINK"),Planet.HEART)
+	if world==planet and g.warden:
+		return Objective.new(tr("NAV_FIGHT"),tr("NAV_BATTLE").format({"boss":tr(world.trial.name)}),Planet.HEART)
+	return Objective.new(tr("NAV_BOSS"),tr(world.trial.call_key),Planet.HEART)
+
+func directions(goal: Objective) -> String:
+	var depth := goal.tile.y-Planet.SEA
+	return tr("NAV_HEIGHT" if depth<0 else "NAV_DEPTH").format({
+		"goal":goal.action,"x":goal.tile.x-Planet.HOME,"depth":depth,"height":-depth})
+
+func _map_objective() -> Objective:
+	if not tracking_story or not g.repaired:
+		return objective(planet)
+	var site: int = g.deck.story_site(planet)
+	if site<0:
+		return Objective.new("",tr("NAV_LANDER"),Planet.cell(Planet.LANDER))
+	var task: String = tr("STORY_ARCHIVE" if planet.ocean else "STORY_FORK")
+	if not planet.opened[site]:
+		task = tr("RESTORE_SITE").format({"site":tr(Planet.SITES[site])}) if planet.ocean else tr("FORK").format({"number":site+1})
+	return Objective.new("",task,planet.vaults[site])
+
+func toggle_story() -> void:
+	tracking_story = not tracking_story
+	tracking = false
+	_locate()
+
+func _locate() -> void:
+	tracking = not tracking
+	overview = false
+	_chart_focus(_map_objective().tile if tracking else Planet.cell(pilot.position))
+
 func _map() -> void:
 	_panel(tr("MAP_TITLE").format({"planet":planet.title()}))
-	text(tr("FORGE_LABEL") if planet.forge else tr("ARCANE_LABEL") if planet.arcane else tr("SEA_LABEL") if planet.ocean else "LYRA  02     0.48 g" if planet.frost else "ECHO  07     1.00 g",77,69,TEAL)
-	text(tr("PLANET_RANK").format({"level":planet.level}),320,69,GOLD,true)
-	text(tr("MAP_SEED").format({"seed":planet.world_seed}),416,69,GRAY)
+	text(tr("PLANET_RANK").format({"level":planet.level}),293,39,PAPER,true)
+	text(tr("NAV_GRAVITY").format({"gravity":"%.2f"%planet.gravity()}),378,39,TEAL,true)
+	text(tr("MAP_SEED").format({"seed":planet.world_seed}),480,39,GRAY,true)
+	var goal := _map_objective()
+	text(directions(goal),70,68,GOLD)
+	_button(STORY_NAV,tr("STORY_FOCUS" if tracking_story else "STORY_NAV"),tracking_story)
+	_button(LOCATE,tr("NAV_BACK" if tracking else "NAV_FOCUS"),tracking)
 	var origin := CHART.position
 	draw_texture(chart,origin)
 	var location := Planet.cell(pilot.position)
@@ -789,7 +863,20 @@ func _map() -> void:
 	if CHART.has_point(me):
 		draw_circle(me,5,TEAL,false,1)
 		draw_circle(me,2,PAPER)
-	var tile := chart_tile(g.pointer) if g.mouse_active and CHART.has_point(g.pointer) else location
+	var target := chart_point(goal.tile)
+	if CHART.has_point(target):
+		# Brackets leave the site number and player marker visible.
+		for dx in [-1,1]:
+			for dy in [-1,1]:
+				var corner := target+Vector2(dx,dy)*9
+				var points := PackedVector2Array([corner-Vector2(dx*4,0),corner,corner-Vector2(0,dy*4)])
+				draw_polyline(points,INK,3)
+				draw_polyline(points,GOLD,1)
+		if g.pointer.distance_to(target)<8:
+			tip = goal.action
+	var tile := goal.tile if tracking else location
+	if g.mouse_active and CHART.has_point(g.pointer):
+		tile = chart_tile(g.pointer)
 	var area := planet.biome(tile.x,tile.y)
 	var color: Color = Biomes.ACCENT[area.kind]
 	flat(Rect2(77,250,9,9),color,1)
@@ -801,13 +888,17 @@ func _map() -> void:
 	text(tr("ITEM_COPPER"),104,285)
 	icon(11,157,280)
 	text(tr("ITEM_CRYSTAL"),185,285)
-	text(tr("MAP_BASE"),276,285,GOLD)
-	text(tr("MAP_YOU"),366,285,TEAL)
+	text(tr("MAP_BASE"),265,285,GOLD)
+	draw_circle(Vector2(71,272),3,TEAL)
 	_button(ZOOM,tr("LOCAL_MAP" if overview else "FULL_MAP"))
 	var id := planet.at(tile.x,tile.y)
 	if Planet.mineral(id):
 		text(tr(Inventory.NAMES[Planet.DROPS[id]]),445,246,PAPER)
-	if g.biome_demo:
+	if tracking_story:
+		text(g.deck.clue(),320,305,GOLD,true)
+	elif g.cabin_demo and (planet.ocean or planet.frost):
+		text(tr("STORY_DEMO"),320,305,GOLD,true)
+	elif g.biome_demo:
 		text(tr("TRIAL_MAP" if g.trial_demo else "FRONTIER_SURVEY" if planet.frontier else "DIVE_SURVEY" if planet.ocean else "SURVEY_HINT"),320,305,GOLD,true)
 	else:
 		if planet.frontier:
@@ -853,12 +944,14 @@ func _stars(box: Rect2, speed: float) -> void:
 		draw_line(p,p+Vector2(minf(speed*.14+1,box.end.x-p.x),0),c)
 
 func _orbit_box(i: int) -> Rect2:
-	return Rect2(66+i*102,66,99,151)
+	return Rect2(66+i*102,66,99,145)
 
 func _orbit() -> void:
 	_panel(tr("ORBIT"))
-	_stars(Rect2(64,59,512,190),.8)
+	_stars(Rect2(64,59,512,199),.8)
 	var t: float = g.ticks*.035
+	var claimed := 0
+	var hint := tr("NAV_FIRST") if g.repaired else tr("ROUTE_OFF")
 	for i in GLOBES.size():
 		var box := _orbit_box(i)
 		var x := box.get_center().x
@@ -869,10 +962,24 @@ func _orbit() -> void:
 			frame(box,accent,Color("192b48"))
 		if selected or here:
 			text(tr("HERE" if here else "DESTINATION"),x,71,accent,true)
-		draw_texture_rect(GLOBES[i],Rect2(x-49,98+roundf(sin(t*.6+i)*3),98,60),false)
-		text(tr(Planet.TITLES[i]),x,166,accent,true)
-		text(tr("PLANET_RANK").format({"level":Biomes.LEVELS[i]}),x,188,GRAY,true)
-	text(tr(["BIOME_A","BIOME_B","BIOME_C","BIOME_D","BIOME_E"][g.destination]),320,229,PAPER,true)
+		draw_texture_rect(GLOBES[i],Rect2(x-49,88+roundf(sin(t*.6+i)*3),98,60),false)
+		text(tr(Planet.TITLES[i]),x,149,accent if selected or here else PAPER,true)
+		text(tr("NAV_LEVEL").format({"level":Biomes.LEVELS[i]}),x,166,GRAY,true)
+		var world: Planet = planet if here else g.visited.get(i)
+		var status := tr("NAV_NEW")
+		var color := GRAY
+		if world:
+			var goal := objective(world)
+			status = goal.status
+			claimed += int(world.prize_claimed)
+			color = TEAL if world.prize_claimed else GOLD if world.prize!=Vector2i.ZERO else PAPER
+			if selected and g.repaired:
+				hint = tr("NAV_DONE").format({"chest":tr(world.trial.chest)}) if world.prize_claimed else directions(goal)
+		text(status,x,187,color,true)
+	text(tr("NAV_TOTAL").format({"count":claimed,"total":GLOBES.size()}),453,39,TEAL,true)
+	text(tr(["BIOME_A","BIOME_B","BIOME_C","BIOME_D","BIOME_E"][g.destination]),320,215,PAPER,true)
+	text(hint,320,236,GOLD,true)
+	_button(g.Deck.BOARD,tr("CAB_HOME" if g.cabin.inside else "CAB_ENTER"))
 	_button(DEPART,tr(["FLY_A","FLY_B","FLY_C","FLY_D","FLY_E"][g.destination]) if g.repaired else tr("LOCK"),true,g.repaired)
 	text(tr("PLOT_ROUTE"),320,302,GRAY,true)
 
@@ -918,7 +1025,7 @@ func _tuner() -> void:
 
 func _audio() -> void:
 	_panel(tr("MIXER"))
-	text(tr(["SONG_A","SONG_B","SONG_C","SONG_D","SONG_E"][planet.kind]),320,76,GOLD,true)
+	text(tr("CAB_SONG" if g.cabin.inside else ["SONG_A","SONG_B","SONG_C","SONG_D","SONG_E"][planet.kind]),320,76,GOLD,true)
 	for i in 3:
 		var y := 126+42*i
 		var amount: int = g.sound.levels[i]
@@ -1004,6 +1111,9 @@ func key(k: int) -> void:
 		g.destination = posmod(g.destination+step,GLOBES.size())
 		if g.destination==planet.kind:
 			g.destination = posmod(g.destination+step,GLOBES.size())
+		return
+	if g.menu=="map" and k==KEY_T:
+		_locate()
 		return
 	if g.menu=="map" and k==KEY_Z:
 		_zoom()
@@ -1103,6 +1213,10 @@ func click(button: int) -> void:
 				_activate()
 		elif Rect2(254,248,132,27).has_point(p):
 			_activate()
+	elif g.menu=="map" and STORY_NAV.has_point(p):
+		toggle_story()
+	elif g.menu=="map" and LOCATE.has_point(p):
+		_locate()
 	elif g.menu=="map" and ZOOM.has_point(p):
 		_zoom()
 	elif g.menu=="map" and CHART.has_point(p):
@@ -1119,7 +1233,12 @@ func click(button: int) -> void:
 		if BACK.has_point(p):
 			_activate()
 	elif g.menu=="orbit":
-		if DEPART.has_point(p):
+		if g.Deck.BOARD.has_point(p):
+			if g.cabin.inside:
+				g.show_menu("")
+			else:
+				g.deck.board()
+		elif DEPART.has_point(p):
 			_activate()
 		else:
 			for i in GLOBES.size():
@@ -1182,7 +1301,7 @@ func _pointer() -> void:
 	var p: Vector2 = g.pointer
 	if not g.mouse_active:
 		return
-	if g.menu != "" or over_ui():
+	if g.menu != "" or g.cabin.inside or g.deck.street or over_ui():
 		draw_colored_polygon(PackedVector2Array([p,p+Vector2(0,14),p+Vector2(4,10),p+Vector2(11,9)]),INK)
 		draw_colored_polygon(PackedVector2Array([p+Vector2(1,2),p+Vector2(1,11),p+Vector2(4,8),p+Vector2(8,8)]),PAPER)
 	else:
@@ -1219,7 +1338,15 @@ func _draw() -> void:
 		g.intro.draw(self)
 		_pointer()
 		return
-	if g.menu == "":
+	if g.deck.street:
+		g.deck.draw_town(self)
+	elif g.cabin.inside and g.menu!="flight":
+		g.deck.draw(self)
+	if g.menu=="" and g.deck.street:
+		g.deck.town_controls(self)
+	elif g.menu == "" and g.cabin.inside:
+		g.deck.controls(self)
+	elif g.menu == "":
 		_life()
 		_panels()
 		if g.warden:
@@ -1257,9 +1384,13 @@ func _draw() -> void:
 			"orbit": _orbit()
 			"flight": _flight()
 			"tune": _tuner()
-			_: _modal()
+			_:
+				if g.menu in g.Deck.PANELS:
+					g.deck.draw_panel(self)
+				else:
+					_modal()
 	if g.toast_time > 0:
-		var toast_y := 341 if g.menu != "" else 275
+		var toast_y := 341 if g.menu != "" else 61 if g.cabin.inside or g.deck.street else 275
 		if g.mining_demo and g.menu=="" and g.toast==tr("MINE_DEMO"):
 			toast_y = 28
 		elif g.menu=="bag" and g.guide.enabled and not g.repaired and not planet.frost:
@@ -1287,6 +1418,7 @@ func _chart_focus(tile: Vector2i) -> void:
 	_draw_chart()
 
 func _zoom() -> void:
+	tracking = false
 	var tile := chart_tile(g.pointer) if g.mouse_active and CHART.has_point(g.pointer) else Planet.cell(pilot.position)
 	overview = not overview
 	_chart_focus(tile)

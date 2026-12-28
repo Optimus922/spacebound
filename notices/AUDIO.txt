@@ -13,7 +13,8 @@ effects()：离子枪、两类敌人的警戒/受击/倒下、雷声、晶裂、
 澜汐星新增音频均由 tools/ocean_audio.py 调用项目合成函数生成，不使用外部音源。
 blue_current.ogg  潜蓝洋流 / Blue Current  96 秒  长音、拨弦与左右声道回声。
 surf.ogg 海浪；splash.wav 入水；bubbles.wav 发光水母补氧。
-合计 11 个立体声 Ogg Vorbis 循环、50 个单声道 PCM WAV，采样率均为 32000 Hz。
+windowlight.ogg  舷窗灯火 / Windowlight  72 秒  登陆艇内部主题。tools/cabin_audio.py 用正弦振荡器、包络和立体声延迟合成簧音与柔和键声，无外部采样。
+合计 12 个立体声 Ogg Vorbis 循环、53 个单声道 PCM WAV，采样率均为 32000 Hz。
 
 制作工具：Python、NumPy、FFmpeg (libvorbis)。游戏运行时由 Godot 播放成品。
 本文件记录制作来源，不是对游戏、代码或音频的单独再许可。
