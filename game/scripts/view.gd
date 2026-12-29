@@ -212,6 +212,10 @@ func _sky() -> void:
 			draw_line(p, p + Vector2(2, wing), Color("514b81"))
 
 func _tile(x: int, y: int, id: int, p: Vector2, tint: Color) -> void:
+	if id>=Planet.PACKED_ICE:
+		tint *= Planet.BLOCK_COLORS[id-Planet.PACKED_ICE]*1.8
+		tint.a /= 1.8
+		id = Planet.ROCK
 	var k := posmod(x * 31 + y * 13 + x * y * 7 + x * x, 12)
 	draw_texture_rect_region(TILES, Rect2(p, Vector2(16,16)), Rect2(k*T,(id-1)*T,T,T),tint)
 
@@ -456,7 +460,7 @@ func _terrain() -> void:
 			if Planet.LIQUIDS.has(id):
 				_liquid(x,y,p)
 				continue
-			if id>=Planet.IRON:
+			if id>=Planet.IRON and id<=Planet.RIME:
 				draw_texture_rect_region(MINERALS,Rect2(p,Vector2(16,16)),Rect2(((x*7+y)%12)*16,(id-Planet.IRON)*16,16,16))
 				if id>=Planet.EMBER:
 					_glow(p+Vector2(8,8),23,Planet.ORE_COLORS[id-Planet.IRON],.31)
@@ -504,7 +508,7 @@ func _terrain() -> void:
 					draw_rect(Rect2(p,Vector2(16,2)),Color("ffdc9d"))
 				elif local and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
 					draw_texture_rect_region(LIPS,Rect2(p,Vector2(16,16)),Rect2((x*7%8)*16,(kind if kind<16 else 11 if planet.frost else 6)*16,16,16))
-				elif id == Planet.EARTH and planet.frost:
+				elif id == Planet.PACKED_ICE:
 					draw_texture_rect_region(RIME,Rect2(p,Vector2(16,16)),Rect2((x*7%12)*16,0,16,16))
 				elif id == Planet.EARTH and y <= planet.surface[x]+1:
 					draw_texture_rect_region(GRASS,Rect2(p.x,p.y-8,16,24),Rect2((x*7%16)*16,0,16,24))

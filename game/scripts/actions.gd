@@ -38,10 +38,14 @@ func hint(text: String) -> void:
 		last_note = text
 		note_delay = .85
 
+func cycle(step: int) -> void:
+	var slots := Inventory.SELECTABLE
+	select(slots[posmod(slots.find(game.slot)+step,slots.size())])
+
 func select(slot: int) -> void:
-	game.slot = posmod(slot, Inventory.NAMES.size())
+	game.slot = slot
 	game.sound.play("switch",Vector2.INF,-14)
-	if game.slot < Inventory.TILES.size() and Inventory.TILES[game.slot] > 0:
+	if Inventory.TILES.has(game.slot):
 		last_build = game.slot
 	reset_cut()
 	game.label_time = 1.65
@@ -78,8 +82,8 @@ func update(dt: float, left: bool, right: bool, tap: bool) -> void:
 			heal()
 	elif not reachable:
 		hint(tr("RANGE"))
-	elif right or (slot < Inventory.TILES.size() and Inventory.TILES[slot] > 0):
-		build(slot if slot < Inventory.TILES.size() and Inventory.TILES[slot] > 0 else last_build)
+	elif right or (Inventory.TILES.has(slot)):
+		build(slot if Inventory.TILES.has(slot) else last_build)
 	elif slot == 0:
 		mine(dt)
 
@@ -104,6 +108,8 @@ func _material(point: Vector2i) -> int:
 	return world.wall(point.x,point.y) if background else world.at(point.x,point.y)
 
 func _tint(id: int) -> Color:
+	if id>=Planet.PACKED_ICE:
+		return Planet.BLOCK_COLORS[id-Planet.PACKED_ICE]
 	return Planet.ORE_COLORS[id-Planet.IRON] if id>=Planet.IRON else Color(COLORS[id])
 
 func _preview(aim: Vector2) -> void:
@@ -135,7 +141,7 @@ func _preview(aim: Vector2) -> void:
 				continue
 			if Planet.LIQUIDS.has(material):
 				continue
-			if width>1 and material not in [Planet.EARTH,Planet.ROCK,Planet.BASALT] and not Planet.mineral(material):
+			if width>1 and not Planet.terrain(material) and not Planet.mineral(material):
 				continue
 			if world.protected(x,y):
 				continue
@@ -152,7 +158,9 @@ func _preview(aim: Vector2) -> void:
 	cutting_time = duration
 
 func mine(dt: float) -> void:
-	if bag.counts[Inventory.LIQUID_MODULE] > 0 and not background and _collect_liquid():
+	if not background and Planet.LIQUIDS.has(world.at(tile.x,tile.y)):
+		if bag.counts[Inventory.LIQUID_MODULE] > 0:
+			_collect_liquid()
 		return
 	if targets.is_empty():
 		var id := _material(tile)
@@ -175,18 +183,25 @@ func mine(dt: float) -> void:
 		fell(tree)
 		targets.clear()
 		return
+	var drops := {}
 	var ores := {}
 	var ore_count := 0
+	var removed := 0
 	var rows := {}
 	for point in targets:
 		var id := _material(point)
 		if Planet.LIQUIDS.has(id):
 			continue
 		var drop: int = Planet.DROPS[id]
+		if bag.counts[drop]>=game.Cabin.MAX_COUNT:
+			hint(tr("BAG_FULL"))
+			continue
 		bag.counts[drop] += 1
+		drops[drop] = drops.get(drop,0)+1
 		if Planet.mineral(id):
 			ores[drop] = ores.get(drop,0)+1
 			ore_count += 1
+		removed += 1
 		if background:
 			world.walls[point.y*Planet.W+point.x] = 0
 		else:
@@ -199,6 +214,9 @@ func mine(dt: float) -> void:
 			world.write(point.x,point.y,Planet.AIR)
 			rows[point.y] = true
 		game.burst(Planet.center(point),_tint(id),10 if targets.size()==1 else 4,72)
+	if removed==0:
+		targets.clear()
+		return
 	for y: int in rows:
 		game.ground.refresh(y)
 	if rows.has(Planet.SEA):
@@ -207,26 +225,30 @@ func mine(dt: float) -> void:
 	game.view.shake = 1.3
 	if ores.size()==1:
 		var item: int = ores.keys()[0]
-		game.note(tr("GET_ORE" if targets.size()==1 else "MINE_BATCH").format({
-			"item":tr(Inventory.NAMES[item]),"total":bag.counts[item],"blocks":targets.size(),"amount":ores[item]}))
+		game.note(tr("GET_ITEM" if removed==1 else "MINE_BATCH").format({
+			"item":tr(Inventory.NAMES[item]),"blocks":removed,"amount":drops[item]}))
 	elif ores.size()==2:
 		var items := ores.keys()
 		game.note(tr("MINE_PAIR").format({"first":tr(Inventory.NAMES[items[0]]),"a":ores[items[0]],
 			"second":tr(Inventory.NAMES[items[1]]),"b":ores[items[1]]}))
 	elif ores.size()>2:
-		game.note(tr("MINE_MIX").format({"blocks":targets.size(),"ores":ore_count}))
+		game.note(tr("MINE_MIX").format({"blocks":removed,"ores":ore_count}))
+	elif drops.size()==1:
+		var item: int = drops.keys()[0]
+		game.note(tr("GET_ITEM" if removed==1 else "MINE_BATCH").format({
+			"item":tr(Inventory.NAMES[item]),"blocks":removed,"amount":drops[item]}))
+	elif drops.size()>1:
+		game.note(tr("MINE_MATERIALS").format({"blocks":removed}))
 	targets.clear()
 
-func _collect_liquid() -> bool:
-	if not Planet.inside(tile.x,tile.y):
-		return false
+func _collect_liquid() -> void:
 	var liquid := world.liquid_at(tile.x,tile.y)
 	if liquid == Planet.AIR or world.liquid_amount[tile.y*world.cols+tile.x] < 255:
-		return false
+		return
 	var item: int = int(Planet.LIQUIDS[liquid].item)
 	if bag.counts[item] >= game.Cabin.MAX_COUNT:
 		hint(tr("BAG_FULL"))
-		return true
+		return
 	bag.counts[item] += 1
 	world.write(tile.x,tile.y,Planet.AIR)
 	progress = 0.0
@@ -235,10 +257,9 @@ func _collect_liquid() -> bool:
 	game.burst(Planet.center(tile),Planet.LIQUIDS[liquid].tint,10,54)
 	game.note(tr("GET_ITEM").format({"item":tr(Inventory.NAMES[item]),"amount":1}))
 	game.save_game()
-	return true
 
 func build(slot: int) -> void:
-	if slot>=Inventory.TILES.size():
+	if not Inventory.TILES.has(slot):
 		return
 	var x := tile.x
 	var y := tile.y
@@ -249,7 +270,7 @@ func build(slot: int) -> void:
 		return
 	var id: int = Inventory.TILES[slot]
 	if background:
-		if id in [Planet.LAMP,Planet.PAD]:
+		if Planet.mineral(id) or id in [Planet.LAMP,Planet.PAD]:
 			hint(tr("FOREGROUND"))
 			return
 		if world.wall(x,y) or world.solid(x,y):
@@ -260,7 +281,7 @@ func build(slot: int) -> void:
 		world.walls[y*Planet.W+x] = id
 		game.sound.terrain("lay",id,Planet.center(tile))
 		bag.counts[slot] -= 1
-		game.burst(Planet.center(tile),Color(COLORS[id]),4,36)
+		game.burst(Planet.center(tile),_tint(id),4,36)
 		cooldown = .1
 		return
 	if world.at(x,y) != Planet.AIR:
@@ -281,7 +302,7 @@ func build(slot: int) -> void:
 	game.sound.terrain("lay",id,Planet.center(tile))
 	bag.counts[slot] -= 1
 	game.ground.refresh(y)
-	game.burst(Planet.center(tile), Color(COLORS[id]), 5, 50)
+	game.burst(Planet.center(tile), _tint(id), 5, 50)
 	cooldown = .13
 
 func heal() -> void:

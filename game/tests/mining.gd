@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game = preload("res://scripts/game.gd")
 const Planet = preload("res://scripts/planet.gd")
+const Inventory = preload("res://scripts/inventory.gd")
 const Store = preload("res://scripts/save.gd")
 const HOME = Planet.HOME
 const SEA = Planet.SEA
@@ -169,7 +170,7 @@ func check_edges() -> void:
 	expect(g.work.targets==[target,target+Vector2i.ONE],"Ignore hazards, bedrock and fixtures")
 	var old := g.bag.counts.duplicate()
 	g.work.update(1,true,false,true)
-	expect(g.bag.counts[17]==old[17]+1 and g.bag.counts[3]==old[3]+1 and p.at(target.x-1,target.y)==Planet.LAMP and p.walls[b]==Planet.WOOD,"Filter payouts and keep wall")
+	expect(g.bag.counts[17]==old[17]+1 and g.bag.counts[Inventory.BASALT]==old[Inventory.BASALT]+1 and p.at(target.x-1,target.y)==Planet.LAMP and p.walls[b]==Planet.WOOD,"Filter payouts and keep wall")
 	g.work.background = true
 	g.work.update(1,true,false,true)
 	expect(p.walls[b]==0 and p.walls[b+1]==Planet.WOOD,"Background stays precise")

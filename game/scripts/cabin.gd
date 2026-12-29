@@ -13,7 +13,7 @@ const COSTS = {
 	GARDEN:{2:4,9:2,4:3}, GALLERY:{8:4,9:2}, LANTERN:{5:1,10:2}, BOOKS:{4:4,11:1}, PROJECTOR:{}
 }
 const EXPANSIONS = [{8:8,9:4,16:3},{27:3,28:3,9:4}]
-const CARGO = [2,3,4,5,6,7,8,9,10,11,14,15,16,17,18,19,20,21,24,25,26,27,28]
+const CARGO = [2,3,4,5,6,7,8,9,10,11,14,15,16,17,18,19,20,21,24,25,26,27,28,36,37,38,39,40]
 const MAX_COUNT = 10000000
 const HARVEST_TIME = 60.0
 const STEP = 72
@@ -162,7 +162,7 @@ static func valid(data) -> bool:
 			return false
 	if data.slots.size() not in [8,12,16] or data.stock.size()!=TITLES.size() or data.crew.size()!=CREW.size():
 		return false
-	if data.cargo.size() not in [Inventory.LIQUID_WATER,Inventory.NAMES.size()]:
+	if data.cargo.size() not in [Inventory.LIQUID_WATER,36,Inventory.NAMES.size()]:
 		return false
 	if not data.get("x") is float or not is_finite(data.x) or data.x<40 or data.x>center(data.slots.size()-1)+28:
 		return false

@@ -56,6 +56,12 @@ const BRINE = 20
 const PLASMA = 21
 const INK = 22
 const WATER_LIQUID = 23
+const PACKED_ICE = 24
+const SHELLSTONE = 25
+const SLAG = 26
+const RUNESTONE = 27
+const SURFACE_BLOCKS = [EARTH,PACKED_ICE,SHELLSTONE,SLAG,RUNESTONE]
+const BLOCK_COLORS = [Color("9feaff"),Color("ffe0a5"),Color("dc8052"),Color("c291ff")]
 const LIQUIDS = {
 	WATER_LIQUID:{item=29,density=1,fall=8,spread=5,damage=0,tint=Color("4eafe4")},
 	MAGMA:{item=30,density=3,fall=4,spread=1,damage=28,hazard="HAZARD_HEAT",tint=Color("ff593b")},
@@ -65,8 +71,8 @@ const LIQUIDS = {
 	INK:{item=34,density=1,fall=3,spread=1,damage=16,hazard="RUNE_POOL",tint=Color("c266e6")},
 }
 const ORE_COLORS = [Color("ddaa8a"),Color("f1f8ff"),Color("567aff"),Color("d494ff"),Color("ff462c"),Color("6cffe5")]
-const DROPS = [-1, 2, 3, 10, 11, 4, 3, -1, 8, 9, 5, 7, 16, 17, 18, 19, 20, 21, -1, -1]
-const HARDNESS = [0.0, 0.14, 0.26, 0.43, 0.48, 0.16, 0.36, 999.0, 0.25, 0.12, 0.08, 0.15, .41, .47, .52, .58, .63, .63, 0, 0]
+const DROPS = [-1, 2, 3, 10, 11, 4, 36, -1, 8, 9, 5, 7, 16, 17, 18, 19, 20, 21, -1, -1, -1, -1, -1, -1, 37, 38, 39, 40]
+const HARDNESS = [0.0, 0.14, 0.26, 0.43, 0.48, 0.16, 0.36, 999.0, 0.25, 0.12, 0.08, 0.15, .41, .47, .52, .58, .63, .63, 0, 0, 0, 0, 0, 0, .16, .18, .22, .20]
 
 # Only used at the old dimensions while reconstructing pre-expansion saves.
 var cols := W
@@ -220,7 +226,7 @@ func at(x: int, y: int) -> int:
 
 func solid(x: int, y: int) -> bool:
 	var id := at(x, y)
-	return id != AIR and id != LAMP and id < MAGMA
+	return id != AIR and id != LAMP and not LIQUIDS.has(id)
 
 func write(x: int, y: int, id: int) -> void:
 	cells[y * cols + x] = id
@@ -504,7 +510,7 @@ func _seabed() -> void:
 			var d := y-floor_y
 			if d>7 and absf(caves.get_noise_2d(x,y*1.4))>.31:
 				continue
-			var id := EARTH if d<3 else ROCK if d<38 else BASALT
+			var id := SHELLSTONE if d<3 else ROCK if d<38 else BASALT
 			var seam := ore.get_noise_2d(x,y)
 			if d>=2 and seam>.42:
 				id = CRYSTAL
@@ -896,6 +902,7 @@ func _landscape() -> void:
 					h = ramp
 		surface[x] = SEA + clampi(h,-15,13)
 	biomes.paint(surface)
+	var topsoil: int = SURFACE_BLOCKS[kind]
 	for x in cols:
 		for y in range(surface[x],CORE_TOP if generation==GENERATOR else rows-1):
 			var index := y*cols+x
@@ -904,7 +911,7 @@ func _landscape() -> void:
 			if d > 5 and (abs(x-mid)>24 or d>13) and _hollow(voids,kind,x,y):
 				continue
 			var soil := 2 if frost or kind == Biomes.HILL else 6 if kind == Biomes.TIDEWOOD else 4
-			var id := EARTH if d < soil else BASALT if d>36 else ROCK
+			var id := topsoil if d < soil else BASALT if d>36 else ROCK
 			var copper := .36 if kind == Biomes.MINE else .55 if frost else .49
 			var crystal := .34 if kind in [Biomes.PRISM,Biomes.DEEP] else .43 if frost else .52
 			if d >= 2 and d < 145 and veins.get_noise_2d(x,y)>copper:
@@ -1039,12 +1046,15 @@ func landing(tile: Vector2i) -> Vector2i:
 			break
 	return best
 
+static func terrain(id: int) -> bool:
+	return id in [EARTH,ROCK,BASALT] or (id>=PACKED_ICE and id<=RUNESTONE)
+
 static func mineral(id: int) -> bool:
 	return id==COPPER or id==CRYSTAL or (id>=IRON and id<=RIME)
 
 static func dig_time(id: int, y: int, tier: int) -> float:
 	var base: float = HARDNESS[id]
-	if not mineral(id) and id not in [EARTH,ROCK,BASALT]:
+	if not mineral(id) and not terrain(id):
 		return base
 	var pressure := clampf((y-SEA-15)/335.0,0,1)
 	return base * (1.0+pressure*2.7) / [1.0,1.65,2.65][tier]

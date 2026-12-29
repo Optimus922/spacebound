@@ -119,6 +119,13 @@ func frame(box: Rect2, edge := EDGE, bg := BODY) -> void:
 	draw_rect(Rect2(box.position.x+4,box.position.y,box.size.x-8,1),Color(1,1,1,.07))
 
 func icon(id: int, x: float, y: float, color := Color.WHITE) -> void:
+	if id>=Inventory.BASALT:
+		var block: int = Inventory.TILES[id]
+		var tint: Color = Color("64577f") if block==Planet.BASALT else Planet.BLOCK_COLORS[block-Planet.PACKED_ICE]
+		draw_rect(Rect2(x+4,y+4,16,16),tint*color)
+		draw_rect(Rect2(x+4,y+4,16,3),tint.lightened(.4)*color)
+		draw_rect(Rect2(x+6,y+12,6,3),tint.darkened(.3)*color)
+		return
 	if id==Inventory.LIQUID_MODULE:
 		draw_rect(Rect2(x+3,y+4,18,16),Color("566c86")*color)
 		draw_rect(Rect2(x+6,y+7,12,10),Color("75e3df")*color)
@@ -391,8 +398,11 @@ func _hotbar() -> void:
 		tip = _slot_label(hovered)
 	elif g.work.background:
 		_tag(tr("WALL"),Vector2(320,300),TEAL)
-	elif g.label_time > 0:
-		_tag(_slot_label(g.slot), Vector2(320,300), GOLD)
+	elif g.label_time > 0 or g.slot>=10:
+		var label := _slot_label(g.slot)
+		if g.slot>=10:
+			label = tr("BUILD_COUNT").format({"item":label,"amount":bag.counts[g.slot]})
+		_tag(label, Vector2(320,300), GOLD)
 	if _width_visible():
 		var over := WIDTH_BUTTON.has_point(g.pointer)
 		frame(WIDTH_BUTTON,TEAL if over else EDGE)
@@ -469,11 +479,12 @@ func _bag() -> void:
 	_panel(tr("BAG_TITLE"))
 	_button(GEAR_TAB,tr("GE_TITLE"))
 	_button(WORK_TAB,tr("ARM_BENCH"))
-	text(tr("CARGO"),79,64,TEAL)
+	text(tr("BUILD_CARGO"),79,64,TEAL)
 	text(tr("BENCH"),279,64,TEAL)
 	draw_rect(Rect2(262,69,1,237),EDGE)
-	for i in 10:
-		var box := _cargo(i)
+	for index in Inventory.SELECTABLE.size():
+		var i: int = Inventory.SELECTABLE[index]
+		var box := _cargo(index)
 		var x := box.position.x
 		var y := box.position.y
 		var hover: bool = g.mouse_active and box.has_point(g.pointer)
@@ -486,14 +497,16 @@ func _bag() -> void:
 			text(tr("PICK") if i==0 else tr("GUN"),x+18,y+18,GRAY,true)
 		if hover:
 			tip = _slot_label(i)
-	text(tr("LIQUID_CARGO"),79,146,TEAL)
+	text(tr("LIQUID_CARGO"),79,235,TEAL)
 	for i in Planet.LIQUIDS.size():
 		var item := Inventory.LIQUID_WATER+i
-		var box := Rect2(74+(i%5)*36,158+floori(i/5.0)*29,35,28)
+		var box := Rect2(74+i*30,254,30,30)
+		if box.has_point(g.pointer):
+			tip = tr(Inventory.NAMES[item])
 		frame(box,EDGE,Color("1d2943"))
 		icon(item,box.position.x+2,box.position.y)
 		var count := bag.counts[item]
-		text(str(count) if count<10000 else "9999+",box.position.x+18,box.position.y+18,PAPER if count else GRAY,true)
+		text(str(count) if count<10000 else "9999+",box.position.x+15,box.position.y+18,PAPER if count else GRAY,true)
 	text(tr("ITEM_JET") if pilot.boosted else tr("SUIT"),72,302,TEAL)
 	text(tr("STATS").format({"hp":pilot.hp,"energy":roundi(pilot.energy)}),199,302,GRAY,true)
 	for i in Inventory.RECIPES.size():
@@ -732,6 +745,7 @@ func _palette() -> PackedColorArray:
 	colors.append_array(PackedColorArray([Color("ff6330"),Color("5fe1ff"),Color("5cf5ae"),Color("32dcff"),Color("db46ca")]))
 	colors.append(Planet.LIQUIDS[Planet.WATER_LIQUID].tint)
 
+	colors.append_array(PackedColorArray(Planet.BLOCK_COLORS))
 	return colors
 
 func _draw_chart() -> void:
@@ -1275,9 +1289,9 @@ func click(button: int) -> void:
 		for i in Inventory.RECIPES.size():
 			if _recipe(i).has_point(p):
 				choice = i
-		for i in Inventory.NAMES.size():
+		for i in Inventory.SELECTABLE.size():
 			if _cargo(i).has_point(p):
-				g.work.select(i)
+				g.work.select(Inventory.SELECTABLE[i])
 				g.show_menu("")
 				return
 		if MAKE.has_point(p):
@@ -1332,11 +1346,11 @@ func _pointer() -> void:
 			c = RED
 		if g.slot==0 and g.work.footprint.size.x>1:
 			_mining_preview()
-		elif g.slot < Inventory.TILES.size() and g.slot != 1 and g.slot != 6 and g.work.reachable:
+		elif (g.slot==0 or Inventory.TILES.has(g.slot)) and g.work.reachable:
 			var start: Vector2 = Vector2(tile*16)-g.view.cam
-			var id: int = Inventory.TILES[g.slot]
+			var id: int = Inventory.TILES.get(g.slot,0)
 			if id > 0 and active and planet.at(tile.x,tile.y)==0:
-				draw_texture_rect_region(ITEMS,Rect2(start-Vector2(4,4),Vector2(24,24)),Rect2(g.slot*24,0,24,24),Color(1,1,1,.62))
+				icon(g.slot,start.x-4,start.y-4,Color(1,1,1,.62))
 			for dx in [-1,1]:
 				for dy in [-1,1]:
 					var q := start + Vector2(8+dx*8,8+dy*8)

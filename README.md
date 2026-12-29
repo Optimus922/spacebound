@@ -20,23 +20,35 @@ Open `Cabin.cmd` to try the story with temporary supplies. Press E at the photo,
 
 ![五处街区和居民委托，测试进度实机画面](preview/Districts.png)
 
-## 液体
+## 采矿、建造与液体
 
-雨滴与流下的液体只画成 2 × 3 像素的小滴，落入有底、两侧有岸的低洼处才积水。平地上的水会流向低处或散去，登陆艇、信标等设施不能托住水。挖开池壁可以引流。头部没入任意液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，按住 `R` 召回。三站循环供氧只在澜汐星生效。
+选中矿镐后，左键挖掘地形，挖出的方块材料会进入背包；选择背包中的方块并点选快捷栏，或按右键使用最近选择的建材放置。五颗星球有各自的表层建材，玄武岩、矿石与星球岩层也能收集并用于建造。普通采矿不需要液体采集模块。制作液体采集模块后装入矿镐，左键点满格液体即可收集；部分填充的液体不会被移除。背包显示液体库存。枪械仍用左键，按住 `R` 召回。
 
-在背包工坊用 4 铁、3 钴和 5 潮晶制作液体采集模块；制作后自动安装到矿镐。选中矿镐并左键点击一格装满的液体即可采集，液体库存会显示在背包中；没有模块时，采矿照常进行。枪械、右键建造与按住 `R` 召回仍使用原有操作。雨滴和流动液体显示为小水滴；只有带底和两侧堤岸的低洼处会积水，平地和建筑上的水会流走。头部没入液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，澜汐星三座联网设施可循环供氧。
+Select the pickaxe and left-click terrain to mine it. Mined block materials go into the backpack; select a block there to add it to the quickbar, then place with a click, or right-click to place the last selected building material. Each world has its own surface block, and basalt, ore and planetary stone can also be collected and used for building. Mining does not require the liquid collector module. Craft the module to install it on the pickaxe, then left-click a full liquid cell to collect it; partially filled cells stay in the world. The backpack shows fluid counts. Guns still fire with left-click, and holding `R` recalls the player.
 
-Craft the liquid collector module for 4 iron, 3 cobalt and 5 tide crystals in the backpack workshop; it installs on the pickaxe automatically. Select the pick and left-click a full liquid cell to collect it. The backpack shows your liquid counts, and mining works as usual without the module. Gunfire, right-click building and holding `R` to recall keep their normal controls. Rain and moving liquid appear as small drops. Water gathers only in low ground with a floor and banks on both sides; it runs off flat ground and structures. Your air lasts about 50 seconds with your head submerged in liquid, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe; the three linked facilities recycle air only on Thalune.
+雨滴和流动液体显示为小水滴；只有带底和两侧堤岸的低洼处会积水。头部没入液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，三站循环供氧只在澜汐星生效。
 
-液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；打开封闭地形后，流体会进入空格，固体阻挡流动。模块装到矿镐后，使用普通左键采集满格液体，不提供独立液体模式或放置操作。霁潮星雨势期间会生成纯水，登陆区附近有地表水池；各陆地星球的地下生成有可挖掘的含水洞穴。五颗星核液池也写入动态液体填充量，采集物和世界状态随存档保存。气体留待后续。
+Rain and moving liquid appear as small drops. Water gathers only in low ground with a floor and banks on both sides. Your air lasts about 50 seconds with your head submerged, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe; the three linked facilities recycle air only on Thalune.
 
-| 星球 | 星核液体 |
-| --- | --- |
-| 霁潮星 | 岩浆 |
-| 弦霜星 | 液氮 |
-| 澜汐星 | 高压盐水 |
-| 铸衡星 | 电浆 |
-| 铭咒星 | 咒墨 |
+液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；固体阻挡流动。五颗星核液池也写入动态液体填充量，采集物和世界状态随存档保存。气体留待后续。
+
+Liquids are saved as terrain cells with fill amounts from 0 to 255. They flow down under local gravity and spread according to their type; solid blocks stop them. Core pools use the same dynamic liquid system, and collected fluid and world state are saved. Gases are planned for later.
+
+| 星球 | 星核液体 | 可采表层方块 |
+| --- | --- | --- |
+| 霁潮星 | 岩浆 | 土块 |
+| 弦霜星 | 液氮 | 坚冰 |
+| 澜汐星 | 高压盐水 | 贝壳岩 |
+| 铸衡星 | 电浆 | 熔渣岩 |
+| 铭咒星 | 咒墨 | 符石 |
+
+| World | Core liquid | Mineable surface block |
+| --- | --- | --- |
+| Estuary | Magma | Soil |
+| Frost | Liquid nitrogen | Packed ice |
+| Ocean | High pressure brine | Shellstone |
+| Forge | Plasma | Slag |
+| Arcane | Ink | Runestone |
 
 ## 五星探索
 

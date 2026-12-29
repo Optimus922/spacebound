@@ -139,7 +139,7 @@ RANGE,超出作业范围,Out of reach
 TREE_DROP,赤杉木 +9   焰果 +1,Red cedar +9   Emberfruit +1
 BASE,基地结构受保护,Protected structure
 BEDROCK,不可采掘的基岩,Unbreakable bedrock
-FOREGROUND,该装置仅限前景,Place in the foreground
+FOREGROUND,只能放在前景,Place in the foreground
 FOUNDATION,需要相邻的墙面或地基,Needs a nearby wall or foundation
 SUPPORT,需要连接相邻的方块,Needs an adjacent block
 FULL,生命已满,Health is full
@@ -374,7 +374,7 @@ PICK_SWITCH,X 切换采掘范围,X: Resize mining area
 MINE_DEMO,按住左键采掘 · X 切换 1×1、2×2、3×3,Hold left click to mine. X: 1x1 / 2x2 / 3x3
 MINE_TEMP,采掘试玩  /  退出后不保留进度,Mining demo  /  Progress is temporary
 MINE_BATCH,采掘 {blocks} 格   /   {item} +{amount},Mined {blocks} blocks   /   {item} +{amount}
-MINE_MIX,采掘 {blocks} 格   /   获得 {ores} 份矿物,Mined {blocks} blocks   /   {ores} ore collected
+MINE_MIX,采集了 {blocks} 个方块,Collected {blocks} blocks
 MINE_PAIR,{first} +{a}   /   {second} +{b},{first} +{a}   /   {second} +{b}
 GE_TITLE,防具与饰品  [V],Armor & charms  [V]
 GE_IRON_HEAD,铁壳头盔,Iron helm
@@ -695,8 +695,16 @@ VOICE_41,书里没有字。把它对准星光，纸上就会出现回家的路�
 CAB_PORT,补给与航图   [N] 登船,Refuel and navigate   [N] Board
 STORY_TUNED,弦霜星 1 号音叉已校准。在音叉旁按 E 解析回波。,Fork 1 is tuned. Press E there on Chimefrost to read the echo.
 STORY_POWERED,深海档案馆已通电。在澜汐星档案馆按 E 调取航迹。,Archive online. Press E there on Thalune to read the trail.
-ITEM_LIQUID_MODULE,液体采集模块,Liquid collector module
-DESC_LIQUID_MODULE,矿镐可采集整格液体。,Collect full liquid cells.
-PICK_MODULE_INSTALLED,液体采集模块已安装到矿镐。,Liquid collector module installed on the pickaxe.
-BAG_FULL,液体材料已达库存上限。,Liquid inventory is full.
+ITEM_LIQUID_MODULE,采液模块,Fluid intake
+DESC_LIQUID_MODULE,安装后矿镐可采集满格液体；普通采矿不受影响。,Collect full liquid cells. Mining always works.
+PICK_MODULE_INSTALLED,采液模块已安装到矿镐。,Liquid collector installed on the pickaxe.
+BAG_FULL,该物品已达库存上限。,This stack is full.
 LIQUID_CARGO,液体,Fluids
+ITEM_BASALT,玄武岩,Basalt
+ITEM_PACKED_ICE,坚冰,Packed ice
+ITEM_SHELLSTONE,贝壳岩,Shellstone
+ITEM_SLAG,熔渣岩,Slag
+ITEM_RUNESTONE,符石,Runestone
+BUILD_CARGO,背包 · 点选方块建造,Pack · Pick a block to build
+BUILD_COUNT,{item} × {amount},{item} × {amount}
+MINE_MATERIALS,采集了 {blocks} 个不同材料方块,Collected {blocks} blocks of mixed materials

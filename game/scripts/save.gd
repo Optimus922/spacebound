@@ -67,7 +67,7 @@ func valid(state) -> bool:
 		return false
 	var expected_slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
 	var slots_ok: bool = state.counts.size()==expected_slots or \
-		(state.version>=7 and state.counts.size() in [29,Inventory.NAMES.size()-1])
+		(state.version>=7 and state.counts.size() in [29,35,36])
 	if state.version>=6:
 		var sizes := [Inventory.GUNS.size()] if state.version>=7 else [7,9]
 		if not state.get("weapons") is Array or state.weapons.size() not in sizes:
@@ -143,18 +143,18 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 	var amounts: PackedByteArray = state.get("liquid_amount",PackedByteArray())
 	for i in state.cells.size():
 		var id: int = state.cells[i]
-		if id>Planet.RIME and not Planet.LIQUIDS.has(id):
+		if id>Planet.RUNESTONE:
 			return false
 		if not current and id>Planet.PAD:
 			return false
-		if not amounts.is_empty() and (amounts[i]>0)!=(id>=Planet.MAGMA):
+		if not amounts.is_empty() and (amounts[i]>0)!=Planet.LIQUIDS.has(id):
 			return false
 
 	if state.has("walls"):
 		if not state.walls is PackedByteArray or state.walls.size() != width * height:
 			return false
 		for id in state.walls:
-			if id and id not in [Planet.EARTH,Planet.ROCK,Planet.WOOD,Planet.GLASS,Planet.ALLOY]:
+			if id and not Planet.terrain(id) and id not in [Planet.WOOD,Planet.GLASS,Planet.ALLOY]:
 				return false
 	for x in state.trees:
 		if not x is int or x < 0 or x >= width or state.trees[x] not in range(6):

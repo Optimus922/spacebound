@@ -792,9 +792,9 @@ func _input(event: InputEvent) -> void:
 				hud.click(event.button_index)
 			return
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			work.select(slot-1)
+			work.cycle(-1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			work.select(slot+1)
+			work.cycle(1)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed and hud.world_click():
 				return
@@ -865,7 +865,7 @@ func _input(event: InputEvent) -> void:
 	elif key >= KEY_0 and key <= KEY_9:
 		work.select(9 if key == KEY_0 else key-KEY_1)
 	elif key==KEY_MINUS or key==KEY_EQUAL:
-		work.select(posmod(slot+(-1 if key==KEY_MINUS else 1),Inventory.NAMES.size()))
+		work.cycle(-1 if key==KEY_MINUS else 1)
 
 func _physics_process(dt: float) -> void:
 	ticks += 1

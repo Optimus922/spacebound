@@ -72,8 +72,8 @@ to start at the lander with the beacon repaired. These demos leave your campaign
 6. 只要修好信标就能启航。到登陆艇旁按 E，用方向键或鼠标选择目的地，回车或点击启航。
 
 各星球积水与氧气
-在工坊制作液体采集模块后，它会安装到矿镐。选中矿镐并左键点击满格液体即可采集；没有模块时普通采矿不变。按 2 切换枪械，长按 R 召回。
-Craft the liquid collector module to install it on your pickaxe. Select the pick and left-click a full liquid cell to collect it; mining works as usual without the module. Press 2 to select your gun and hold R to recall.
+每颗星球都有独特表层方块。选中矿镐并左键采矿，会把对应建材收入背包；从背包选中建材可放置，右键快速放置上次选择的建材。普通采矿无需模块。工坊制作液体采集模块后，它会安装到矿镐；左键点击满格液体即可采集，背包会显示液体库存。按 2 切换枪械，长按 R 召回。
+Each world has a distinct surface block. Select the pick and left-click terrain to collect the matching building material; select a block in the backpack to place it, or right-click to place the last selected material. Mining needs no module. Craft the liquid collector module to install it on the pickaxe, then left-click a full liquid cell to collect it. The backpack shows fluid counts. Press 2 to select your gun and hold R to recall.
 挖出有底、两侧有岸的凹槽可接雨水。头部没入液体会耗氧，氧气耗尽会受伤。W 或空格上浮，按住 R 召回。潜潮全套耗氧减半。
 Dig a trough with two banks to catch rain. Submerging your head drains air on every world. Rise with W or Space or hold R to recall before you take damage. Full Dive gear halves air use.
 
@@ -118,7 +118,7 @@ A / D 或左右方向键    移动，自动跨过单格台阶
 1 + 按住鼠标左键       采矿、拆除建材、砍树（瞄准树干下部）
 X / 点击范围网格       持镐时轮换已解锁的采掘范围
 2 + 按住鼠标左键       当前武器，停止射击后能量自动恢复
-鼠标左键               使用当前物品；选中建材时放置
+鼠标左键               使用当前物品；用矿镐挖掘，选中建材时放置
 鼠标右键               快速放置上次选择的建材；在菜单内返回
 按住 Shift             切换到背景墙层，可用建材铺墙、用镐拆墙
 E                      开箱、采果、补给与航图、安装信标、解码信号舱、校准音叉

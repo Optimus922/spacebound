@@ -96,7 +96,10 @@ func play(id: String, at := Vector2.INF, gain := -6.0, pitch := 1.0) -> void:
 func terrain(kind: String, tile: int, pos: Vector2, gain := -7.0) -> void:
 	var material := "rock"
 	match tile:
-		Planet.EARTH: material = "metal" if g.planet.forge else "glass" if g.planet.arcane else "snow" if g.planet.frost else "soil"
+		Planet.EARTH,Planet.SHELLSTONE: material = "soil"
+		Planet.PACKED_ICE: material = "snow"
+		Planet.SLAG: material = "metal"
+		Planet.RUNESTONE: material = "glass"
 		Planet.WOOD: material = "wood"
 		Planet.ALLOY,Planet.COPPER,Planet.PAD,Planet.IRON,Planet.SILVER,Planet.COBALT,Planet.TITANIUM: material = "metal"
 		Planet.GLASS,Planet.CRYSTAL,Planet.LAMP,Planet.EMBER,Planet.RIME: material = "glass"
