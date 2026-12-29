@@ -66,7 +66,8 @@ func valid(state) -> bool:
 	if state.version>=8 and state.cabin.inside and (state.hp<=0 or state.pos.distance_to(Planet.LANDER)>=58):
 		return false
 	var expected_slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
-	var slots_ok: bool = state.counts.size()==expected_slots or (state.version>=7 and state.counts.size()==29)
+	var slots_ok: bool = state.counts.size()==expected_slots or \
+		(state.version>=7 and state.counts.size() in [29,Inventory.NAMES.size()-1])
 	if state.version>=6:
 		var sizes := [Inventory.GUNS.size()] if state.version>=7 else [7,9]
 		if not state.get("weapons") is Array or state.weapons.size() not in sizes:

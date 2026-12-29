@@ -39,10 +39,6 @@ func hint(text: String) -> void:
 		note_delay = .85
 
 func select(slot: int) -> void:
-	if game.liquid_tool:
-		game.liquid_tool = false
-		game.toast_time = 0
-		game.clear_mouse_actions()
 	game.slot = posmod(slot, Inventory.NAMES.size())
 	game.sound.play("switch",Vector2.INF,-14)
 	if game.slot < Inventory.TILES.size() and Inventory.TILES[game.slot] > 0:
@@ -156,6 +152,8 @@ func _preview(aim: Vector2) -> void:
 	cutting_time = duration
 
 func mine(dt: float) -> void:
+	if bag.counts[Inventory.LIQUID_MODULE] > 0 and not background and _collect_liquid():
+		return
 	if targets.is_empty():
 		var id := _material(tile)
 		if id==Planet.BEDROCK:
@@ -219,9 +217,28 @@ func mine(dt: float) -> void:
 		game.note(tr("MINE_MIX").format({"blocks":targets.size(),"ores":ore_count}))
 	targets.clear()
 
+func _collect_liquid() -> bool:
+	if not Planet.inside(tile.x,tile.y):
+		return false
+	var liquid := world.liquid_at(tile.x,tile.y)
+	if liquid == Planet.AIR or world.liquid_amount[tile.y*world.cols+tile.x] < 255:
+		return false
+	var item: int = int(Planet.LIQUIDS[liquid].item)
+	if bag.counts[item] >= game.Cabin.MAX_COUNT:
+		hint(tr("BAG_FULL"))
+		return true
+	bag.counts[item] += 1
+	world.write(tile.x,tile.y,Planet.AIR)
+	progress = 0.0
+	targets.clear()
+	game.sound.play("craft",Planet.center(tile),-12,1.2)
+	game.burst(Planet.center(tile),Planet.LIQUIDS[liquid].tint,10,54)
+	game.note(tr("GET_ITEM").format({"item":tr(Inventory.NAMES[item]),"amount":1}))
+	game.save_game()
+	return true
+
 func build(slot: int) -> void:
 	if slot>=Inventory.TILES.size():
-		hint(tr("LIQUID_TOOL_OFF"))
 		return
 	var x := tile.x
 	var y := tile.y

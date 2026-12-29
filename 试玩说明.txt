@@ -72,8 +72,8 @@ to start at the lander with the beacon repaired. These demos leave your campaign
 6. 只要修好信标就能启航。到登陆艇旁按 E，用方向键或鼠标选择目的地，回车或点击启航。
 
 各星球积水与氧气
-字母 O 开关液体工具，T 切换液体，左键收集满格液体，右键放置。按 1 切回镐、2 切回枪，长按 R 仅召回。
-Press O to toggle the liquid tool and T to switch liquids. Left click collects a full tile, right click pours. Press 1 for the pick or 2 for the gun. Hold R to recall.
+在工坊制作液体采集模块后，它会安装到矿镐。选中矿镐并左键点击满格液体即可采集；没有模块时普通采矿不变。按 2 切换枪械，长按 R 召回。
+Craft the liquid collector module to install it on your pickaxe. Select the pick and left-click a full liquid cell to collect it; mining works as usual without the module. Press 2 to select your gun and hold R to recall.
 挖出有底、两侧有岸的凹槽可接雨水。头部没入液体会耗氧，氧气耗尽会受伤。W 或空格上浮，按住 R 召回。潜潮全套耗氧减半。
 Dig a trough with two banks to catch rain. Submerging your head drains air on every world. Rise with W or Space or hold R to recall before you take damage. Full Dive gear halves air use.
 

@@ -46,7 +46,6 @@ func run() -> void:
 		await physics_frame
 	key(KEY_R,false)
 	check(g.pilot.position.distance_to(Planet.ORIGIN)<2,"Holding R recalls from the lander")
-	check(not g.liquid_tool,"Recall does not capture the mouse for liquids")
 	tap(KEY_2)
 	var aim := g.pilot.core()+Vector2(95,-20)-g.view.cam
 	mouse(aim,true)
@@ -64,11 +63,6 @@ func run() -> void:
 	mouse(target,false)
 	check(g.slot==0 and g.planet.at(tile.x,tile.y)==Planet.AIR and g.bag.counts[10]>count,"Mine after recall")
 	tap(KEY_R)
-	check(not g.liquid_tool,"An interrupted recall cannot change tools")
-	tap(KEY_O)
-	check(g.liquid_tool,"Dedicated liquid tool key")
-	tap(KEY_T)
-	check(g.liquid_kind==1,"T still selects another liquid")
 	for arg in OS.get_cmdline_user_args():
 		if not arg.begins_with("--out="):
 			continue
@@ -81,14 +75,6 @@ func run() -> void:
 			var image := root.get_texture().get_image()
 			var path := arg.trim_prefix("--out=").path_join("field-"+locale+".png")
 			check(image.get_size()==Vector2i(640,360) and image.save_png(path)==OK,path)
-	tap(KEY_1)
-	check(not g.liquid_tool,"Reselecting the current pick exits liquid mode")
-	tap(KEY_O)
-	mouse(g.hud.HOT.position+Vector2(50,15),true)
-	mouse(g.pointer,false)
-	check(not g.liquid_tool and g.slot==1,"Hotbar gun exits liquid mode")
-	tap(KEY_O)
 	g.home()
-	check(not g.liquid_tool,"Respawn or recall clears an intentionally active liquid tool")
 	print("FIELD INPUT: %d/%d"%[checks-failures,checks])
 	g.finish(int(failures>0))

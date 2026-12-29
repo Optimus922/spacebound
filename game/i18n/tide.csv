@@ -503,9 +503,6 @@ LIQUID_NITROGEN,液氮,Liquid nitrogen
 LIQUID_BRINE,高压盐水,Pressure brine
 LIQUID_PLASMA,电浆,Plasma
 LIQUID_INK,咒墨,Spell ink
-LIQUID_MODE,液体：{fluid}  /  T 切换  ·  O 退出,Liquid: {fluid}  /  T change  ·  O exit
-LIQUID_TOOL_ON,液体工具已启用。左键收集，右键放置，T 切换液体。,"Liquid tool on. Left click collects, right click places, T changes fluid."
-LIQUID_TOOL_OFF,液体工具已关闭。,Liquid tool off.
 SRC_COIL,铸衡机械,Kilnaxis bots
 SRC_SIGIL,铭咒灵体,Vellora spirits
 GUN_ARC,跳弧铳,Arc Splicer
@@ -698,3 +695,8 @@ VOICE_41,书里没有字。把它对准星光，纸上就会出现回家的路�
 CAB_PORT,补给与航图   [N] 登船,Refuel and navigate   [N] Board
 STORY_TUNED,弦霜星 1 号音叉已校准。在音叉旁按 E 解析回波。,Fork 1 is tuned. Press E there on Chimefrost to read the echo.
 STORY_POWERED,深海档案馆已通电。在澜汐星档案馆按 E 调取航迹。,Archive online. Press E there on Thalune to read the trail.
+ITEM_LIQUID_MODULE,液体采集模块,Liquid collector module
+DESC_LIQUID_MODULE,矿镐可采集整格液体。,Collect full liquid cells.
+PICK_MODULE_INSTALLED,液体采集模块已安装到矿镐。,Liquid collector module installed on the pickaxe.
+BAG_FULL,液体材料已达库存上限。,Liquid inventory is full.
+LIQUID_CARGO,液体,Fluids

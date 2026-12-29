@@ -119,6 +119,11 @@ func frame(box: Rect2, edge := EDGE, bg := BODY) -> void:
 	draw_rect(Rect2(box.position.x+4,box.position.y,box.size.x-8,1),Color(1,1,1,.07))
 
 func icon(id: int, x: float, y: float, color := Color.WHITE) -> void:
+	if id==Inventory.LIQUID_MODULE:
+		draw_rect(Rect2(x+3,y+4,18,16),Color("566c86")*color)
+		draw_rect(Rect2(x+6,y+7,12,10),Color("75e3df")*color)
+		draw_rect(Rect2(x+9,y+10,6,4),Color("20334d")*color)
+		return
 	if id>=Inventory.LIQUID_WATER:
 		var palette := [Color("4eafe4"),Color("ff593b"),Color("7ceaff"),Color("36dbcc"),Color("ff9b46"),Color("c266e6")]
 		var c: Color = palette[id-Inventory.LIQUID_WATER]
@@ -358,14 +363,14 @@ func _slot_label(id: int) -> String:
 	return tr(bag.label(id))
 
 func _width_visible() -> bool:
-	return not g.liquid_tool and g.slot==0 and bag.tier()>0 and not g.work.background
+	return g.slot==0 and bag.tier()>0 and not g.work.background
 
 func _hotbar() -> void:
 	var hovered := -1
 	for i in 10:
 		var x := 151 + i*34
 		var y := 316
-		var focus: bool = not g.liquid_tool and i==g.slot
+		var focus: bool = i==g.slot
 		var box := Rect2(x,y,32,33)
 		var over: bool = box.has_point(g.pointer) and g.menu == ""
 		if over:
@@ -384,9 +389,6 @@ func _hotbar() -> void:
 			draw_rect(Rect2(x+10,y+32,12,2),GOLD)
 	if hovered >= 0:
 		tip = _slot_label(hovered)
-	elif g.liquid_tool:
-		var fluid := tr(Inventory.NAMES[Inventory.LIQUID_WATER+g.liquid_kind])
-		_tag(tr("LIQUID_MODE").format({"fluid":fluid}),Vector2(320,300),TEAL)
 	elif g.work.background:
 		_tag(tr("WALL"),Vector2(320,300),TEAL)
 	elif g.label_time > 0:
@@ -458,7 +460,7 @@ func _panel(title: String) -> void:
 	draw_line(Vector2(570,42),Vector2(562,50),c,2)
 
 func _recipe(i: int) -> Rect2:
-	return Rect2(270,84+26*i,138,24)
+	return Rect2(270,84+23*i,138,22)
 
 func _cargo(i: int) -> Rect2:
 	return Rect2(74+(i%5)*36,84+floori(i/5.0)*29,35,28)
@@ -484,6 +486,14 @@ func _bag() -> void:
 			text(tr("PICK") if i==0 else tr("GUN"),x+18,y+18,GRAY,true)
 		if hover:
 			tip = _slot_label(i)
+	text(tr("LIQUID_CARGO"),79,146,TEAL)
+	for i in Planet.LIQUIDS.size():
+		var item := Inventory.LIQUID_WATER+i
+		var box := Rect2(74+(i%5)*36,158+floori(i/5.0)*29,35,28)
+		frame(box,EDGE,Color("1d2943"))
+		icon(item,box.position.x+2,box.position.y)
+		var count := bag.counts[item]
+		text(str(count) if count<10000 else "9999+",box.position.x+18,box.position.y+18,PAPER if count else GRAY,true)
 	text(tr("ITEM_JET") if pilot.boosted else tr("SUIT"),72,302,TEAL)
 	text(tr("STATS").format({"hp":pilot.hp,"energy":roundi(pilot.energy)}),199,302,GRAY,true)
 	for i in Inventory.RECIPES.size():
@@ -1315,9 +1325,6 @@ func _pointer() -> void:
 		draw_colored_polygon(PackedVector2Array([p,p+Vector2(0,14),p+Vector2(4,10),p+Vector2(11,9)]),INK)
 		draw_colored_polygon(PackedVector2Array([p+Vector2(1,2),p+Vector2(1,11),p+Vector2(4,8),p+Vector2(8,8)]),PAPER)
 	else:
-		if g.liquid_tool:
-			icon(Inventory.LIQUID_WATER+g.liquid_kind,p.x-4,p.y-4)
-			return
 		var tile: Vector2i = g.work.tile
 		var active: bool = g.work.reachable and not planet.protected(tile.x,tile.y)
 		var c := TEAL if active else GRAY

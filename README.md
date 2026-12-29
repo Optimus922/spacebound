@@ -24,9 +24,11 @@ Open `Cabin.cmd` to try the story with temporary supplies. Press E at the photo,
 
 雨滴与流下的液体只画成 2 × 3 像素的小滴，落入有底、两侧有岸的低洼处才积水。平地上的水会流向低处或散去，登陆艇、信标等设施不能托住水。挖开池壁可以引流。头部没入任意液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，按住 `R` 召回。三站循环供氧只在澜汐星生效。
 
-Press `O` to toggle the liquid tool, `T` to switch liquids, left click to collect a full tile and right click to pour. Select any hotbar slot to exit (`1` pick, `2` gun). Rain and falling liquid appear as small drops. Dig a trough with a floor and banks on both sides to collect water. Drops run off flat ground and structures. Your air lasts about 50 seconds with your head submerged in any liquid, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe, or hold `R` to recall. The three linked domes recycle air only on Thalune.
+在背包工坊用 4 铁、3 钴和 5 潮晶制作液体采集模块；制作后自动安装到矿镐。选中矿镐并左键点击一格装满的液体即可采集，液体库存会显示在背包中；没有模块时，采矿照常进行。枪械、右键建造与按住 `R` 召回仍使用原有操作。雨滴和流动液体显示为小水滴；只有带底和两侧堤岸的低洼处会积水，平地和建筑上的水会流走。头部没入液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，澜汐星三座联网设施可循环供氧。
 
-液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；打开封闭地形后，流体会进入空格，固体阻挡流动。按字母 `O` 切换液体工具（按 `1` 切回镐、`2` 切回枪，或选择快捷栏任一格退出），`T` 选纯水、岩浆、液氮、盐水、电浆或咒墨，左键收集满格液体，右键在空格放置。霁潮星雨势期间会生成纯水，登陆区附近有地表水池；各陆地星球的地下生成有可挖掘的含水洞穴。五颗星核液池也写入动态液体填充量，可采集后随世界存档保存。气体留待后续。
+Craft the liquid collector module for 4 iron, 3 cobalt and 5 tide crystals in the backpack workshop; it installs on the pickaxe automatically. Select the pick and left-click a full liquid cell to collect it. The backpack shows your liquid counts, and mining works as usual without the module. Gunfire, right-click building and holding `R` to recall keep their normal controls. Rain and moving liquid appear as small drops. Water gathers only in low ground with a floor and banks on both sides; it runs off flat ground and structures. Your air lasts about 50 seconds with your head submerged in liquid, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe; the three linked facilities recycle air only on Thalune.
+
+液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；打开封闭地形后，流体会进入空格，固体阻挡流动。模块装到矿镐后，使用普通左键采集满格液体，不提供独立液体模式或放置操作。霁潮星雨势期间会生成纯水，登陆区附近有地表水池；各陆地星球的地下生成有可挖掘的含水洞穴。五颗星核液池也写入动态液体填充量，采集物和世界状态随存档保存。气体留待后续。
 
 | 星球 | 星核液体 |
 | --- | --- |
@@ -181,6 +183,7 @@ godot --headless --path game --fixed-fps 60 --script res://tests/routes.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/field_input.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/rain.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/liquid.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/liquid_module.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/ocean.gd
 ```
 

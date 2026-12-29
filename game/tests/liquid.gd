@@ -15,6 +15,15 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error(label)
 
+func collect_with_module(game: Game, tile: Vector2i) -> void:
+	game.bag.counts[Inventory.LIQUID_MODULE] = 1
+	game.pilot.position = Planet.center(tile)+Vector2(0,18)
+	game.view.snap()
+	game.pointer = Planet.center(tile)-game.view.cam
+	game.work.update(.1,true,false,true)
+
+const Inventory = preload("res://scripts/inventory.gd")
+
 func core_tile(world: Planet, id: int) -> Vector2i:
 	for x in range(Planet.HOME+10,Planet.HOME+13):
 		for y in range(Planet.POOL,Planet.H-1):
@@ -209,16 +218,10 @@ func test_access_and_flow(game: Game, worlds: Array[Planet]) -> void:
 	check(forest.liquid_at(x,y)==Planet.WATER_LIQUID,"Starter pond contains fresh water")
 	game.planet = forest
 	game._bind_world()
-	game.pilot.position = Planet.center(Vector2i(x,y))
-	game.view.snap()
-	game.pointer = game.pilot.position-game.view.cam
 	var item := int(Planet.LIQUIDS[Planet.WATER_LIQUID].item)
 	var before := game.bag.counts[item]
-	game.liquid_action(false)
+	collect_with_module(game,Vector2i(x,y))
 	check(game.bag.counts[item]==before+1 and forest.at(x,y)==Planet.AIR,"Collect fresh water")
-	game.liquid_kind = Planet.LIQUIDS.keys().find(Planet.WATER_LIQUID)
-	game.liquid_action(true)
-	check(game.bag.counts[item]==before and forest.liquid_at(x,y)==Planet.WATER_LIQUID,"Place fresh water")
 	forest.write(x,y+1,Planet.AIR)
 	for tick in range(3,60,3):
 		forest.simulate_liquids(tick,x,y)
@@ -286,11 +289,8 @@ func run() -> void:
 		game.pointer = Planet.center(tile)-game.view.cam
 		var item := int(Planet.LIQUIDS[id].item)
 		var before := game.bag.counts[item]
-		game.liquid_action(false)
+		collect_with_module(game,tile)
 		check(game.bag.counts[item]==before+1 and world.at(tile.x,tile.y)==Planet.AIR,"Collect core liquid %d"%id)
-		game.liquid_kind = Planet.LIQUIDS.keys().find(id)
-		game.liquid_action(true)
-		check(world.liquid_at(tile.x,tile.y)==id and game.bag.counts[item]==before,"Place core liquid %d"%id)
 	test_access_and_flow(game,worlds)
 	test_save(game,worlds)
 	print("LIQUID: %d/%d checks passed"%[checks-failures,checks])

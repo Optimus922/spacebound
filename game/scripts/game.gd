@@ -58,8 +58,6 @@ const GRID_TIME = 5.0
 var rain_foe: Foe
 var last_rain_spawn := -1
 var liquid_tick := 0
-var liquid_tool := false
-var liquid_kind := 0
 var trial_demo := OS.has_feature("trial_demo")
 var repaired := false
 var slot := 0
@@ -464,7 +462,6 @@ func clear_mouse_actions() -> void:
 	work.reset_cut()
 
 func home() -> void:
-	liquid_tool = false
 	clear_mouse_actions()
 	_retreat(warden)
 	warden = null
@@ -765,6 +762,9 @@ func craft(idx: int) -> void:
 	elif recipe.id in [22,23]:
 		work.select(0)
 		note(tr("PICK_UPGRADED").format({"pick":tr(bag.label(0)),"size":bag.pick_width}),3)
+	elif recipe.id==Inventory.LIQUID_MODULE:
+		work.select(0)
+		note(tr("PICK_MODULE_INSTALLED"),3)
 	save_game()
 
 func _input(event: InputEvent) -> void:
@@ -856,13 +856,6 @@ func _input(event: InputEvent) -> void:
 		change_width()
 	elif key == KEY_F5:
 		save_game(true)
-	elif key==KEY_O:
-		liquid_tool = not liquid_tool
-		clear_mouse_actions()
-		note(tr("LIQUID_TOOL_ON" if liquid_tool else "LIQUID_TOOL_OFF"))
-	elif key==KEY_T and menu=="" and liquid_tool:
-		liquid_kind=(liquid_kind+1)%Planet.LIQUIDS.size()
-		note(tr(Inventory.NAMES[Inventory.LIQUID_WATER+liquid_kind]))
 	elif key == KEY_E:
 		interact()
 	elif key == KEY_F:
@@ -940,10 +933,7 @@ func _physics_process(dt: float) -> void:
 	if layer != work.background:
 		work.progress = 0
 		work.background = layer
-	if not liquid_tool:
-		work.update(dt,(primary or click_left) and active,(secondary or click_right) and active,click_left)
-	if liquid_tool and active and (click_left or click_right):
-		liquid_action(click_right)
+	work.update(dt,(primary or click_left) and active,(secondary or click_right) and active,click_left)
 	click_left = false
 	click_right = false
 	_encounters(dt)
@@ -1070,28 +1060,6 @@ func _exposure(dt: float, diving := false) -> void:
 		sound.play("hurt")
 		note(tr(spec.hazard),1.2)
 		burst(pilot.core(),spec.tint,12,48,1)
-
-func liquid_action(place: bool) -> void:
-	var tile := Planet.cell(pointer+view.cam)
-	if not Planet.inside(tile.x,tile.y) or pilot.core().distance_to(Planet.center(tile))>Actions.REACH:
-		return
-	if place:
-		var id: int = Planet.LIQUIDS.keys()[liquid_kind]
-		var item := int(Planet.LIQUIDS[id].item)
-		if planet.at(tile.x,tile.y)!=Planet.AIR or planet.protected(tile.x,tile.y) or bag.counts[item]<=0:
-			return
-		bag.counts[item] -= 1
-		planet.write(tile.x,tile.y,id)
-	else:
-		var liquid := planet.liquid_at(tile.x,tile.y)
-		if liquid==Planet.AIR or planet.liquid_amount[tile.y*planet.cols+tile.x]<255:
-			return
-		var item := int(Planet.LIQUIDS[liquid].item)
-		if bag.counts[item]>=Cabin.MAX_COUNT:
-			return
-		bag.counts[item] += 1
-		planet.write(tile.x,tile.y,Planet.AIR)
-	save_game()
 
 func boss_ready() -> bool:
 	return (planet.kind!=Planet.FOREST or repaired) and planet.attuned and not planet.opened.has(false) \

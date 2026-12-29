@@ -5,7 +5,8 @@ const NAMES = ["ITEM_PICK", "ITEM_RIFLE", "ITEM_SOIL", "ITEM_ROCK", "ITEM_WOOD",
 	"ITEM_PLATE", "ITEM_GLASS", "ITEM_COPPER", "ITEM_CRYSTAL", "ITEM_CORE", "ITEM_JET", "ITEM_FRUIT", "ITEM_LENS",
 	"ITEM_IRON", "ITEM_SILVER", "ITEM_COBALT", "ITEM_TITANIUM", "ITEM_EMBER", "ITEM_RIME", "ITEM_DRILL", "ITEM_PHASE",
 	"ITEM_CARAPACE", "ITEM_FEELER", "ITEM_ELECTROCYTE", "ITEM_COIL", "ITEM_SIGIL",
-	"LIQUID_WATER", "LIQUID_MAGMA", "LIQUID_NITROGEN", "LIQUID_BRINE", "LIQUID_PLASMA", "LIQUID_INK"]
+	"LIQUID_WATER", "LIQUID_MAGMA", "LIQUID_NITROGEN", "LIQUID_BRINE", "LIQUID_PLASMA", "LIQUID_INK",
+	"ITEM_LIQUID_MODULE"]
 const TILES = [0, 0, Planet.EARTH, Planet.ROCK, Planet.WOOD, Planet.LAMP, 0,
 	Planet.PAD, Planet.ALLOY, Planet.GLASS]
 const RECIPES = [
@@ -18,6 +19,7 @@ const RECIPES = [
 	{"id":13, "count":1, "cost":{10:8, 11:5, 15:1}, "info":"DESC_JET"},
 	{"id":22, "count":1, "cost":{16:6, 10:3}, "info":"DESC_DRILL"},
 	{"id":23, "count":1, "cost":{22:1, 18:6, 19:4}, "info":"DESC_PHASE"},
+	{"id":35, "count":1, "cost":{16:4, 18:3, 11:5}, "info":"DESC_LIQUID_MODULE"},
 ]
 # Item and weapon indices are persistent. Append new entries, never reorder.
 const CARAPACE = 24
@@ -31,6 +33,7 @@ const LIQUID_NITROGEN = 31
 const LIQUID_BRINE = 32
 const LIQUID_PLASMA = 33
 const LIQUID_INK = 34
+const LIQUID_MODULE = 35
 const LASER = 1
 const SEEK = 2
 const PHASE = 4
@@ -117,6 +120,8 @@ func pick_id() -> int:
 func locked(idx: int, repaired: bool) -> bool:
 	var id: int = RECIPES[idx].id
 	if id >= 22:
+		if id == LIQUID_MODULE:
+			return counts[id] > 0
 		return tier() >= id-21
 	return (id == 12 and repaired) or (id in [12,13] and counts[id] > 0)
 

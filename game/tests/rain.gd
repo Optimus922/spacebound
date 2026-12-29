@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game = preload("res://scripts/game.gd")
 const Planet = preload("res://scripts/planet.gd")
+const Inventory = preload("res://scripts/inventory.gd")
 const SaveData = preload("res://scripts/save.gd")
 
 var checks := 0
@@ -216,22 +217,21 @@ func run() -> void:
 	check(pool_after_open<pool_after_rain,"Opening the partition drains the original pool")
 	check(room_after_open>room_after_rain,"Opening the partition fills the covered room")
 	check(total_after_open==total_before_open,"Liquid quantity is conserved after opening the partition")
-	# Collect and place one full cell from the rain-fed water, then preserve a
-	# half-full cell through the normal save format.
+	# Collect one full cell from the rain-fed water, then preserve a half-full
+	# cell through the normal save format.
 	var source := full_water_cell(world,x-1,x+1,sy,floor_y)
 	check(source.x>=0,"Rain-fed pool has a full cell for collection")
 	if source.x>=0:
 		var item := int(Planet.LIQUIDS[Planet.WATER_LIQUID].item)
 		var bag_before := game.bag.counts[item]
+		game.bag.counts[Inventory.LIQUID_MODULE] = 1
 		game.pilot.position = Planet.center(source)+Vector2(0,18)
-		game.pointer = Planet.center(source)
-		game.liquid_action(false)
-		check(game.bag.counts[item]==bag_before+1 and world.liquid_at(source.x,source.y)==Planet.AIR,"Tool collects rain water")
+		game.view.snap()
+		game.pointer = Planet.center(source)-game.view.cam
+		game.work.update(.1,true,false,true)
+		check(game.bag.counts[item]==bag_before+1 and world.liquid_at(source.x,source.y)==Planet.AIR,"Pickaxe collects rain water")
 		var target := Vector2i(x+3,sy+1)
-		game.liquid_kind = 0
-		game.pointer = Planet.center(target)
-		game.liquid_action(true)
-		check(game.bag.counts[item]==bag_before and world.liquid_at(target.x,target.y)==Planet.WATER_LIQUID,"Tool places collected rain water")
+		world.write(target.x,target.y,Planet.WATER_LIQUID)
 		world.liquid_amount[target.y*world.cols+target.x] = 128
 		var store := SaveData.new()
 		store.file = "user://rain-test-%d.sav"%Time.get_ticks_usec()
@@ -241,7 +241,7 @@ func run() -> void:
 		store.restore(clone,loaded)
 		check(clone.planet.liquid_at(target.x,target.y)==Planet.WATER_LIQUID,"Half-full water survives save restore")
 		check(clone.planet.liquid_amount[target.y*clone.planet.cols+target.x]==128,"Half-cell liquid amount is preserved exactly")
-		check(clone.bag.counts==game.bag.counts,"Collected and placed water inventory survives save restore")
+		check(clone.bag.counts==game.bag.counts,"Collected water inventory survives save restore")
 		for suffix in ["",".bak",".tmp"]:
 			if FileAccess.file_exists(store.file+suffix):
 				DirAccess.remove_absolute(store.file+suffix)
