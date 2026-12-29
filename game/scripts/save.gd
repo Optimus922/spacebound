@@ -18,7 +18,8 @@ func read() -> Dictionary:
 		var handle := FileAccess.open(file + suffix, FileAccess.READ)
 		if not handle:
 			continue
-		if handle.get_length() < 20 or handle.get_length() > 2*Planet.TITLES.size()*Planet.W*Planet.H+2000000:
+		# Three byte planes per world: terrain, walls and liquid volume.
+		if handle.get_length() < 20 or handle.get_length() > 3*Planet.TITLES.size()*Planet.W*Planet.H+2000000:
 			continue
 		var state = handle.get_var(false)
 		handle.close()
@@ -65,7 +66,7 @@ func valid(state) -> bool:
 	if state.version>=8 and state.cabin.inside and (state.hp<=0 or state.pos.distance_to(Planet.LANDER)>=58):
 		return false
 	var expected_slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
-	var slots_ok := state.counts.size()==expected_slots or (state.version>=7 and state.counts.size()==29)
+	var slots_ok: bool = state.counts.size()==expected_slots or (state.version>=7 and state.counts.size()==29)
 	if state.version>=6:
 		var sizes := [Inventory.GUNS.size()] if state.version>=7 else [7,9]
 		if not state.get("weapons") is Array or state.weapons.size() not in sizes:
@@ -138,10 +139,16 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 		return false
 	if state.has("liquid_amount") and (not state.liquid_amount is PackedByteArray or state.liquid_amount.size()!=width*height):
 		return false
-	var max_tile: int = [Planet.NITROGEN,Planet.NITROGEN,Planet.BRINE,Planet.PLASMA,Planet.INK][world_id] if current else Planet.PAD
-	for id in state.cells:
-		if id > max_tile and not Planet.LIQUIDS.has(int(id)):
+	var amounts: PackedByteArray = state.get("liquid_amount",PackedByteArray())
+	for i in state.cells.size():
+		var id: int = state.cells[i]
+		if id>Planet.RIME and not Planet.LIQUIDS.has(id):
 			return false
+		if not current and id>Planet.PAD:
+			return false
+		if not amounts.is_empty() and (amounts[i]>0)!=(id>=Planet.MAGMA):
+			return false
+
 	if state.has("walls"):
 		if not state.walls is PackedByteArray or state.walls.size() != width * height:
 			return false

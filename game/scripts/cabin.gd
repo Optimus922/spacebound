@@ -160,7 +160,9 @@ static func valid(data) -> bool:
 	for key in ["slots","stock","cargo","crew"]:
 		if not data.get(key) is PackedInt32Array:
 			return false
-	if data.slots.size() not in [8,12,16] or data.stock.size()!=TITLES.size() or data.cargo.size()!=Inventory.NAMES.size() or data.crew.size()!=CREW.size():
+	if data.slots.size() not in [8,12,16] or data.stock.size()!=TITLES.size() or data.crew.size()!=CREW.size():
+		return false
+	if data.cargo.size() not in [Inventory.LIQUID_WATER,Inventory.NAMES.size()]:
 		return false
 	if not data.get("x") is float or not is_finite(data.x) or data.x<40 or data.x>center(data.slots.size()-1)+28:
 		return false
@@ -198,6 +200,7 @@ func restore(data: Dictionary) -> void:
 	slots = data.slots.duplicate()
 	stock = data.stock.duplicate()
 	cargo = data.cargo.duplicate()
+	cargo.resize(Inventory.NAMES.size())
 	crew = data.crew.duplicate()
 	visits = data.visits.duplicate()
 	chapter = data.chapter

@@ -855,7 +855,7 @@ func _input(event: InputEvent) -> void:
 		liquid_tool = not liquid_tool
 		note(tr("LIQUID_TOOL_ON" if liquid_tool else "LIQUID_TOOL_OFF"))
 	elif key==KEY_T and menu=="" and liquid_tool:
-		liquid_kind=(liquid_kind+1)%6
+		liquid_kind=(liquid_kind+1)%Planet.LIQUIDS.size()
 		note(tr(Inventory.NAMES[Inventory.LIQUID_WATER+liquid_kind]))
 	elif key == KEY_E:
 		interact()
@@ -1069,26 +1069,22 @@ func liquid_action(place: bool) -> void:
 	var tile := Planet.cell(pointer+view.cam)
 	if not Planet.inside(tile.x,tile.y) or pilot.core().distance_to(Planet.center(tile))>Actions.REACH:
 		return
-	var ids := [Planet.WATER_LIQUID,Planet.MAGMA,Planet.NITROGEN,Planet.BRINE,Planet.PLASMA,Planet.INK]
-	var items := [Inventory.LIQUID_WATER,Inventory.LIQUID_MAGMA,Inventory.LIQUID_NITROGEN,Inventory.LIQUID_BRINE,Inventory.LIQUID_PLASMA,Inventory.LIQUID_INK]
 	if place:
-		var liquid := liquid_kind
-		var item: int = items[liquid]
-		if planet.at(tile.x,tile.y)!=Planet.AIR:
+		var id: int = Planet.LIQUIDS.keys()[liquid_kind]
+		var item := int(Planet.LIQUIDS[id].item)
+		if planet.at(tile.x,tile.y)!=Planet.AIR or planet.protected(tile.x,tile.y) or bag.counts[item]<=0:
 			return
-		if item!=Inventory.LIQUID_WATER:
-			if bag.counts[item]<=0:
-				return
-			bag.counts[item]-=1
-		planet.write(tile.x,tile.y,ids[liquid])
-		ground.refresh(tile.y)
+		bag.counts[item] -= 1
+		planet.write(tile.x,tile.y,id)
 	else:
 		var liquid := planet.liquid_at(tile.x,tile.y)
 		if liquid==Planet.AIR or planet.liquid_amount[tile.y*planet.cols+tile.x]<255:
 			return
-		bag.counts[int(Planet.LIQUIDS[liquid].item)]+=1
+		var item := int(Planet.LIQUIDS[liquid].item)
+		if bag.counts[item]>=Cabin.MAX_COUNT:
+			return
+		bag.counts[item] += 1
 		planet.write(tile.x,tile.y,Planet.AIR)
-		ground.refresh(tile.y)
 	save_game()
 
 func boss_ready() -> bool:
@@ -1118,9 +1114,11 @@ func _encounters(dt := 0.0) -> void:
 	var wet := storm()
 	var surface_player := Planet.cell(pilot.core())
 	if wet>.12 and liquid_tick%18==0 and abs(surface_player.y-planet.surface[surface_player.x])<=6:
-			var rain_cell := Planet.cell(pilot.core())+Vector2i(0,-7)
-		if Planet.inside(rain_cell.x,rain_cell.y) and planet.at(rain_cell.x,rain_cell.y)==Planet.AIR:
+		var rain_cell := surface_player+Vector2i(0,-7)
+		if rain_cell.y>0 and planet.roof(rain_cell.x,surface_player.y)==-1 \
+				and planet.at(rain_cell.x,rain_cell.y)==Planet.AIR and not planet.protected(rain_cell.x,rain_cell.y):
 			planet.write(rain_cell.x,rain_cell.y,Planet.WATER_LIQUID)
+
 	if rain_foe and (wet<.18 or pilot.position.distance_to(rain_foe.position)>510):
 		_retreat(rain_foe)
 		rain_foe = null

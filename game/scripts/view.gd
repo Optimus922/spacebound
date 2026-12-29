@@ -927,25 +927,32 @@ func _heart() -> void:
 		draw_circle(center,5,Color.WHITE)
 
 func _liquid(x: int, y: int, p: Vector2) -> void:
-	if planet.at(x,y)==Planet.WATER_LIQUID:
-		var depth := y-Planet.SEA
-		var water := Color("4eafe4").lerp(Color("15589f"),clampf(depth*.025,0,1))
-		draw_rect(Rect2(p,Vector2(16,16)),water)
-		if depth<=1:
-			draw_line(p+Vector2(1,3),p+Vector2(15,3),Color("b8f4ff"),1)
+	var liquid := planet.at(x,y)
+	var amount := int(planet.liquid_amount[y*planet.cols+x])
+	var height := ceili(amount*16.0/255)
+	var exposed := planet.at(x,y-1)!=liquid
+	var top := p+Vector2(0,16-height)
+	if liquid==Planet.WATER_LIQUID or height<16 or y<Planet.POOL:
+		var tint: Color = Planet.LIQUIDS[liquid].tint
+		var depth := clampf((y-Planet.SEA)*.015,0,.5) if liquid==Planet.WATER_LIQUID else 0.0
+		draw_rect(Rect2(top,Vector2(16,height)),tint.darkened(depth))
+		if exposed:
+			draw_rect(Rect2(top,Vector2(16,1)),tint.lightened(.55))
 		return
-	var cold := planet.frost
+	var cold := liquid==Planet.NITROGEN
+
 	var bright := Color("88fbff" if cold else "ffce51")
 	var mid := Color("1587cf" if cold else "ed381c")
 	var dark := Color("131d61" if cold else "6b1031")
-	if planet.frontier:
-		bright = Color("f3fcff" if planet.forge else "ffceff")
-		mid = Color("16a6de" if planet.forge else "b73ca7")
-		dark = Color("18305a" if planet.forge else "301444")
-	elif planet.ocean:
+	if liquid in [Planet.PLASMA,Planet.INK]:
+		bright = Color("f3fcff" if liquid==Planet.PLASMA else "ffceff")
+		mid = Color("16a6de" if liquid==Planet.PLASMA else "b73ca7")
+		dark = Color("18305a" if liquid==Planet.PLASMA else "301444")
+	elif liquid==Planet.BRINE:
 		bright = Color("93ffd4")
 		mid = Color("008c82")
 		dark = Color("103253")
+
 	var depth := y-Planet.POOL
 	var wave := sin(x*.77+clock*3)
 	draw_rect(Rect2(p,Vector2(16,16)),mid.lerp(dark,clampf(.16*depth+.08*wave,0,1)))

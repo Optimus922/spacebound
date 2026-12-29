@@ -718,6 +718,8 @@ func _palette() -> PackedColorArray:
 		Color("8da7ba"),Color("3686b2"),Color("fff8ac"),Color("57e8e5")])
 	colors.append_array(PackedColorArray(Planet.ORE_COLORS))
 	colors.append_array(PackedColorArray([Color("ff6330"),Color("5fe1ff"),Color("5cf5ae"),Color("32dcff"),Color("db46ca")]))
+	colors.append(Planet.LIQUIDS[Planet.WATER_LIQUID].tint)
+
 	return colors
 
 func _draw_chart() -> void:
@@ -1318,7 +1320,7 @@ func _pointer() -> void:
 			c = RED
 		if g.slot==0 and g.work.footprint.size.x>1:
 			_mining_preview()
-		elif g.slot != 1 and g.slot != 6 and g.work.reachable:
+		elif g.slot < Inventory.TILES.size() and g.slot != 1 and g.slot != 6 and g.work.reachable:
 			var start: Vector2 = Vector2(tile*16)-g.view.cam
 			var id: int = Inventory.TILES[g.slot]
 			if id > 0 and active and planet.at(tile.x,tile.y)==0:

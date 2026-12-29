@@ -191,8 +191,8 @@ func _fluid_move(x: int, y: int, nx: int, ny: int, id: int, limit: int) -> int:
 	var from := y*cols+x
 	var to := ny*cols+nx
 	var target := int(cells[to])
-		if target!=AIR and target!=id:
-		if not LIQUIDS.has(target) or int(LIQUIDS[id].density)<=int(LIQUIDS[target].density):
+	if target!=AIR and target!=id:
+		if ny<=y or not LIQUIDS.has(target) or int(LIQUIDS[id].density)<=int(LIQUIDS[target].density):
 			return 0
 		if liquid_amount[from]==255 and liquid_amount[to]==255:
 			cells[to]=id
@@ -213,26 +213,24 @@ func _fluid_move(x: int, y: int, nx: int, ny: int, id: int, limit: int) -> int:
 	return moved
 
 func simulate_liquids(tick: int, center_x: int, center_y: int) -> void:
-	var direction := 1 if tick%2==0 else -1
-	var begin := maxi(1,center_x-48) if direction==1 else mini(cols-2,center_x+48)
-	var finish := mini(cols-1,center_x+48) if direction==1 else maxi(0,center_x-48)
+	# Bottom-up order limits each fall to one cell per step. A checkerboard
+	# pass keeps freshly transferred liquid from travelling twice sideways.
+	var left := maxi(1,center_x-48)
+	var right := mini(cols-2,center_x+48)
 	for y in range(mini(rows-2,center_y+48),maxi(0,center_y-48),-1):
-		for x in range(begin,finish,direction):
-			var id := liquid_at(x,y)
-			if id==AIR or x<maxi(1,center_x-48) or x>=mini(cols-1,center_x+48) or posmod(x+y+tick,2)!=0:
+		for x in range(left+posmod(left+y+tick,2),right+1,2):
+			var index := y*cols+x
+			if liquid_amount[index]==0:
 				continue
+			var id := int(cells[index])
 			var spec: Dictionary = LIQUIDS[id]
-			var amount := int(liquid_amount[y*cols+x])
-			var moved_down := _fluid_move(x,y,x,y+1,id,int(spec.fall))
-			amount -= moved_down
-			if amount<=0:
+			if _fluid_move(x,y,x,y+1,id,int(spec.fall)*32)>0:
 				continue
-			var side := direction if (x+tick)%2==0 else -direction
-			for step in int(spec.spread):
-				var moved := _fluid_move(x,y,x+side*(step+1),y,id,mini(8,amount))
-				if moved==0:
-					break
-				amount -= moved
+			var first := 1 if (tick & 2)==0 else -1
+			for side in [first,-first]:
+				var difference := int(liquid_amount[index])-int(liquid_amount[index+side])
+				if difference>1:
+					_fluid_move(x,y,x+side,y,id,mini(difference>>1,int(spec.spread)*8))
 
 func protected(x: int, y: int) -> bool:
 	if x <= 0 or x >= W - 1 or y >= H - 1 or y < 1:
@@ -455,31 +453,35 @@ func _seabed() -> void:
 	biomes.paint_sea(surface,WATER,CORE_TOP)
 
 func _water_systems() -> void:
-	# Shallow water collects in low terrain near the landing route. The basin
-	# remains exposed to the air so players can reach it with the liquid tool.
-	if kind == FOREST:
-		var basin_x := mid+38
-		var basin_floor: int = surface[basin_x]+4
-		for x in range(basin_x-5,basin_x+6):
-			if absi(x-basin_x)==5:
-				for y in range(surface[x],basin_floor):
-					write(x,y,ROCK)
-			else:
-				for y in range(surface[x],basin_floor):
-					write(x,y,WATER_LIQUID if y>=basin_floor-2 else AIR)
-	# A small underground aquifer is placed in an excavatable pocket on every
-	# generated terrestrial world. Its cells use the same dynamic liquid store.
-	if not ocean:
-		var aquifer_x := mid+78
-		var aquifer_floor: int = surface[aquifer_x]+26
-		for x in range(aquifer_x-4,aquifer_x+5):
-			var half_width := 4-absi(x-aquifer_x)
-			for y in range(aquifer_floor-half_width-2,aquifer_floor+1):
-				if at(x,y)!=BEDROCK:
-					write(x,y,AIR)
-		for x in range(aquifer_x-3,aquifer_x+4):
-			for y in range(aquifer_floor-2,aquifer_floor):
+	if ocean:
+		return
+	if kind==FOREST:
+		# Keep the marked descent clear. Cut steps down to an open pond
+		# and line the bottom even where the original ground contained caves.
+		var cx := mid+120
+		var bottom := surface[cx]+4
+		for x in range(cx-6,cx+7):
+			bottom = maxi(bottom,surface[x]+2)
+		for x in range(cx-6,cx+7):
+			var bed := bottom-maxi(0,absi(x-cx)-3)
+			trees.erase(x)
+			herbs.erase(x)
+			for y in range(mini(surface[x],bed),bottom+1):
+				write(x,y,ROCK if y>=bed else WATER_LIQUID if y>=bottom-2 else AIR)
+			# The water surface is the exposed top of the two-cell pond.
+			surface[x] = bottom-2
+	# The grid's eastern station occupies the original aquifer site.
+	var center_x := mid-114 if frontier else mid+78
+	var floor_y := surface[center_x]+26
+	for x in range(center_x-5,center_x+6):
+		var dx := absi(x-center_x)
+		for y in range(floor_y-7+dx,floor_y+1):
+			if dx==5 or y==floor_y:
+				write(x,y,ROCK)
+			elif y>=floor_y-2:
 				write(x,y,WATER_LIQUID)
+			else:
+				write(x,y,AIR)
 
 func _outposts() -> void:
 	for v in vaults:
@@ -1016,6 +1018,7 @@ func inherit_district(old) -> void:
 			var dst := y*W+tx
 			var src := y*OLD_W+x
 			cells[dst] = old.cells[src]
+			liquid_amount[dst] = old.liquid_amount[src]
 			walls[dst] = old.walls[src]
 			biomes.ids[dst] = offset+old.biomes.ids[src]
 	var outside := nests
