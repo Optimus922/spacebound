@@ -58,11 +58,11 @@ const INK = 22
 const WATER_LIQUID = 23
 const LIQUIDS = {
 	WATER_LIQUID:{item=29,density=1,fall=8,spread=5,damage=0,tint=Color("4eafe4")},
-	MAGMA:{item=30,density=3,fall=4,spread=1,damage=28,tint=Color("ff593b")},
-	NITROGEN:{item=31,density=1,fall=8,spread=4,damage=12,tint=Color("7ceaff")},
-	BRINE:{item=32,density=2,fall=5,spread=2,damage=20,tint=Color("36dbcc")},
-	PLASMA:{item=33,density=1,fall=9,spread=5,damage=22,tint=Color("ff9b46")},
-	INK:{item=34,density=1,fall=3,spread=1,damage=16,tint=Color("c266e6")},
+	MAGMA:{item=30,density=3,fall=4,spread=1,damage=28,hazard="HAZARD_HEAT",tint=Color("ff593b")},
+	NITROGEN:{item=31,density=1,fall=8,spread=4,damage=12,hazard="HAZARD_COLD",tint=Color("7ceaff")},
+	BRINE:{item=32,density=2,fall=5,spread=2,damage=20,hazard="HAZARD_BRINE",tint=Color("36dbcc")},
+	PLASMA:{item=33,density=1,fall=9,spread=5,damage=22,hazard="GRID_POOL",tint=Color("ff9b46")},
+	INK:{item=34,density=1,fall=3,spread=1,damage=16,hazard="RUNE_POOL",tint=Color("c266e6")},
 }
 const ORE_COLORS = [Color("ddaa8a"),Color("f1f8ff"),Color("567aff"),Color("d494ff"),Color("ff462c"),Color("6cffe5")]
 const DROPS = [-1, 2, 3, 10, 11, 4, 3, -1, 8, 9, 5, 7, 16, 17, 18, 19, 20, 21, -1, -1]
@@ -94,6 +94,8 @@ var opened := [false, false, false]
 var defeated := {}
 # Floor coordinate -> {tier, style (0 = freestanding), opened}.
 var caches := {}
+# Keep later loot structures out of the basins and their access shafts.
+var _basin_bounds: Array[Rect2i] = []
 const CACHE_COLORS = [Color("ffb75a"),Color("54eafb"),Color("f491ff")]
 const CACHE_NAMES = ["CACHE_FIELD","CACHE_SURVEY","CACHE_RELIC"]
 var nests: Array[Vector3i] = []
@@ -290,6 +292,7 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	opened.fill(false)
 	defeated.clear()
 	caches.clear()
+	_basin_bounds.clear()
 	currents.clear()
 	rune_order.clear()
 	biomes = Biomes.new(value,frost,cols,rows,revision == 0,ocean,kind if frontier else 0)
@@ -381,6 +384,9 @@ func _cache_site(p: Vector2i, style: int, fresh: bool) -> bool:
 	for other: Vector2i in caches:
 		if p.distance_squared_to(other)<18*18:
 			return false
+	for bounds in _basin_bounds:
+		if bounds.has_point(p):
+			return false
 	var radius := 4 if style else 1
 	for x in range(p.x-radius,p.x+radius+1):
 		if absi(p.y-surface[x])<7 and (trees.has(x) or herbs.has(x)):
@@ -402,7 +408,8 @@ func _cache_site(p: Vector2i, style: int, fresh: bool) -> bool:
 		for x in range(p.x-4,p.x+5):
 			var dx := absi(x-p.x)
 			for y in range(p.y-6,p.y):
-				write(x,y,AIR)
+				if not ocean or y>=surface[x]:
+					write(x,y,AIR)
 			write(x,p.y,ALLOY)
 			if dx>=2:
 				write(x,p.y-6,GLASS if dx==3 else ALLOY)
@@ -433,9 +440,14 @@ func _seabed() -> void:
 			for y in range(SEA,SEA+2):
 				write(x,y,ALLOY)
 			if x in [HOME-14,HOME-5,HOME+5]:
+				# Leave a swim-through below the pier so the sea remains connected.
 				for y in range(WATER,floor_y):
-					write(x,y,ALLOY)
+					if y<WATER+8 or y>=WATER+12:
+						write(x,y,ALLOY)
 		surface[x] = floor_y
+		for y in range(WATER,floor_y):
+			if at(x,y)==AIR:
+				write(x,y,WATER_LIQUID)
 		for y in range(floor_y,CORE_TOP):
 			var d := y-floor_y
 			if d>7 and absf(caves.get_noise_2d(x,y*1.4))>.31:
@@ -448,6 +460,12 @@ func _seabed() -> void:
 				id = COPPER
 			write(x,y,id)
 		write(x,H-1,BEDROCK)
+	# At steep shelf edges a neighbouring column can expose a cave
+	# directly to open water. Seal these edges before simulation starts.
+	for x in range(1,W-1):
+		for y in range(surface[x],maxi(surface[x-1],surface[x+1])):
+			if at(x,y)==AIR:
+				write(x,y,ROCK)
 	biomes.paint_sea(surface,WATER,CORE_TOP)
 
 func _water_systems() -> void:
@@ -471,68 +489,75 @@ func _water_systems() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed ^ 0x51a7e
 	var liquids := LIQUIDS.keys()
-	for band in 3:
-		var left := 180+band*1250
-		var right := mini(W-180,left+1000)
-		var cx := rng.randi_range(left,right)
-		for attempt in 30:
-			cx = rng.randi_range(left,right)
-			if abs(cx-HOME)>180 and abs(cx-vaults[0].x)>32 and abs(cx-vaults[1].x)>32 and abs(cx-vaults[2].x)>32 and abs(cx-mid)>26:
-				break
-		var surface_liquid: int = liquids[rng.randi_range(0,liquids.size()-1)]
-		_surface_pool(cx,surface_liquid,6+band)
-	# Five mineable caverns, kept above the core and away from its boundary.
-	for band in 5:
-		var left := 100+band*780
-		var right := left+660
-		if band==2:
-			right = HOME-190
-		elif band==3:
-			left = HOME+190
-			right = left+470
-		var cx := rng.randi_range(left,right)
-		for attempt in 32:
-			cx = rng.randi_range(left,right)
-			if abs(cx-HOME)>180:
-				break
-		var cy := maxi(surface[cx]+18,rng.randi_range(SEA+78,mini(CORE_TOP-26,SEA+270)))
-		var cave_liquid: int = liquids[rng.randi_range(0,liquids.size()-1)]
-		_underground_pool(cx,cy,cave_liquid)
+	# Disjoint bands reserve the landing district and all story sites (HOME +/- 180).
+	var shores: Array[int] = []
+	for band in [Vector2i(180,1180),Vector2i(1430,HOME-190),Vector2i(2680,3680)]:
+		var cx := rng.randi_range(band.x,band.y)
+		shores.append(cx)
+		_surface_pool(cx,liquids[rng.randi_range(0,liquids.size()-1)],rng.randi_range(7,9))
+	for band in [Vector2i(100,760),Vector2i(880,1540),Vector2i(1660,HOME-190),
+			Vector2i(HOME+190,HOME+660),Vector2i(3220,3880)]:
+		# Shift a conflicting shaft within its band, clear of the shore.
+		var cx := rng.randi_range(band.x,band.y)
+		for shore in shores:
+			if absi(cx-shore)<40:
+				cx = shore+40 if shore+40<=band.y else shore-40
+		var ground := surface[cx]
+		for x in range(cx-8,cx+9):
+			ground = maxi(ground,surface[x])
+		var top := rng.randi_range(maxi(SEA+78,ground+20),CORE_TOP-26)
+		_underground_pool(cx,top,liquids[rng.randi_range(0,liquids.size()-1)])
 
-func _surface_pool(cx: int, liquid: int, seed_offset: int) -> void:
-	var width := 14+posmod(seed_offset,4)
-	var floor_y := surface[cx]+8
-	for x in range(cx-width/2-2,cx+width/2+3):
-		floor_y = maxi(floor_y,surface[x]+8)
-	for x in range(cx-width/2-2,cx+width/2+3):
-		if x<2 or x>=W-2:
-			continue
+func _surface_pool(cx: int, liquid: int, radius: int) -> void:
+	# Open 13-17 by 6 pools. On Thalune even the bed is above sea level.
+	var top := WATER-7 if ocean else surface[cx]+1
+	_basin_bounds.append(Rect2i(cx-radius-13,top-8,2*radius+27,30))
+	for x in range(cx-radius-8,cx+radius+9):
+		var edge := absi(x-cx)-radius
+		var rim := top-1+maxi(0,edge-1)
+		if not ocean and edge>1:
+			rim = clampi(surface[x],top-edge,top+edge-2)
+		trees.erase(x)
+		herbs.erase(x)
+		var bottom := WATER-1 if ocean else maxi(top+6,surface[x])
+		for y in range(mini(surface[x],rim-5),bottom+1):
+			var id := AIR
+			if edge<0:
+				if y>=top:
+					id = liquid if y<top+6 else ROCK
+			elif y>=rim:
+				id = ROCK
+			write(x,y,id)
+		surface[x] = top if edge<0 else rim
+
+func _underground_pool(cx: int, top: int, liquid: int) -> void:
+	# A three-cell shaft opens directly into the chamber. Leave a mineable
+	# seabed cap so the ocean cannot flood it before the player arrives.
+	_basin_bounds.append(Rect2i(cx-13,0,27,top+18))
+	for x in range(cx-8,cx+9):
 		var dx := absi(x-cx)
-		for y in range(surface[x],floor_y+1):
-			if y==floor_y or dx>=width/2:
+		for y in range(top-5,top+10):
+			if dx>=7 or y==top-5 or y>=top+8 or (dx==6 and y==top+7):
 				write(x,y,ROCK)
-			elif y>=floor_y-6:
-				write(x,y,liquid)
 			else:
+				write(x,y,liquid if y>=top else AIR)
+	# Flatten the hatch across steep biome boundaries. The two side
+	# columns keep adjacent seawater out of the shaft on vertical cliffs.
+	var entrance := surface[cx]
+	for x in range(cx-2,cx+3):
+		entrance = mini(entrance,surface[x])
+	for x in range(cx-2,cx+3):
+		trees.erase(x)
+		herbs.erase(x)
+		if ocean:
+			surface[x] = entrance
+			write(x,entrance,EARTH)
+		if absi(x-cx)<=1:
+			for y in range(entrance+int(ocean),top):
 				write(x,y,AIR)
-		surface[x] = floor_y-6
-
-func _underground_pool(cx: int, cy: int, liquid: int) -> void:
-	var width := 14
-	var height := 10
-	var entrance_x := cx+width/2
-	for y in range(surface[entrance_x]+1,cy-height/2):
-		write(entrance_x,y,AIR)
-	for x in range(cx-width/2-1,cx+width/2+2):
-		for y in range(cy-height/2-1,cy+height/2+2):
-			var dx := absi(x-cx)
-			var dy := absi(y-cy)
-			if dx>=width/2 or dy>=height/2 or (dx==width/2-1 and dy==height/2-1):
+		elif ocean:
+			for y in range(entrance+1,top-5):
 				write(x,y,ROCK)
-			elif y>=cy:
-				write(x,y,liquid)
-			else:
-				write(x,y,AIR)
 
 func _outposts() -> void:
 	for v in vaults:
@@ -904,7 +929,10 @@ func _island(rng: RandomNumberGenerator, cx: int, radius: int, kind: int) -> voi
 func clear_above(x: int, y: int) -> bool:
 	for dx in range(-1,2):
 		for dy in range(-3,0):
-			if solid(x+dx,y+dy) or at(x+dx,y+dy)>=MAGMA:
+			var id := at(x+dx,y+dy)
+			if ocean and id==WATER_LIQUID and y+dy>=WATER and y+dy<surface[x+dx]:
+				continue
+			if solid(x+dx,y+dy) or id>=MAGMA:
 				return false
 	return true
 

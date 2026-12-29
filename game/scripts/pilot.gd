@@ -83,16 +83,17 @@ func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool, dive
 		var rise := pressed or held
 		var direction := Vector2(axis,float(dive)-float(rise)).limit_length()
 		var goal := direction*133.0 if direction!=Vector2.ZERO else Vector2(0,-9)
-		var surface := core().y-Planet.WATER*Planet.T
+		# The surface can be at any elevation, including deep caverns.
+		var near_surface := not world.submerged(core()-Vector2(0,12))
 		# Slow the initial plunge. Float at breathing height; allow a diagonal breach.
 		velocity.y = minf(velocity.y,155)
-		if surface<12 and not dive:
+		if near_surface and not dive:
 			goal.x = axis*134
 			goal.y = -318 if rise else 0
 		if hurt_time<.88:
 			velocity.x = move_toward(velocity.x,goal.x,dt*800)
 			velocity.y = move_toward(velocity.y,goal.y,dt*760)
-			if surface<12 and rise and not dive:
+			if near_surface and rise and not dive:
 				breach = .78
 				velocity.y = goal.y
 				velocity.x = axis*190

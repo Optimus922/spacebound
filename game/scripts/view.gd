@@ -929,6 +929,9 @@ func _heart() -> void:
 func _liquid(x: int, y: int, p: Vector2) -> void:
 	var liquid := planet.at(x,y)
 	var amount := int(planet.liquid_amount[y*planet.cols+x])
+	# The ocean backdrop already draws the open sea and its animated surface.
+	if planet.ocean and liquid==Planet.WATER_LIQUID and y>=Planet.WATER and y<planet.surface[x] and amount==255:
+		return
 	var height := ceili(amount*16.0/255)
 	var exposed := planet.at(x,y-1)!=liquid
 	var top := p+Vector2(0,16-height)

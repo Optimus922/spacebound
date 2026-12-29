@@ -925,7 +925,7 @@ func _physics_process(dt: float) -> void:
 		_breathe(dt,was_swimming)
 	if planet.frontier:
 		_frontier(dt)
-	_exposure(dt)
+	_exposure(dt,dive)
 	sound.movement(grounded and pilot.velocity.y < -200)
 	jump_tap = false
 	if pilot.landing or (pilot.is_on_floor() and pilot.walked > 0 and ticks%7 == 0):
@@ -1038,7 +1038,7 @@ func _frontier(dt: float) -> void:
 		sound.play("hurt")
 		note(tr("GRID_SHOCK"))
 
-func _exposure(dt: float) -> void:
+func _exposure(dt: float, diving := false) -> void:
 	var feet := Planet.cell(pilot.position-Vector2(0,1))
 	var fluid := planet.liquid_at(feet.x,feet.y)
 	if not Planet.LIQUIDS.has(fluid):
@@ -1051,19 +1051,20 @@ func _exposure(dt: float) -> void:
 		pilot.energy = maxf(0,pilot.energy-dt*42)
 		pilot.regen_delay = 1.6
 		pilot.velocity.x *= .75
-	if planet.frontier:
-		if planet.forge:
-			pilot.energy = maxf(0,pilot.energy-dt*60)
-			pilot.regen_delay = 1.2
-		var impulse := Vector2.UP*205 if planet.forge else Vector2(0,-425)
-		if pilot.hit(bag.gear.pool_damage(damage>>1 if planet.attuned else damage),impulse):
-			sound.play("hurt")
-			note(tr("GRID_POOL" if planet.forge else "RUNE_POOL"))
-		return
-	if pilot.hit(bag.gear.pool_damage(damage>>1 if planet.attuned else damage),Vector2(0,-195)):
+	elif fluid==Planet.PLASMA:
+		pilot.energy = maxf(0,pilot.energy-dt*60)
+		pilot.regen_delay = 1.2
+	var recoil := 425 if fluid==Planet.INK else 205 if fluid==Planet.PLASMA else 195
+	# A full kick at first foot contact can keep the pilot bouncing above
+	# low-gravity pools. Diving counters recoil, never contact damage.
+	if diving:
+		recoil = 32
+	elif pilot.swimming:
+		recoil = mini(recoil,205)
+	if pilot.hit(bag.gear.pool_damage(damage>>1 if planet.attuned else damage),Vector2.UP*recoil):
 		sound.play("hurt")
-		note(tr("HAZARD_COLD" if fluid==Planet.NITROGEN else "HAZARD_HEAT" if fluid==Planet.MAGMA else "HAZARD_BRINE"),1.2)
-		burst(pilot.core(),Planet.LIQUIDS[fluid].tint,12,48)
+		note(tr(spec.hazard),1.2)
+		burst(pilot.core(),spec.tint,12,48)
 
 func liquid_action(place: bool) -> void:
 	var tile := Planet.cell(pointer+view.cam)

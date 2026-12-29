@@ -153,9 +153,7 @@ func run() -> void:
 		for suffix in ["",".bak",".tmp"]:
 			if FileAccess.file_exists(store.file+suffix):
 				DirAccess.remove_absolute(store.file+suffix)
-		clone.free()
+		for node in [clone.pilot,clone.ground,clone.view,clone.hud,clone]:
+			node.free()
 	print("RAIN: wet_time=%d dry_time=%d pool=%d->%d room=%d->%d total=%d->%d->%d checks=%d/%d"%[wet_time,dry_time,pool_before,pool_after_rain,room_after_rain,room_after_open,total_before,total_after_rain,total_after_open,checks-failures,checks])
-	game.queue_free()
-	await process_frame
-	await process_frame
-	quit(int(failures>0))
+	game.finish(int(failures>0))
