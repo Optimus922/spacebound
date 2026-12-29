@@ -440,11 +440,11 @@ func note(text: String, duration := 1.8) -> void:
 	toast = text
 	toast_time = duration
 
-func burst(at: Vector2, color: Color, count: int, speed: float) -> void:
+func burst(at: Vector2, color: Color, count: int, speed: float, max_size := 3) -> void:
 	for i in count:
 		var impulse := Vector2.UP.rotated(randf_range(-1.98,1.98))*randf_range(12,speed)
 		dust.append({"pos":at,"v":impulse,"life":randf_range(.18,.54),"color":color,
-				"size":randi_range(1,3)})
+				"size":randi_range(1,max_size)})
 
 func _particles(dt: float) -> void:
 	for i in range(dust.size()-1,-1,-1):
@@ -921,8 +921,7 @@ func _physics_process(dt: float) -> void:
 	var dive := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
 	var was_swimming := pilot.swimming
 	pilot.step(dt,planet,axis if capture == "" else 0.0,jump_tap,jump,dive)
-	if planet.ocean:
-		_breathe(dt,was_swimming)
+	_breathe(dt,was_swimming)
 	if planet.frontier:
 		_frontier(dt)
 	_exposure(dt,dive)
@@ -986,15 +985,15 @@ func _capture() -> void:
 func _breathe(dt: float, was_swimming: bool) -> void:
 	if was_swimming!=pilot.swimming:
 		sound.play("splash",pilot.core())
-		burst(pilot.core(),Color("87ffff"),19,97)
+		burst(pilot.core(),Color("87ffff"),19,97,1)
 	var head := pilot.position-Vector2(0,30)
-	if planet.opened.count(true)==3 or not planet.submerged(head) or planet.shelter(pilot.core())>=0:
+	if (planet.ocean and planet.opened.count(true)==3) or not planet.submerged(head) or planet.shelter(pilot.core())>=0:
 		pilot.oxygen = minf(100,pilot.oxygen+38*dt)
 		return
 	var before := pilot.oxygen
 	pilot.oxygen = maxf(0,before-dt*bag.gear.air_rate())
 	if before>25 and pilot.oxygen<=25:
-		note(tr("LOW_AIR"),4)
+		note(tr("LOW_AIR" if planet.ocean else "LOW_AIR_POOL"),4)
 	if pilot.oxygen<=0 and pilot.hit(8,Vector2.UP*67):
 		sound.play("hurt")
 		note(tr("NO_AIR"),1.2)
@@ -1041,7 +1040,7 @@ func _frontier(dt: float) -> void:
 func _exposure(dt: float, diving := false) -> void:
 	var feet := Planet.cell(pilot.position-Vector2(0,1))
 	var fluid := planet.liquid_at(feet.x,feet.y)
-	if not Planet.LIQUIDS.has(fluid):
+	if not Planet.LIQUIDS.has(fluid) or not planet.submerged(pilot.position-Vector2(0,1)):
 		return
 	var spec: Dictionary = Planet.LIQUIDS[fluid]
 	var damage := int(spec.damage)
@@ -1064,7 +1063,7 @@ func _exposure(dt: float, diving := false) -> void:
 	if pilot.hit(bag.gear.pool_damage(damage>>1 if planet.attuned else damage),Vector2.UP*recoil):
 		sound.play("hurt")
 		note(tr(spec.hazard),1.2)
-		burst(pilot.core(),spec.tint,12,48)
+		burst(pilot.core(),spec.tint,12,48,1)
 
 func liquid_action(place: bool) -> void:
 	var tile := Planet.cell(pointer+view.cam)

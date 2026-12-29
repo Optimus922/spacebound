@@ -739,9 +739,9 @@ func _weather() -> void:
 		elif icy:
 			draw_rect(Rect2(x,y,1+i%3,1+i%2),Color(.88,1,1,fade*(.51+.26*sin(i+clock))))
 		else:
-			draw_line(Vector2(x+3,y-10),Vector2(x,y),Color(.73,.89,1,fade*(.28+.07*(i%5))))
+			draw_line(Vector2(x+1,y-3),Vector2(x,y),Color(.73,.89,1,fade*(.28+.07*(i%5))))
 			if roofs[col]-y <= 6:
-				draw_rect(Rect2(x-2,roofs[col]-2,5,1),Color(.7,.94,1,.55*exposure[col]))
+				draw_rect(Rect2(x-1,roofs[col]-2,2,1),Color(.7,.94,1,.55*exposure[col]))
 
 func _draw() -> void:
 	if not planet:
@@ -926,13 +926,18 @@ func _heart() -> void:
 		draw_circle(center,9,CYAN)
 		draw_circle(center,5,Color.WHITE)
 
+const DROP_SIZE := Vector2(2,3)
+
 func _liquid(x: int, y: int, p: Vector2) -> void:
 	var liquid := planet.at(x,y)
 	var amount := int(planet.liquid_amount[y*planet.cols+x])
 	# The ocean backdrop already draws the open sea and its animated surface.
 	if planet.ocean and liquid==Planet.WATER_LIQUID and y>=Planet.WATER and y<planet.surface[x] and amount==255:
 		return
-	var height := ceili(amount*16.0/255)
+	if planet.falling(x,y):
+		draw_rect(Rect2(p+((Vector2.ONE*T-DROP_SIZE)*.5).floor(),DROP_SIZE),Planet.LIQUIDS[liquid].tint)
+		return
+	var height := planet.liquid_height(x,y)
 	var exposed := planet.at(x,y-1)!=liquid
 	var top := p+Vector2(0,16-height)
 	if liquid==Planet.WATER_LIQUID or height<16 or y<Planet.POOL:

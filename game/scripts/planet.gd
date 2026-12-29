@@ -141,7 +141,52 @@ func title() -> String:
 
 func submerged(p: Vector2) -> bool:
 	var tile := cell(p)
-	return inside(tile.x,tile.y) and at(tile.x,tile.y) in LIQUIDS and liquid_amount[tile.y*cols+tile.x]>0
+	if liquid_at(tile.x,tile.y)==AIR or falling(tile.x,tile.y):
+		return false
+	return p.y >= (tile.y+1)*T-liquid_height(tile.x,tile.y)
+
+func liquid_height(x: int, y: int) -> int:
+	return ceili(liquid_amount[y*cols+x]*float(T)/255)
+
+func falling(x: int, y: int) -> bool:
+	if at(x,y+1)==AIR or (liquid_at(x,y+1)!=AIR and liquid_amount[(y+1)*cols+x]<255):
+		return true
+	return _outlet(x,y,at(x,y))!=0
+
+# A floor alone cannot hold liquid. Follow the actual terrain to a bank
+# or a lower outlet. Protected air (e.g. the lander) is never a bank.
+# Return the distance to a spillway, zero for a bank, -1 for runoff.
+func _bank(x: int, y: int, side: int) -> int:
+	var reach := cols if y>=POOL else 48
+	for distance in range(1,reach+1):
+		var nx := x+side*distance
+		if solid(nx,y):
+			return 0
+		if at(nx,y)==LAMP or (at(nx,y)==AIR and protected(nx,y)):
+			return -1
+		if at(nx,y+1)==AIR:
+			return distance
+	return -1
+
+const DISPERSE := 2
+
+# Shared by movement, rendering and immersion so a drop cannot flash as a
+# full tile or trigger swimming on the frame it hits a flat floor.
+func _outlet(x: int, y: int, id: int) -> int:
+	# The continuous sea is bounded by the world edges, outside the local pass.
+	if ocean and id==WATER_LIQUID and y>=WATER and y<surface[x]:
+		return 0
+	if liquid_amount[y*cols+x]==255 and at(x,y-1)!=AIR and at(x-1,y)!=AIR and at(x+1,y)!=AIR:
+		return 0
+	if at(x,y+1) in [AIR,LAMP,PAD,ALLOY,GLASS,WOOD] or protected(x,y):
+		return DISPERSE
+	var west := _bank(x,y,-1)
+	var east := _bank(x,y,1)
+	if west==0 and east==0:
+		return 0
+	if west>0 or east>0:
+		return -1 if west>0 and (east<=0 or west<=east) else 1
+	return DISPERSE
 
 func shelter(p: Vector2) -> int:
 	if ocean:
@@ -225,6 +270,13 @@ func simulate_liquids(tick: int, center_x: int, center_y: int) -> void:
 			var id := int(cells[index])
 			var spec: Dictionary = LIQUIDS[id]
 			if _fluid_move(x,y,x,y+1,id,int(spec.fall)*32)>0:
+				continue
+			var outlet := _outlet(x,y,id)
+			if outlet==DISPERSE:
+				write(x,y,AIR)
+				continue
+			if outlet!=0:
+				_fluid_move(x,y,x+outlet,y,id,255)
 				continue
 			var first := 1 if (tick & 2)==0 else -1
 			for side in [first,-first]:

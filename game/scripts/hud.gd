@@ -160,8 +160,7 @@ func _life() -> void:
 		for k in range(1,5):
 			draw_rect(Rect2(63+k*15,y+1,1,8),Color(INK,.56))
 		text(str(amount),151,y-3,PAPER,true)
-	if planet.ocean:
-		_dive_info()
+	_dive_info()
 
 func _dive_info() -> void:
 	var next := planet.opened.find(false)
@@ -169,12 +168,12 @@ func _dive_info() -> void:
 		frame(Rect2(12,52,155,22))
 		var air := ceili(pilot.oxygen)
 		var c := RED if air<=25 else TEAL
-		var label := "AIR_LOOP" if next<0 else "AIR_DOME" if planet.shelter(pilot.core())>=0 else "OXYGEN"
+		var label := "AIR_LOOP" if planet.ocean and next<0 else "AIR_DOME" if planet.shelter(pilot.core())>=0 else "OXYGEN"
 		text(tr(label),19,55,c)
 		flat(Rect2(70,59,61,8),INK,1)
 		draw_rect(Rect2(71,60,roundi(59*air*.01),6),c)
 		text(str(air),148,55,c,true)
-	if next<0 or planet.shelter(pilot.core())>=0:
+	if not planet.ocean or next<0 or planet.shelter(pilot.core())>=0:
 		return
 	var delta := Planet.center(planet.vaults[next])-Vector2(0,60)-pilot.core()
 	var msg := tr("DOME_NEXT").format({"site":tr(Planet.SITES[next]),"distance":roundi(delta.length()/Planet.T)})

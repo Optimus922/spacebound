@@ -296,6 +296,7 @@ OXYGEN,氧气,O2
 AIR_DOME,补氧中,Refill
 AIR_LOOP,循环供氧,Recycled
 LOW_AIR,氧气不足  /  上浮、靠近水母或海底站，按住 R 可召回。,Low air / Surface or find a jelly or dome. Hold R to recall.
+LOW_AIR_POOL,氧气不足  /  上浮或按住 R 召回。,Low air / Surface or hold R to recall.
 NO_AIR,氧气耗尽  /  按住 R 召回,Out of oxygen / Hold R to recall
 HAZARD_BRINE,高压盐池 · 尽快上浮,Pressure burn / Swim up
 DIVE_SURVEY,点击潜入 · 1–3 海底站 · Tab 换星 · K 星核,Click to dive  /  1-3: Domes  /  Tab: Planet  /  K: Core

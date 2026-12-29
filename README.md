@@ -22,6 +22,10 @@ Open `Cabin.cmd` to try the story with temporary supplies. Press E at the photo,
 
 ## 液体
 
+雨滴与流下的液体只画成 2 × 3 像素的小滴，落入有底、两侧有岸的低洼处才积水。平地上的水会流向低处或散去，登陆艇、信标等设施不能托住水。挖开池壁可以引流。头部没入任意液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，按住 `R` 召回。三站循环供氧只在澜汐星生效。
+
+Rain and falling liquid appear as small drops. Dig a trough with a floor and banks on both sides to collect water. Drops run off flat ground and structures. Your air lasts about 50 seconds with your head submerged in any liquid, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe, or hold `R` to recall. The three linked domes recycle air only on Thalune.
+
 液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；打开封闭地形后，流体会进入空格，固体阻挡流动。按 `R` 切换液体工具，`T` 选纯水、岩浆、液氮、盐水、电浆或咒墨，左键收集满格液体，右键在空格放置。霁潮星雨势期间会生成纯水，登陆区附近有地表水池；各陆地星球的地下生成有可挖掘的含水洞穴。五颗星核液池也写入动态液体填充量，可采集后随世界存档保存。气体留待后续。
 
 | 星球 | 星核液体 |
@@ -174,9 +178,12 @@ godot --headless --path game --import --quiet
 godot --headless --path game --fixed-fps 60 --script res://tests/smoke.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/frontier.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/routes.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/rain.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/liquid.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/ocean.gd
 ```
 
-先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看三组测试是否全过。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。`routes.gd` 验证航图与目标定位，去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出八张双语检查图。改动枪械或旧存档后再跑 `arsenal.gd`，改动首领或掉落后再跑 `trial.gd`。
+先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看各组测试是否全过。`rain.gd` 检查积水条件、液滴、浸没、氧气和翻译宽度；去掉 `--headless` 并追加 `-- --out=<已有目录>` 可保存中英文低氧画面。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。`routes.gd` 验证航图与目标定位，去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出八张双语检查图。改动枪械或旧存档后再跑 `arsenal.gd`，改动首领或掉落后再跑 `trial.gd`。
 
 **个人游戏进度单独迁移**：Git 只同步工程。若想接着玩，先退出游戏，备份目标机器已有存档，再将原机 `tidewake_01.sav` 和已有的 `.sav.bak` 复制到新机对应目录。语言和音量偏好可另带 `tidewake_language.cfg`、`tidewake_mix.cfg`。只继续开发可跳过。
 

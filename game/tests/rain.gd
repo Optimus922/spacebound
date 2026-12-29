@@ -80,6 +80,98 @@ func full_water_cell(world: Planet, x0: int, x1: int, y0: int, y1: int) -> Vecto
 				return Vector2i(x,y)
 	return Vector2i(-1,-1)
 
+func test_surfaces(world: Planet) -> void:
+	var x := Planet.HOME+400
+	var y := 17
+	for col in range(x-55,x+56):
+		for row in range(y-2,y+1):
+			world.write(col,row,Planet.AIR)
+		world.write(col,y+1,Planet.ROCK)
+	world.write(x,y,Planet.WATER_LIQUID)
+	check(not world.submerged(Planet.center(Vector2i(x,y))),"Fresh runoff is not a swimming tile")
+	for i in 6:
+		world.simulate_liquids(i,x,y)
+	check(region_mass(world,x-50,x+50,y,y)==0,"No film on flat ground")
+	for pos in [Planet.LANDER,Planet.BEACON]:
+		var tile := Planet.cell(pos)-Vector2i(0,7)
+		world.write(tile.x,tile.y,Planet.WATER_LIQUID)
+		for i in 8:
+			world.simulate_liquids(i,tile.x,tile.y)
+		check(region_mass(world,tile.x-4,tile.x+4,tile.y,Planet.SEA)==0,"Protected air cannot support a pool "+str(pos))
+	world.write(x-3,y,Planet.ROCK)
+	world.write(x+3,y,Planet.ROCK)
+	for material in [Planet.ALLOY,Planet.PAD,Planet.LAMP,Planet.GLASS,Planet.WOOD]:
+		world.write(x,y+1,material)
+		world.write(x,y,Planet.WATER_LIQUID)
+		for i in 4:
+			world.simulate_liquids(i,x,y)
+		check(region_mass(world,x-2,x+2,y,y)==0,"Object tops cannot support puddles "+str(material))
+	world.write(x,y+1,Planet.ROCK)
+	world.write(x,y,Planet.WATER_LIQUID)
+	for i in 60:
+		world.simulate_liquids(i,x,y)
+	check(region_mass(world,x-2,x+2,y,y)==255,"Five-wide trough holds one full measure")
+	world.write(x+3,y,Planet.AIR)
+	for i in 24:
+		world.simulate_liquids(i,x,y)
+	check(region_mass(world,x-5,x+5,y,y)==0,"A single bank does not trap a film")
+
+func test_air(game: Game, world: Planet, x: int, y: int) -> void:
+	var p := game.pilot
+	world.opened.fill(true)
+	for row in range(y,y+4):
+		for col in range(x-1,x+2):
+			world.write(col,row,Planet.WATER_LIQUID)
+		world.write(x+2,row,Planet.ROCK)
+	var head := Planet.center(Vector2i(x,y))
+	world.liquid_amount[y*world.cols+x] = 127
+	check(not world.submerged(head-Vector2.DOWN) and world.submerged(head),"Half-full surface follows rendered waterline")
+	p.position = head+Vector2(0,31)
+	p.oxygen = 26
+	p.velocity = Vector2.ZERO
+	game.menu = ""
+	game.liquid_tick = 1 # Keep the half-full fixture still during the input frame.
+	game._physics_process(1.0/60)
+	check(p.oxygen<26 and p.swimming,"Non-ocean gameplay drains oxygen even after all sites")
+	game._breathe(.5,true)
+	check(game.toast==game.tr("LOW_AIR_POOL"),"Low air warning gives land instructions")
+	game.bag.gear.worn = [3,4,5,-1]
+	var before := p.oxygen
+	game._breathe(1,true)
+	check(is_equal_approx(p.oxygen,before-1),"Dive gear halves consumption")
+	p.oxygen = .01
+	p.hp = 100
+	p.hurt_time = 0
+	game._breathe(.1,true)
+	game._breathe(.1,true)
+	check(p.oxygen==0 and p.hp==92,"Drowning respects damage cooldown")
+	p.position = head+Vector2(0,29)
+	game._breathe(1,true)
+	check(p.oxygen==38 and world.submerged(p.core()),"Breathe while still swimming")
+	world.write(x,y-3,Planet.WATER_LIQUID)
+	p.oxygen = 23
+	check(world.falling(x,y-3) and not world.submerged(head-Vector2(0,48)),"Falling drops cannot drown the pilot")
+	check(game.view.DROP_SIZE.x<=2 and game.view.DROP_SIZE.y<=3,"Falling drop stays small relative to 16 px tile")
+	check(root.content_scale_size==Vector2i(640,360) and root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_KEEP and root.content_scale_mode==Window.CONTENT_SCALE_MODE_VIEWPORT,"Keep proportional 16:9 pixel viewport")
+	for locale in ["zh_CN","en"]:
+		TranslationServer.set_locale(locale)
+		for key in ["LOW_AIR_POOL","NO_AIR","OXYGEN"]:
+			var label := game.tr(key)
+			var width := game.hud.FONT.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+			check(label!=key and width<=(50 if key=="OXYGEN" else 610),"Translated air UI fits "+locale+" "+key)
+		for arg in OS.get_cmdline_user_args():
+			if not arg.begins_with("--out="):
+				continue
+			game.set_physics_process(false)
+			game.view.snap()
+			game.note(game.tr("LOW_AIR_POOL"))
+			game.hud.queue_redraw()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var image := root.get_texture().get_image()
+			var path := arg.trim_prefix("--out=").path_join("rain-"+locale+".png")
+			check(image.get_size()==Vector2i(640,360) and image.save_png(path)==OK,path)
+
 func run() -> void:
 	var fixture := build_rain_test_world()
 	var world: Planet = fixture.world
@@ -155,5 +247,7 @@ func run() -> void:
 				DirAccess.remove_absolute(store.file+suffix)
 		for node in [clone.pilot,clone.ground,clone.view,clone.hud,clone]:
 			node.free()
+	test_surfaces(world)
+	await test_air(game,world,x,sy)
 	print("RAIN: wet_time=%d dry_time=%d pool=%d->%d room=%d->%d total=%d->%d->%d checks=%d/%d"%[wet_time,dry_time,pool_before,pool_after_rain,room_after_rain,room_after_open,total_before,total_after_rain,total_after_open,checks-failures,checks])
 	game.finish(int(failures>0))

@@ -71,6 +71,10 @@ to start at the lander with the beacon repaired. These demos leave your campaign
 5. 靠近信号舱按 E 解码。用透镜、铜矿和潮晶制作喷射背包，制作后自动穿戴。
 6. 只要修好信标就能启航。到登陆艇旁按 E，用方向键或鼠标选择目的地，回车或点击启航。
 
+各星球积水与氧气
+挖出有底、两侧有岸的凹槽可接雨水。头部没入液体会耗氧，氧气耗尽会受伤。W 或空格上浮，按住 R 召回。潜潮全套耗氧减半。
+Dig a trough with two banks to catch rain. Submerging your head drains air on every world. Rise with W or Space or hold R to recall before you take damage. Full Dive gear halves air use.
+
 澜汐星：海底探索
 1. 从码头右侧入海。A / D 游动，S 下潜，W 或空格上浮，按住方向和上浮可跃出水面。
 2. 首次下潜有约 50 秒氧气。水面、粉色水母和海底站都能补氧。注意避开带背刺的鳗鱼。
