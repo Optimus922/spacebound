@@ -319,6 +319,7 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	else:
 		_forest()
 	if generation == GENERATOR:
+		_water_systems()
 		_minerals()
 		_core()
 		if ocean:
@@ -452,6 +453,33 @@ func _seabed() -> void:
 			write(x,y,id)
 		write(x,H-1,BEDROCK)
 	biomes.paint_sea(surface,WATER,CORE_TOP)
+
+func _water_systems() -> void:
+	# Shallow water collects in low terrain near the landing route. The basin
+	# remains exposed to the air so players can reach it with the liquid tool.
+	if kind == FOREST:
+		var basin_x := mid+38
+		var basin_floor: int = surface[basin_x]+4
+		for x in range(basin_x-5,basin_x+6):
+			if absi(x-basin_x)==5:
+				for y in range(surface[x],basin_floor):
+					write(x,y,ROCK)
+			else:
+				for y in range(surface[x],basin_floor):
+					write(x,y,WATER_LIQUID if y>=basin_floor-2 else AIR)
+	# A small underground aquifer is placed in an excavatable pocket on every
+	# generated terrestrial world. Its cells use the same dynamic liquid store.
+	if not ocean:
+		var aquifer_x := mid+78
+		var aquifer_floor: int = surface[aquifer_x]+26
+		for x in range(aquifer_x-4,aquifer_x+5):
+			var half_width := 4-absi(x-aquifer_x)
+			for y in range(aquifer_floor-half_width-2,aquifer_floor+1):
+				if at(x,y)!=BEDROCK:
+					write(x,y,AIR)
+		for x in range(aquifer_x-3,aquifer_x+4):
+			for y in range(aquifer_floor-2,aquifer_floor):
+				write(x,y,WATER_LIQUID)
 
 func _outposts() -> void:
 	for v in vaults:
