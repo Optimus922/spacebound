@@ -138,10 +138,8 @@ func title() -> String:
 	return TranslationServer.translate(TITLES[kind])
 
 func submerged(p: Vector2) -> bool:
-	if not ocean or p.y<WATER*T:
-		return false
 	var tile := cell(p)
-	return at(tile.x,tile.y) in [AIR,LAMP,BRINE]
+	return inside(tile.x,tile.y) and at(tile.x,tile.y) in LIQUIDS and liquid_amount[tile.y*cols+tile.x]>0
 
 func shelter(p: Vector2) -> int:
 	if ocean:
@@ -453,9 +451,7 @@ func _seabed() -> void:
 	biomes.paint_sea(surface,WATER,CORE_TOP)
 
 func _water_systems() -> void:
-	if ocean:
-		return
-	if kind==FOREST:
+	if not ocean and kind==FOREST:
 		# Keep the marked descent clear. Cut steps down to an open pond
 		# and line the bottom even where the original ground contained caves.
 		var cx := mid+120
@@ -470,16 +466,71 @@ func _water_systems() -> void:
 				write(x,y,ROCK if y>=bed else WATER_LIQUID if y>=bottom-2 else AIR)
 			# The water surface is the exposed top of the two-cell pond.
 			surface[x] = bottom-2
-	# The grid's eastern station occupies the original aquifer site.
-	var center_x := mid-114 if frontier else mid+78
-	var floor_y := surface[center_x]+26
-	for x in range(center_x-5,center_x+6):
-		var dx := absi(x-center_x)
-		for y in range(floor_y-7+dx,floor_y+1):
-			if dx==5 or y==floor_y:
+	# Keep generated liquid basins separate from sites and resolve their liquid
+	# from the world seed so a newly created planet is reproducible.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed ^ 0x51a7e
+	var liquids := LIQUIDS.keys()
+	for band in 3:
+		var left := 180+band*1250
+		var right := mini(W-180,left+1000)
+		var cx := rng.randi_range(left,right)
+		for attempt in 30:
+			cx = rng.randi_range(left,right)
+			if abs(cx-HOME)>180 and abs(cx-vaults[0].x)>32 and abs(cx-vaults[1].x)>32 and abs(cx-vaults[2].x)>32 and abs(cx-mid)>26:
+				break
+		var surface_liquid: int = liquids[rng.randi_range(0,liquids.size()-1)]
+		_surface_pool(cx,surface_liquid,6+band)
+	# Five mineable caverns, kept above the core and away from its boundary.
+	for band in 5:
+		var left := 100+band*780
+		var right := left+660
+		if band==2:
+			right = HOME-190
+		elif band==3:
+			left = HOME+190
+			right = left+470
+		var cx := rng.randi_range(left,right)
+		for attempt in 32:
+			cx = rng.randi_range(left,right)
+			if abs(cx-HOME)>180:
+				break
+		var cy := maxi(surface[cx]+18,rng.randi_range(SEA+78,mini(CORE_TOP-26,SEA+270)))
+		var cave_liquid: int = liquids[rng.randi_range(0,liquids.size()-1)]
+		_underground_pool(cx,cy,cave_liquid)
+
+func _surface_pool(cx: int, liquid: int, seed_offset: int) -> void:
+	var width := 14+posmod(seed_offset,4)
+	var floor_y := surface[cx]+8
+	for x in range(cx-width/2-2,cx+width/2+3):
+		floor_y = maxi(floor_y,surface[x]+8)
+	for x in range(cx-width/2-2,cx+width/2+3):
+		if x<2 or x>=W-2:
+			continue
+		var dx := absi(x-cx)
+		for y in range(surface[x],floor_y+1):
+			if y==floor_y or dx>=width/2:
 				write(x,y,ROCK)
-			elif y>=floor_y-2:
-				write(x,y,WATER_LIQUID)
+			elif y>=floor_y-6:
+				write(x,y,liquid)
+			else:
+				write(x,y,AIR)
+		surface[x] = floor_y-6
+
+func _underground_pool(cx: int, cy: int, liquid: int) -> void:
+	var width := 14
+	var height := 10
+	var entrance_x := cx+width/2
+	for y in range(surface[entrance_x]+1,cy-height/2):
+		write(entrance_x,y,AIR)
+	for x in range(cx-width/2-1,cx+width/2+2):
+		for y in range(cy-height/2-1,cy+height/2+2):
+			var dx := absi(x-cx)
+			var dy := absi(y-cy)
+			if dx>=width/2 or dy>=height/2 or (dx==width/2-1 and dy==height/2-1):
+				write(x,y,ROCK)
+			elif y>=cy:
+				write(x,y,liquid)
 			else:
 				write(x,y,AIR)
 

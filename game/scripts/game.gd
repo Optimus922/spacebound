@@ -1039,31 +1039,31 @@ func _frontier(dt: float) -> void:
 		note(tr("GRID_SHOCK"))
 
 func _exposure(dt: float) -> void:
-	if pilot.position.y<Planet.POOL*Planet.T:
-		return
 	var feet := Planet.cell(pilot.position-Vector2(0,1))
-	var fluid := planet.at(feet.x,feet.y)
-	if fluid<Planet.MAGMA:
+	var fluid := planet.liquid_at(feet.x,feet.y)
+	if not Planet.LIQUIDS.has(fluid):
 		return
+	var spec: Dictionary = Planet.LIQUIDS[fluid]
+	var damage := int(spec.damage)
+	if damage<=0:
+		return
+	if fluid==Planet.NITROGEN:
+		pilot.energy = maxf(0,pilot.energy-dt*42)
+		pilot.regen_delay = 1.6
+		pilot.velocity.x *= .75
 	if planet.frontier:
 		if planet.forge:
 			pilot.energy = maxf(0,pilot.energy-dt*60)
 			pilot.regen_delay = 1.2
 		var impulse := Vector2.UP*205 if planet.forge else Vector2(0,-425)
-		if pilot.hit(bag.gear.pool_damage(11 if planet.attuned else 22),impulse):
+		if pilot.hit(bag.gear.pool_damage(damage>>1 if planet.attuned else damage),impulse):
 			sound.play("hurt")
 			note(tr("GRID_POOL" if planet.forge else "RUNE_POOL"))
 		return
-	var cold := fluid==Planet.NITROGEN
-	if cold:
-		pilot.energy = maxf(0,pilot.energy-dt*42)
-		pilot.regen_delay = 1.6
-		pilot.velocity.x *= .75
-	var damage := 20 if fluid==Planet.BRINE else 12 if cold else 28
 	if pilot.hit(bag.gear.pool_damage(damage>>1 if planet.attuned else damage),Vector2(0,-195)):
 		sound.play("hurt")
-		note(tr("HAZARD_BRINE" if fluid==Planet.BRINE else "HAZARD_COLD" if cold else "HAZARD_HEAT"),1.2)
-		burst(pilot.core(),Color("7adaff" if cold else "ff783d"),12,48)
+		note(tr("HAZARD_COLD" if fluid==Planet.NITROGEN else "HAZARD_HEAT" if fluid==Planet.MAGMA else "HAZARD_BRINE"),1.2)
+		burst(pilot.core(),Planet.LIQUIDS[fluid].tint,12,48)
 
 func liquid_action(place: bool) -> void:
 	var tile := Planet.cell(pointer+view.cam)
