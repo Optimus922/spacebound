@@ -455,7 +455,17 @@ func _particles(dt: float) -> void:
 		if p.life <= 0:
 			dust.remove_at(i)
 
+func clear_mouse_actions() -> void:
+	primary = false
+	secondary = false
+	click_left = false
+	click_right = false
+	beam = false
+	work.reset_cut()
+
 func home() -> void:
+	liquid_tool = false
+	clear_mouse_actions()
 	_retreat(warden)
 	warden = null
 	sound.play("recall")
@@ -480,14 +490,9 @@ func show_menu(id: String) -> void:
 	if id not in ["flight","tune","complete","resonance","intro"] and menu not in ["flight","intro"]:
 		sound.play("switch",Vector2.INF,-15)
 	menu = id
-	beam = false
-	work.progress = 0
+	clear_mouse_actions()
 	recall = 0
 	jump_tap = false
-	primary = false
-	secondary = false
-	click_left = false
-	click_right = false
 	hud.reset_focus()
 	hud.queue_redraw()
 
@@ -851,8 +856,9 @@ func _input(event: InputEvent) -> void:
 		change_width()
 	elif key == KEY_F5:
 		save_game(true)
-	elif key==KEY_R and menu=="":
+	elif key==KEY_O:
 		liquid_tool = not liquid_tool
+		clear_mouse_actions()
 		note(tr("LIQUID_TOOL_ON" if liquid_tool else "LIQUID_TOOL_OFF"))
 	elif key==KEY_T and menu=="" and liquid_tool:
 		liquid_kind=(liquid_kind+1)%Planet.LIQUIDS.size()

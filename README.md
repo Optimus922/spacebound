@@ -24,9 +24,9 @@ Open `Cabin.cmd` to try the story with temporary supplies. Press E at the photo,
 
 雨滴与流下的液体只画成 2 × 3 像素的小滴，落入有底、两侧有岸的低洼处才积水。平地上的水会流向低处或散去，登陆艇、信标等设施不能托住水。挖开池壁可以引流。头部没入任意液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，按住 `R` 召回。三站循环供氧只在澜汐星生效。
 
-Rain and falling liquid appear as small drops. Dig a trough with a floor and banks on both sides to collect water. Drops run off flat ground and structures. Your air lasts about 50 seconds with your head submerged in any liquid, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe, or hold `R` to recall. The three linked domes recycle air only on Thalune.
+Press `O` to toggle the liquid tool, `T` to switch liquids, left click to collect a full tile and right click to pour. Select any hotbar slot to exit (`1` pick, `2` gun). Rain and falling liquid appear as small drops. Dig a trough with a floor and banks on both sides to collect water. Drops run off flat ground and structures. Your air lasts about 50 seconds with your head submerged in any liquid, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe, or hold `R` to recall. The three linked domes recycle air only on Thalune.
 
-液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；打开封闭地形后，流体会进入空格，固体阻挡流动。按 `R` 切换液体工具，`T` 选纯水、岩浆、液氮、盐水、电浆或咒墨，左键收集满格液体，右键在空格放置。霁潮星雨势期间会生成纯水，登陆区附近有地表水池；各陆地星球的地下生成有可挖掘的含水洞穴。五颗星核液池也写入动态液体填充量，可采集后随世界存档保存。气体留待后续。
+液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；打开封闭地形后，流体会进入空格，固体阻挡流动。按字母 `O` 切换液体工具（按 `1` 切回镐、`2` 切回枪，或选择快捷栏任一格退出），`T` 选纯水、岩浆、液氮、盐水、电浆或咒墨，左键收集满格液体，右键在空格放置。霁潮星雨势期间会生成纯水，登陆区附近有地表水池；各陆地星球的地下生成有可挖掘的含水洞穴。五颗星核液池也写入动态液体填充量，可采集后随世界存档保存。气体留待后续。
 
 | 星球 | 星核液体 |
 | --- | --- |
@@ -178,6 +178,7 @@ godot --headless --path game --import --quiet
 godot --headless --path game --fixed-fps 60 --script res://tests/smoke.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/frontier.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/routes.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/field_input.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/rain.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/liquid.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/ocean.gd

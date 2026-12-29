@@ -358,14 +358,14 @@ func _slot_label(id: int) -> String:
 	return tr(bag.label(id))
 
 func _width_visible() -> bool:
-	return g.slot==0 and bag.tier()>0 and not g.work.background
+	return not g.liquid_tool and g.slot==0 and bag.tier()>0 and not g.work.background
 
 func _hotbar() -> void:
 	var hovered := -1
 	for i in 10:
 		var x := 151 + i*34
 		var y := 316
-		var focus: bool = i==g.slot
+		var focus: bool = not g.liquid_tool and i==g.slot
 		var box := Rect2(x,y,32,33)
 		var over: bool = box.has_point(g.pointer) and g.menu == ""
 		if over:
@@ -384,6 +384,9 @@ func _hotbar() -> void:
 			draw_rect(Rect2(x+10,y+32,12,2),GOLD)
 	if hovered >= 0:
 		tip = _slot_label(hovered)
+	elif g.liquid_tool:
+		var fluid := tr(Inventory.NAMES[Inventory.LIQUID_WATER+g.liquid_kind])
+		_tag(tr("LIQUID_MODE").format({"fluid":fluid}),Vector2(320,300),TEAL)
 	elif g.work.background:
 		_tag(tr("WALL"),Vector2(320,300),TEAL)
 	elif g.label_time > 0:
@@ -1312,6 +1315,9 @@ func _pointer() -> void:
 		draw_colored_polygon(PackedVector2Array([p,p+Vector2(0,14),p+Vector2(4,10),p+Vector2(11,9)]),INK)
 		draw_colored_polygon(PackedVector2Array([p+Vector2(1,2),p+Vector2(1,11),p+Vector2(4,8),p+Vector2(8,8)]),PAPER)
 	else:
+		if g.liquid_tool:
+			icon(Inventory.LIQUID_WATER+g.liquid_kind,p.x-4,p.y-4)
+			return
 		var tile: Vector2i = g.work.tile
 		var active: bool = g.work.reachable and not planet.protected(tile.x,tile.y)
 		var c := TEAL if active else GRAY

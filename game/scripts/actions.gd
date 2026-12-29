@@ -39,6 +39,10 @@ func hint(text: String) -> void:
 		note_delay = .85
 
 func select(slot: int) -> void:
+	if game.liquid_tool:
+		game.liquid_tool = false
+		game.toast_time = 0
+		game.clear_mouse_actions()
 	game.slot = posmod(slot, Inventory.NAMES.size())
 	game.sound.play("switch",Vector2.INF,-14)
 	if game.slot < Inventory.TILES.size() and Inventory.TILES[game.slot] > 0:
