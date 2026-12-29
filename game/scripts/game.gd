@@ -57,6 +57,9 @@ var charge_time := 0.0
 const GRID_TIME = 5.0
 var rain_foe: Foe
 var last_rain_spawn := -1
+var liquid_tick := 0
+var liquid_tool := false
+var liquid_kind := 0
 var trial_demo := OS.has_feature("trial_demo")
 var repaired := false
 var slot := 0
@@ -848,6 +851,12 @@ func _input(event: InputEvent) -> void:
 		change_width()
 	elif key == KEY_F5:
 		save_game(true)
+	elif key==KEY_R and menu=="":
+		liquid_tool = not liquid_tool
+		note(tr("LIQUID_TOOL_ON" if liquid_tool else "LIQUID_TOOL_OFF"))
+	elif key==KEY_T and menu=="" and liquid_tool:
+		liquid_kind=(liquid_kind+1)%6
+		note(tr(Inventory.NAMES[Inventory.LIQUID_WATER+liquid_kind]))
 	elif key == KEY_E:
 		interact()
 	elif key == KEY_F:
@@ -856,6 +865,8 @@ func _input(event: InputEvent) -> void:
 		jump_tap = true
 	elif key >= KEY_0 and key <= KEY_9:
 		work.select(9 if key == KEY_0 else key-KEY_1)
+	elif key==KEY_MINUS or key==KEY_EQUAL:
+		work.select(posmod(slot+(-1 if key==KEY_MINUS else 1),Inventory.NAMES.size()))
 
 func _physics_process(dt: float) -> void:
 	ticks += 1
@@ -924,10 +935,18 @@ func _physics_process(dt: float) -> void:
 	if layer != work.background:
 		work.progress = 0
 		work.background = layer
-	work.update(dt,(primary or click_left) and active,(secondary or click_right) and active,click_left)
+	if not liquid_tool:
+		work.update(dt,(primary or click_left) and active,(secondary or click_right) and active,click_left)
+	if liquid_tool and active and (click_left or click_right):
+		liquid_action(click_right)
 	click_left = false
 	click_right = false
 	_encounters(dt)
+	liquid_tick += 1
+	if liquid_tick % 3 == 0:
+		var liquid_center := Planet.cell(pilot.position)
+		planet.simulate_liquids(liquid_tick,liquid_center.x,liquid_center.y)
+		ground.follow(pilot.position)
 	work.bullets(dt)
 	for foe in foes:
 		if foe.step(dt,pilot,sound,planet):
@@ -1046,6 +1065,32 @@ func _exposure(dt: float) -> void:
 		note(tr("HAZARD_BRINE" if fluid==Planet.BRINE else "HAZARD_COLD" if cold else "HAZARD_HEAT"),1.2)
 		burst(pilot.core(),Color("7adaff" if cold else "ff783d"),12,48)
 
+func liquid_action(place: bool) -> void:
+	var tile := Planet.cell(pointer+view.cam)
+	if not Planet.inside(tile.x,tile.y) or pilot.core().distance_to(Planet.center(tile))>Actions.REACH:
+		return
+	var ids := [Planet.WATER_LIQUID,Planet.MAGMA,Planet.NITROGEN,Planet.BRINE,Planet.PLASMA,Planet.INK]
+	var items := [Inventory.LIQUID_WATER,Inventory.LIQUID_MAGMA,Inventory.LIQUID_NITROGEN,Inventory.LIQUID_BRINE,Inventory.LIQUID_PLASMA,Inventory.LIQUID_INK]
+	if place:
+		var liquid := liquid_kind
+		var item: int = items[liquid]
+		if planet.at(tile.x,tile.y)!=Planet.AIR:
+			return
+		if item!=Inventory.LIQUID_WATER:
+			if bag.counts[item]<=0:
+				return
+			bag.counts[item]-=1
+		planet.write(tile.x,tile.y,ids[liquid])
+		ground.refresh(tile.y)
+	else:
+		var liquid := planet.liquid_at(tile.x,tile.y)
+		if liquid==Planet.AIR or planet.liquid_amount[tile.y*planet.cols+tile.x]<255:
+			return
+		bag.counts[int(Planet.LIQUIDS[liquid].item)]+=1
+		planet.write(tile.x,tile.y,Planet.AIR)
+		ground.refresh(tile.y)
+	save_game()
+
 func boss_ready() -> bool:
 	return (planet.kind!=Planet.FOREST or repaired) and planet.attuned and not planet.opened.has(false) \
 		and not warden and not planet.prize_claimed and planet.prize==Vector2i.ZERO
@@ -1071,6 +1116,11 @@ func _encounters(dt := 0.0) -> void:
 	if planet.kind!=Planet.FOREST:
 		return
 	var wet := storm()
+	var surface_player := Planet.cell(pilot.core())
+	if wet>.12 and liquid_tick%18==0 and abs(surface_player.y-planet.surface[surface_player.x])<=6:
+			var rain_cell := Planet.cell(pilot.core())+Vector2i(0,-7)
+		if Planet.inside(rain_cell.x,rain_cell.y) and planet.at(rain_cell.x,rain_cell.y)==Planet.AIR:
+			planet.write(rain_cell.x,rain_cell.y,Planet.WATER_LIQUID)
 	if rain_foe and (wet<.18 or pilot.position.distance_to(rain_foe.position)>510):
 		_retreat(rain_foe)
 		rain_foe = null

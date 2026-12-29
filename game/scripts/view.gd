@@ -453,7 +453,7 @@ func _terrain() -> void:
 			if id == Planet.AIR:
 				continue
 			var p := Vector2(x*T,y*T) - cam
-			if id>=Planet.MAGMA:
+			if Planet.LIQUIDS.has(id):
 				_liquid(x,y,p)
 				continue
 			if id>=Planet.IRON:
@@ -927,6 +927,13 @@ func _heart() -> void:
 		draw_circle(center,5,Color.WHITE)
 
 func _liquid(x: int, y: int, p: Vector2) -> void:
+	if planet.at(x,y)==Planet.WATER_LIQUID:
+		var depth := y-Planet.SEA
+		var water := Color("4eafe4").lerp(Color("15589f"),clampf(depth*.025,0,1))
+		draw_rect(Rect2(p,Vector2(16,16)),water)
+		if depth<=1:
+			draw_line(p+Vector2(1,3),p+Vector2(15,3),Color("b8f4ff"),1)
+		return
 	var cold := planet.frost
 	var bright := Color("88fbff" if cold else "ffce51")
 	var mid := Color("1587cf" if cold else "ed381c")

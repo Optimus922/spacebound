@@ -496,6 +496,14 @@ ARCANE_SAFE,法则逆转 · 进入绿色护印躲避全场咒爆！,Rule reverse
 ARCANE_CHEST,缄月秘匣,Moon reliquary
 ITEM_COIL,感应线圈,Coil
 ITEM_SIGIL,星纹残片,Rune shard
+LIQUID_WATER,纯水,Pure water
+LIQUID_MAGMA,岩浆,Magma
+LIQUID_NITROGEN,液氮,Liquid nitrogen
+LIQUID_BRINE,高压盐水,Pressure brine
+LIQUID_PLASMA,电浆,Plasma
+LIQUID_INK,咒墨,Spell ink
+LIQUID_TOOL_ON,液体工具已启用。左键收集，右键放置，T 切换液体。,Liquid tool on. Left click collects, right click places, T changes fluid.
+LIQUID_TOOL_OFF,液体工具已关闭。,Liquid tool off.
 SRC_COIL,铸衡机械,Kilnaxis bots
 SRC_SIGIL,铭咒灵体,Vellora spirits
 GUN_ARC,跳弧铳,Arc Splicer

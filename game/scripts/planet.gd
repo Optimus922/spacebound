@@ -55,6 +55,15 @@ const NITROGEN = 19
 const BRINE = 20
 const PLASMA = 21
 const INK = 22
+const WATER_LIQUID = 23
+const LIQUIDS = {
+	WATER_LIQUID:{item=29,density=1,fall=8,spread=5,damage=0,tint=Color("4eafe4")},
+	MAGMA:{item=30,density=3,fall=4,spread=1,damage=28,tint=Color("ff593b")},
+	NITROGEN:{item=31,density=1,fall=8,spread=4,damage=12,tint=Color("7ceaff")},
+	BRINE:{item=32,density=2,fall=5,spread=2,damage=20,tint=Color("36dbcc")},
+	PLASMA:{item=33,density=1,fall=9,spread=5,damage=22,tint=Color("ff9b46")},
+	INK:{item=34,density=1,fall=3,spread=1,damage=16,tint=Color("c266e6")},
+}
 const ORE_COLORS = [Color("ddaa8a"),Color("f1f8ff"),Color("567aff"),Color("d494ff"),Color("ff462c"),Color("6cffe5")]
 const DROPS = [-1, 2, 3, 10, 11, 4, 3, -1, 8, 9, 5, 7, 16, 17, 18, 19, 20, 21, -1, -1]
 const HARDNESS = [0.0, 0.14, 0.26, 0.43, 0.48, 0.16, 0.36, 999.0, 0.25, 0.12, 0.08, 0.15, .41, .47, .52, .58, .63, .63, 0, 0]
@@ -75,6 +84,7 @@ var biomes: Biomes
 var level: int:
 	get: return biomes.level
 var cells := PackedByteArray()
+var liquid_amount := PackedByteArray()
 var walls := PackedByteArray()
 var surface := PackedInt32Array()
 var trees := {}
@@ -169,6 +179,60 @@ func solid(x: int, y: int) -> bool:
 
 func write(x: int, y: int, id: int) -> void:
 	cells[y * cols + x] = id
+	liquid_amount[y * cols + x] = 255 if LIQUIDS.has(id) else 0
+
+func liquid_at(x: int, y: int) -> int:
+	var id := at(x,y)
+	return id if LIQUIDS.has(id) and liquid_amount[y*cols+x]>0 else AIR
+
+func _fluid_move(x: int, y: int, nx: int, ny: int, id: int, limit: int) -> int:
+	if nx<1 or nx>=cols-1 or ny<1 or ny>=rows-1:
+		return 0
+	var from := y*cols+x
+	var to := ny*cols+nx
+	var target := int(cells[to])
+		if target!=AIR and target!=id:
+		if not LIQUIDS.has(target) or int(LIQUIDS[id].density)<=int(LIQUIDS[target].density):
+			return 0
+		if liquid_amount[from]==255 and liquid_amount[to]==255:
+			cells[to]=id
+			cells[from]=target
+			return 255
+		return 0
+	if target==AIR and protected(nx,ny):
+		return 0
+	var moved := mini(limit,mini(int(liquid_amount[from]),255-int(liquid_amount[to])))
+	if moved<=0:
+		return 0
+	if target==AIR:
+		cells[to]=id
+	liquid_amount[to] += moved
+	liquid_amount[from] -= moved
+	if liquid_amount[from]==0:
+		cells[from]=AIR
+	return moved
+
+func simulate_liquids(tick: int, center_x: int, center_y: int) -> void:
+	var direction := 1 if tick%2==0 else -1
+	var begin := maxi(1,center_x-48) if direction==1 else mini(cols-2,center_x+48)
+	var finish := mini(cols-1,center_x+48) if direction==1 else maxi(0,center_x-48)
+	for y in range(mini(rows-2,center_y+48),maxi(0,center_y-48),-1):
+		for x in range(begin,finish,direction):
+			var id := liquid_at(x,y)
+			if id==AIR or x<maxi(1,center_x-48) or x>=mini(cols-1,center_x+48) or posmod(x+y+tick,2)!=0:
+				continue
+			var spec: Dictionary = LIQUIDS[id]
+			var amount := int(liquid_amount[y*cols+x])
+			var moved_down := _fluid_move(x,y,x,y+1,id,int(spec.fall))
+			amount -= moved_down
+			if amount<=0:
+				continue
+			var side := direction if (x+tick)%2==0 else -direction
+			for step in int(spec.spread):
+				var moved := _fluid_move(x,y,x+side*(step+1),y,id,mini(8,amount))
+				if moved==0:
+					break
+				amount -= moved
 
 func protected(x: int, y: int) -> bool:
 	if x <= 0 or x >= W - 1 or y >= H - 1 or y < 1:
@@ -236,6 +300,8 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	world_seed = value
 	cells.resize(cols * rows)
 	cells.fill(AIR)
+	liquid_amount.resize(cols * rows)
+	liquid_amount.fill(0)
 	walls.resize(cols * rows)
 	walls.fill(AIR)
 	surface.resize(cols)

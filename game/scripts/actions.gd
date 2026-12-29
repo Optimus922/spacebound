@@ -39,9 +39,9 @@ func hint(text: String) -> void:
 		note_delay = .85
 
 func select(slot: int) -> void:
-	game.slot = posmod(slot, 10)
+	game.slot = posmod(slot, Inventory.NAMES.size())
 	game.sound.play("switch",Vector2.INF,-14)
-	if Inventory.TILES[game.slot] > 0:
+	if game.slot < Inventory.TILES.size() and Inventory.TILES[game.slot] > 0:
 		last_build = game.slot
 	reset_cut()
 	game.label_time = 1.65
@@ -78,8 +78,8 @@ func update(dt: float, left: bool, right: bool, tap: bool) -> void:
 			heal()
 	elif not reachable:
 		hint(tr("RANGE"))
-	elif right or Inventory.TILES[slot] > 0:
-		build(slot if Inventory.TILES[slot] > 0 else last_build)
+	elif right or (slot < Inventory.TILES.size() and Inventory.TILES[slot] > 0):
+		build(slot if slot < Inventory.TILES.size() and Inventory.TILES[slot] > 0 else last_build)
 	elif slot == 0:
 		mine(dt)
 
@@ -131,7 +131,9 @@ func _preview(aim: Vector2) -> void:
 			if not Planet.inside(x,y) or pilot.core().distance_squared_to(Planet.center(point))>REACH*REACH:
 				continue
 			var material := _material(point)
-			if tree<0 and (material==Planet.AIR or material==Planet.BEDROCK or material>=Planet.MAGMA):
+			if tree<0 and (material==Planet.AIR or material==Planet.BEDROCK):
+				continue
+			if Planet.LIQUIDS.has(material):
 				continue
 			if width>1 and material not in [Planet.EARTH,Planet.ROCK,Planet.BASALT] and not Planet.mineral(material):
 				continue
@@ -176,6 +178,8 @@ func mine(dt: float) -> void:
 	var rows := {}
 	for point in targets:
 		var id := _material(point)
+		if Planet.LIQUIDS.has(id):
+			continue
 		var drop: int = Planet.DROPS[id]
 		bag.counts[drop] += 1
 		if Planet.mineral(id):
@@ -212,6 +216,9 @@ func mine(dt: float) -> void:
 	targets.clear()
 
 func build(slot: int) -> void:
+	if slot>=Inventory.TILES.size():
+		hint(tr("LIQUID_TOOL_OFF"))
+		return
 	var x := tile.x
 	var y := tile.y
 	if bag.counts[slot] < 1:

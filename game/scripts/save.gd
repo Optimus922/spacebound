@@ -64,7 +64,8 @@ func valid(state) -> bool:
 			return false
 	if state.version>=8 and state.cabin.inside and (state.hp<=0 or state.pos.distance_to(Planet.LANDER)>=58):
 		return false
-	var slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
+	var expected_slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
+	var slots_ok := state.counts.size()==expected_slots or (state.version>=7 and state.counts.size()==29)
 	if state.version>=6:
 		var sizes := [Inventory.GUNS.size()] if state.version>=7 else [7,9]
 		if not state.get("weapons") is Array or state.weapons.size() not in sizes:
@@ -76,7 +77,7 @@ func valid(state) -> bool:
 			return false
 		if not state.weapons[0] or not state.weapons[state.equipped]:
 			return false
-	if state.counts.size() != slots or state.slot not in range(10):
+	if not slots_ok or state.slot not in range(Inventory.NAMES.size()):
 		return false
 	if not state.get("panels",1) is int or state.get("panels",1) not in range(8):
 		return false
@@ -135,9 +136,11 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 					return false
 	if state.cells.size() != width * height or state.opened.size() != 3:
 		return false
+	if state.has("liquid_amount") and (not state.liquid_amount is PackedByteArray or state.liquid_amount.size()!=width*height):
+		return false
 	var max_tile: int = [Planet.NITROGEN,Planet.NITROGEN,Planet.BRINE,Planet.PLASMA,Planet.INK][world_id] if current else Planet.PAD
 	for id in state.cells:
-		if id > max_tile or (id>=Planet.BRINE and id!=max_tile):
+		if id > max_tile and not Planet.LIQUIDS.has(int(id)):
 			return false
 	if state.has("walls"):
 		if not state.walls is PackedByteArray or state.walls.size() != width * height:
@@ -176,6 +179,11 @@ func _restore_world(state: Dictionary, world_id: int, version: int) -> Planet:
 	world.prize_claimed = version>=6 and state.get("prize_claimed",false)
 	if not small:
 		world.cells = state.cells
+		if state.has("liquid_amount"):
+			world.liquid_amount = state.liquid_amount
+		else:
+			for i in world.cells.size():
+				world.liquid_amount[i] = 255 if Planet.LIQUIDS.has(int(world.cells[i])) else 0
 		world.walls = state.get("walls",world.walls)
 		world.trees = state.trees
 		world.herbs = state.herbs
@@ -247,7 +255,7 @@ func restore(game, state: Dictionary) -> void:
 	game.pilot.boosted = state.counts[13] > 0
 
 func _snapshot(w: Planet) -> Dictionary:
-	return {"prize":w.prize,"prize_claimed":w.prize_claimed,"attuned":w.attuned,"heritage":w.heritage,"seed":w.world_seed,"generation":w.generation,"cells":w.cells,"walls":w.walls,"trees":w.trees,
+	return {"prize":w.prize,"prize_claimed":w.prize_claimed,"attuned":w.attuned,"heritage":w.heritage,"seed":w.world_seed,"generation":w.generation,"cells":w.cells,"liquid_amount":w.liquid_amount,"walls":w.walls,"trees":w.trees,
 		"herbs":w.herbs,"caches":w.caches,"opened":w.opened,"defeated":w.defeated}
 
 func commit(game) -> bool:

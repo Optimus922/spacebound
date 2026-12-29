@@ -119,6 +119,12 @@ func frame(box: Rect2, edge := EDGE, bg := BODY) -> void:
 	draw_rect(Rect2(box.position.x+4,box.position.y,box.size.x-8,1),Color(1,1,1,.07))
 
 func icon(id: int, x: float, y: float, color := Color.WHITE) -> void:
+	if id>=Inventory.LIQUID_WATER:
+		var palette := [Color("4eafe4"),Color("ff593b"),Color("7ceaff"),Color("36dbcc"),Color("ff9b46"),Color("c266e6")]
+		var c: Color = palette[id-Inventory.LIQUID_WATER]
+		draw_rect(Rect2(x+4,y+4,16,16),c*color)
+		draw_rect(Rect2(x+6,y+6,12,3),Color("d8faff")*color)
+		return
 	if id==1:
 		draw_texture_rect_region(GUNS,Rect2(x-2,y+4,28,16),Rect2(bag.equipped*36,0,36,20),color)
 		return
@@ -453,7 +459,7 @@ func _recipe(i: int) -> Rect2:
 	return Rect2(270,84+26*i,138,24)
 
 func _cargo(i: int) -> Rect2:
-	return Rect2(74+(i%5)*36,84+floori(i/5.0)*35,35,34)
+	return Rect2(74+(i%5)*36,84+floori(i/5.0)*29,35,28)
 
 func _bag() -> void:
 	_panel(tr("BAG_TITLE"))
@@ -462,7 +468,7 @@ func _bag() -> void:
 	text(tr("CARGO"),79,64,TEAL)
 	text(tr("BENCH"),279,64,TEAL)
 	draw_rect(Rect2(262,69,1,237),EDGE)
-	for i in Inventory.NAMES.size():
+	for i in 10:
 		var box := _cargo(i)
 		var x := box.position.x
 		var y := box.position.y
@@ -1255,7 +1261,7 @@ func click(button: int) -> void:
 		for i in Inventory.RECIPES.size():
 			if _recipe(i).has_point(p):
 				choice = i
-		for i in 10:
+		for i in Inventory.NAMES.size():
 			if _cargo(i).has_point(p):
 				g.work.select(i)
 				g.show_menu("")
