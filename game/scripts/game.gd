@@ -1075,6 +1075,11 @@ func _exposure(dt: float, diving := false) -> void:
 		pilot.energy = maxf(0,pilot.energy-dt*42)
 		pilot.regen_delay = 1.6
 		pilot.velocity.x *= .75
+	elif fluid==Planet.LIQUID_HYDROGEN:
+		pilot.energy = maxf(0,pilot.energy-dt*34)
+		pilot.regen_delay = 1.4
+	elif fluid==Planet.PETROLEUM:
+		pilot.velocity.x *= .86
 	elif fluid==Planet.PLASMA:
 		pilot.energy = maxf(0,pilot.energy-dt*60)
 		pilot.regen_delay = 1.2

@@ -74,6 +74,8 @@ to start at the lander with the beacon repaired. These demos leave your campaign
 各星球积水与氧气
 每颗星球都有独特表层方块。选中矿镐并左键采矿，会把对应建材收入背包；从背包选中建材可放置，右键快速放置上次选择的建材。普通采矿无需模块。工坊制作液体采集模块后，它会安装到矿镐；左键点击满格液体即可采集，背包会显示液体库存。按 2 切换枪械，长按 R 召回。
 Each world has a distinct surface block. Select the pick and left-click terrain to collect the matching building material; select a block in the backpack to place it, or right-click to place the last selected material. Mining needs no module. Craft the liquid collector module to install it on the pickaxe, then left-click a full liquid cell to collect it. The backpack shows fluid counts. Press 2 to select your gun and hold R to recall.
+液氢会把你托起并消耗能量，按住 S 可下潜。石油会减慢游速。按 B 在背包中点选液体，再用左键或右键倒入靠近方块或液体的前景空格。按 X 切换已解锁的矿镐范围，装好模块后长按左键采集同种满格液体。普通池可以采空，海洋和星核会补液。
+Liquid hydrogen lifts you and drains energy. Hold S to dive. Petroleum slows swimming. Press B and select a liquid, then use either mouse button to pour it into an empty foreground cell next to a block or liquid. Press X to change pickaxe size. With the module installed, hold left-click to collect full cells of the same liquid. Ordinary pools can run dry. The ocean and core pools refill.
 挖出有底、两侧有岸的凹槽可接雨水。头部没入液体会耗氧，氧气耗尽会受伤。W 或空格上浮，按住 R 召回。潜潮全套耗氧减半。
 Dig a trough with two banks to catch rain. Submerging your head drains air on every world. Rise with W or Space or hold R to recall before you take damage. Full Dive gear halves air use.
 
@@ -135,7 +137,8 @@ F5 / F11               保存进度 / 切换全屏
 基地关键建筑和复活点有保护，造房子建议选基地两侧的平地。
 生命耗尽后会回到降落点，背包物品保留。急救包可以用焰果制作。
 每 30 秒以及开箱、制作、修复、解码、校准、启航、抵达和正常退出时自动保存。
-支持读取第一至六版存档，保存时升级至第七版。旧区域保留，往原边界外探索可找到新矿脉。
+支持读取第一至八版存档，保存时升级至第九版。旧区域保留，往原边界外探索可找到新矿脉。
+Saves from versions 1–8 upgrade to version 9 when saved. Existing areas are preserved. Look beyond the old boundaries for new veins.
 新建世界会替换所有星球进度。
 Windows 存档：%APPDATA%\Godot\app_userdata\Tidewake\tidewake_01.sav
 Mac 存档：~/Library/Application Support/Godot/app_userdata/Tidewake/tidewake_01.sav

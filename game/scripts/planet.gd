@@ -60,6 +60,8 @@ const PACKED_ICE = 24
 const SHELLSTONE = 25
 const SLAG = 26
 const RUNESTONE = 27
+const LIQUID_HYDROGEN = 28
+const PETROLEUM = 29
 const SURFACE_BLOCKS = [EARTH,PACKED_ICE,SHELLSTONE,SLAG,RUNESTONE]
 const BLOCK_COLORS = [Color("9feaff"),Color("ffe0a5"),Color("dc8052"),Color("c291ff")]
 const LIQUIDS = {
@@ -69,6 +71,8 @@ const LIQUIDS = {
 	BRINE:{item=32,density=2,fall=5,spread=2,damage=20,hazard="HAZARD_BRINE",tint=Color("36dbcc")},
 	PLASMA:{item=33,density=1,fall=9,spread=5,damage=22,hazard="GRID_POOL",tint=Color("ff9b46")},
 	INK:{item=34,density=1,fall=3,spread=1,damage=16,hazard="RUNE_POOL",tint=Color("c266e6")},
+	LIQUID_HYDROGEN:{item=41,density=0,fall=9,spread=5,damage=8,hazard="HAZARD_HYDROGEN",tint=Color("d9c8ff")},
+	PETROLEUM:{item=42,density=0,fall=3,spread=1,damage=6,hazard="HAZARD_PETROLEUM",tint=Color("342b30")},
 }
 const ORE_COLORS = [Color("ddaa8a"),Color("f1f8ff"),Color("567aff"),Color("d494ff"),Color("ff462c"),Color("6cffe5")]
 const DROPS = [-1, 2, 3, 10, 11, 4, 36, -1, 8, 9, 5, 7, 16, 17, 18, 19, 20, 21, -1, -1, -1, -1, -1, -1, 37, 38, 39, 40]
@@ -590,13 +594,14 @@ func _water_systems() -> void:
 	# from the world seed so a newly created planet is reproducible.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed ^ 0x51a7e
+	# Draw without replacement so each planet has all eight liquids.
 	var liquids := LIQUIDS.keys()
 	# Disjoint bands reserve the landing district and all story sites (HOME +/- 180).
 	var shores: Array[int] = []
 	for band in [Vector2i(180,1180),Vector2i(1430,HOME-190),Vector2i(2680,3680)]:
 		var cx := rng.randi_range(band.x,band.y)
 		shores.append(cx)
-		_surface_pool(cx,liquids[rng.randi_range(0,liquids.size()-1)],rng.randi_range(7,9))
+		_surface_pool(cx,liquids.pop_at(rng.randi_range(0,liquids.size()-1)),rng.randi_range(7,9))
 	for band in [Vector2i(100,760),Vector2i(880,1540),Vector2i(1660,HOME-190),
 			Vector2i(HOME+190,HOME+660),Vector2i(3220,3880)]:
 		# Shift a conflicting shaft within its band, clear of the shore.
@@ -608,7 +613,7 @@ func _water_systems() -> void:
 		for x in range(cx-8,cx+9):
 			ground = maxi(ground,surface[x])
 		var top := rng.randi_range(maxi(SEA+78,ground+20),CORE_TOP-26)
-		_underground_pool(cx,top,liquids[rng.randi_range(0,liquids.size()-1)])
+		_underground_pool(cx,top,liquids.pop_at(rng.randi_range(0,liquids.size()-1)))
 
 func _surface_pool(cx: int, liquid: int, radius: int) -> void:
 	# Open 13-17 by 6 pools. On Thalune even the bed is above sea level.

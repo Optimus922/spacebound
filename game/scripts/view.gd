@@ -994,6 +994,14 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 		bright = Color("93ffd4")
 		mid = Color("008c82")
 		dark = Color("103253")
+	elif liquid==Planet.LIQUID_HYDROGEN:
+		bright = Color("fff2ff")
+		mid = Color("9c7cff")
+		dark = Color("33265e")
+	elif liquid==Planet.PETROLEUM:
+		bright = Color("ffd36e")
+		mid = Color("49353c")
+		dark = Color("171521")
 
 	var depth := y-Planet.POOL
 	var wave := sin(x*.77+clock*3)

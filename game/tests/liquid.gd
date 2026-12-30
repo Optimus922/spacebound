@@ -34,7 +34,7 @@ func core_tile(world: Planet, id: int) -> Vector2i:
 
 const CORE_IDS := [Planet.MAGMA,Planet.NITROGEN,Planet.BRINE,Planet.PLASMA,Planet.INK]
 const DAMAGE := {Planet.WATER_LIQUID:0,Planet.MAGMA:28,Planet.NITROGEN:12,
-	Planet.BRINE:20,Planet.PLASMA:22,Planet.INK:16}
+	Planet.BRINE:20,Planet.PLASMA:22,Planet.INK:16,Planet.LIQUID_HYDROGEN:8,Planet.PETROLEUM:6}
 
 # Flood across all touching liquids, even different types. Never split a
 # component at a depth threshold or at the boundary of a proposed pool.
@@ -113,6 +113,7 @@ func inspect_world(world: Planet, samples: Dictionary) -> void:
 	var surface := []
 	var underground := []
 	var oceans := 0
+	var kinds := {}
 	for pool in after:
 		if world.ocean and pool.width>=Planet.W/2:
 			oceans += 1
@@ -131,8 +132,10 @@ func inspect_world(world: Planet, samples: Dictionary) -> void:
 			check(absi(pool.x-peer.x)>=120,"Separated pools "+tag)
 		check(accessible(world,pool,deep),"Clear route into actual pool "+tag+str(pool))
 		peers.append(pool)
+		kinds[pool.id] = true
 		if not samples.has(pool.id):
 			samples[pool.id] = [world,Vector2i(pool.x,pool.y)]
+	check(kinds.size()==Planet.LIQUIDS.size(),"All eight liquids in independent pools "+tag)
 	check(oceans==int(world.ocean) and surface.size()==3 and underground.size()==5,"Independent pools "+tag)
 	check(core_tile(world,CORE_IDS[world.kind]).x>=0 and site_clear(world,Planet.HEART),"Core and sanctuary "+tag)
 	check(site_clear(world,Vector2i(Planet.HOME,Planet.SEA)) and site_clear(world,Planet.cell(Planet.LANDER)),"Spawn and lander "+tag)
@@ -158,6 +161,30 @@ func test_swim(game: Game, world: Planet, top: Vector2i, id: int) -> void:
 		if p.swimming:
 			break
 	check(p.swimming and p.motion_mode==CharacterBody2D.MOTION_MODE_FLOATING,"Entered liquid %d"%id)
+	if id==Planet.PETROLEUM:
+		p.velocity = Vector2.ZERO
+		p.step(dt,world,1,false,false,true)
+		var oil_acceleration := p.velocity.x
+		var liquid_cell := world.cells[top.y*world.cols+top.x]
+		world.cells[top.y*world.cols+top.x] = Planet.WATER_LIQUID
+		p.velocity = Vector2.ZERO
+		p.step(dt,world,1,false,false,true)
+		check(oil_acceleration < p.velocity.x*.75,"Petroleum slows swimming")
+		world.cells[top.y*world.cols+top.x] = liquid_cell
+	if id==Planet.LIQUID_HYDROGEN:
+		# Start below the surface's floating band, with room to rise.
+		p.position = Planet.center(top+Vector2i(0,2))+Vector2(0,18)
+		p.velocity = Vector2.ZERO
+		var hydrogen_start := p.position.y
+		for frame in 12:
+			p.step(dt,world,0,false,false,false)
+		check(p.position.y < hydrogen_start-8,"Liquid hydrogen lifts the swimmer")
+		var turning := p.position.y
+		for frame in 24:
+			p.step(dt,world,0,false,false,true)
+		check(p.swimming and p.position.y>turning+Planet.T,"Dive directly against hydrogen lift")
+		p.position = Planet.center(top+Vector2i(0,2))+Vector2(0,18)
+		p.velocity = Vector2.ZERO
 	var start := p.position
 	for frame in 16:
 		p.step(dt,world,0,false,false,true)
@@ -166,13 +193,13 @@ func test_swim(game: Game, world: Planet, top: Vector2i, id: int) -> void:
 	p.energy = 100
 	game._exposure(dt)
 	check(p.hp==100-DAMAGE[id],"Contact damage %d"%id)
-	check((p.energy<100)==(id in [Planet.NITROGEN,Planet.PLASMA]),"Energy drain %d"%id)
-	var warnings := ["HAZARD_HEAT","HAZARD_COLD","HAZARD_BRINE","GRID_POOL","RUNE_POOL"]
-	check(game.toast==("" if id==Planet.WATER_LIQUID else game.tr(warnings[CORE_IDS.find(id)])),"Hazard warning %d"%id)
+	check((p.energy<100)==(id in [Planet.NITROGEN,Planet.PLASMA,Planet.LIQUID_HYDROGEN]),"Energy drain %d"%id)
+	var hazard := str(Planet.LIQUIDS[id].get("hazard",""))
+	check(game.toast==("" if id==Planet.WATER_LIQUID else game.tr(hazard)),"Hazard warning %d"%id)
 	var hp := p.hp
 	game._exposure(dt)
 	check(p.hp==hp,"Contact cooldown %d"%id)
-	for frame in 90:
+	for frame in 180:
 		p.step(dt,world,0,false,true,false)
 		if not p.swimming:
 			break
@@ -192,7 +219,7 @@ func test_swim(game: Game, world: Planet, top: Vector2i, id: int) -> void:
 		if p.swimming and p.core().y>=top.y*Planet.T+24:
 			break
 	check(p.swimming and p.core().y>=top.y*Planet.T+24 and p.hp==100-DAMAGE[id],"Dive through contact recoil %d"%id)
-	for frame in 90:
+	for frame in 180:
 		p.step(dt,world,0,false,true,false)
 		game._exposure(dt)
 		if not p.swimming:
@@ -354,9 +381,54 @@ func test_collection_footprints(game: Game, world: Planet) -> void:
 	game.bag.counts = previous_counts
 	game.bag.pick_width = previous_width
 
+func test_new_liquid_tools(game: Game, world: Planet) -> void:
+	game.planet = world
+	game._bind_world()
+	for pair in [[Planet.LIQUID_HYDROGEN,Inventory.LIQUID_HYDROGEN],[Planet.PETROLEUM,Inventory.LIQUID_PETROLEUM]]:
+		var liquid: int = pair[0]
+		var item: int = pair[1]
+		var x := Planet.HOME+25+item
+		var y := 90
+		world.write(x,y,liquid)
+		game.slot = 0
+		game.bag.counts[Inventory.LIQUID_MODULE] = 1
+		game.bag.counts[item] = 0
+		game.pilot.position = Planet.center(Vector2i(x,y))+Vector2(0,18)
+		game.view.snap()
+		game.pointer = Planet.center(Vector2i(x,y))-game.view.cam
+		game.work.cooldown = 0
+		game.work.update(.1,true,false,true)
+		check(game.bag.counts[item]==1 and world.at(x,y)==Planet.AIR,"Collect new liquid %d"%liquid)
+		var target := Vector2i(x+1,y)
+		world.write(target.x,target.y,Planet.AIR)
+		world.write(target.x,target.y+1,Planet.ROCK)
+		game.pilot.position = Planet.center(target)+Vector2(0,18)
+		game.view.snap()
+		game.pointer = Planet.center(target)-game.view.cam
+		game.slot = item
+		game.work.cooldown = 0
+		game.work.update(.1,false,true,true)
+		check(game.bag.counts[item]==1 and world.at(target.x,target.y)==Planet.AIR,"Cannot pour onto pilot %d"%liquid)
+		game.pilot.position.x -= 48
+		game.view.snap()
+		game.pointer = Planet.center(target)-game.view.cam
+		game.work.background = true
+		game.work.update(.1,true,false,true)
+		check(game.bag.counts[item]==1 and world.at(target.x,target.y)==Planet.AIR,"Cannot pour into background %d"%liquid)
+		game.work.background = false
+		game.liquid_save_delay = 0
+		game.work.update(.1,liquid==Planet.PETROLEUM,liquid!=Planet.PETROLEUM,true)
+		check(game.bag.counts[item]==0 and world.liquid_at(target.x,target.y)==liquid and game.liquid_save_delay>0,"Place and schedule save %d"%liquid)
+		world.write(target.x,target.y-1,Planet.WATER_LIQUID)
+		world._fluid_move(target.x,target.y-1,target.x,target.y,Planet.WATER_LIQUID,255)
+		check(world.liquid_at(target.x,target.y-1)==liquid and world.liquid_at(target.x,target.y)==Planet.WATER_LIQUID,"Floats above water %d"%liquid)
+	game.slot = 0
+
 func test_save(game: Game, worlds: Array[Planet]) -> void:
 	var store := SaveData.new()
 	game.planet = worlds[Planet.ARCANE]
+	game.planet.write(110,100,Planet.LIQUID_HYDROGEN)
+	game.planet.write(111,100,Planet.PETROLEUM)
 	game.visited.clear()
 	for world in worlds:
 		if world!=game.planet:
@@ -365,6 +437,8 @@ func test_save(game: Game, worlds: Array[Planet]) -> void:
 	game.pilot.position = Planet.center(tile)+Vector2(0,18)
 	game.planet.liquid_amount[tile.y*Planet.W+tile.x] = 127
 	game.bag.counts[Planet.LIQUIDS[Planet.INK].item] += 1
+	game.bag.counts[Inventory.LIQUID_HYDROGEN] = 7
+	game.bag.counts[Inventory.LIQUID_PETROLEUM] = 9
 	store.file = "user://liquid-test-%d.sav"%Time.get_ticks_usec()
 	check(store.commit(game),"Commit five planets")
 	var loaded := store.read()
@@ -374,6 +448,7 @@ func test_save(game: Game, worlds: Array[Planet]) -> void:
 		store.restore(clone,loaded)
 		check(clone.planet.kind==Planet.ARCANE and clone.pilot.swimming and clone.planet.liquid_at(tile.x,tile.y)==Planet.INK,"Resume in ink")
 		check(clone.bag.counts==game.bag.counts,"Liquid inventory survives save restore")
+		check(clone.planet.liquid_at(110,100)==Planet.LIQUID_HYDROGEN and clone.planet.liquid_at(111,100)==Planet.PETROLEUM,"New liquid types survive save restore")
 		for world in worlds:
 			var copy: Planet = clone.planet if world.kind==clone.planet.kind else clone.visited[world.kind]
 			check(copy.cells==world.cells and copy.liquid_amount==world.liquid_amount and copy.surface==world.surface,"Exact terrain and liquid volumes for planet %d"%world.kind)
@@ -423,6 +498,7 @@ func run() -> void:
 		var before := game.bag.counts[item]
 		collect_with_module(game,tile)
 		check(game.bag.counts[item]==before+1 and world.at(tile.x,tile.y)==Planet.AIR,"Collect core liquid %d"%id)
+	test_new_liquid_tools(game,worlds[Planet.ARCANE])
 	test_access_and_flow(game,worlds)
 	test_infinite_sources(worlds)
 	test_collection_footprints(game,worlds[Planet.FOREST])

@@ -3,7 +3,7 @@ extends RefCounted
 const Planet = preload("res://scripts/planet.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const Cabin = preload("res://scripts/cabin.gd")
-const VERSION = 8
+const VERSION = 9
 const MAIN = "user://tidewake_01.sav"
 var file := MAIN
 var recovered := false
@@ -32,7 +32,7 @@ func read() -> Dictionary:
 	return {}
 
 func valid(state) -> bool:
-	if not state is Dictionary or state.get("version") not in [1,2,3,4,5,6,7,VERSION]:
+	if not state is Dictionary or state.get("version") not in [1,2,3,4,5,6,7,8,VERSION]:
 		return false
 	if state.version>=8 and not Cabin.valid(state.get("cabin")):
 		return false
@@ -69,7 +69,7 @@ func valid(state) -> bool:
 		return false
 	var expected_slots := Inventory.NAMES.size() if state.version>=7 else 27 if state.version>=6 else 24 if state.version>=4 else 16
 	var slots_ok: bool = state.counts.size()==expected_slots or \
-		(state.version>=7 and state.counts.size() in [29,35,36])
+		(state.version>=7 and state.counts.size() in [29,35,36,41])
 	if state.version>=6:
 		var sizes := [Inventory.GUNS.size()] if state.version>=7 else [7,9]
 		if not state.get("weapons") is Array or state.weapons.size() not in sizes:
@@ -145,7 +145,7 @@ func _valid_world(state: Dictionary, version: int, world_id := Planet.FOREST) ->
 	var amounts: PackedByteArray = state.get("liquid_amount",PackedByteArray())
 	for i in state.cells.size():
 		var id: int = state.cells[i]
-		if id>Planet.RUNESTONE:
+		if id>Planet.PETROLEUM:
 			return false
 		if not current and id>Planet.PAD:
 			return false

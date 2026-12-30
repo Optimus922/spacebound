@@ -30,6 +30,10 @@ Select the pickaxe and left-click terrain to mine it. Mined block materials go i
 
 Press `X` to cycle through unlocked pickaxe sizes. With the collector installed, hold the left mouse button over a pool. Aim at a grid intersection for 2×2 or the center cell for 3×3. A full area yields 4 or 9 units per stroke. Only full, unprotected cells of the targeted liquid within reach count. Any excess stays in the pool when the backpack fills up.
 
+液氢会把你托起并消耗能量，按住 S 可下潜。石油会减慢游速。按 B 在背包中点选液体，再用左键或右键倒入靠近方块或液体的前景空格。
+
+Liquid hydrogen lifts you and drains energy. Hold S to dive. Petroleum slows swimming. Press B and select a liquid, then use either mouse button to pour it into an empty foreground cell next to a block or liquid.
+
 画布为 800 × 600，流动的水滴最小为一个逻辑像素。雨水会在有底、两侧有堤岸的低洼处积聚。普通池塘和地下积水可以采完。澜汐星海洋和五颗星球的星核液池会从原来的水域持续补液，用方块堵住的格子会停止补液，挖开后恢复。
 
 Moving drops can be as small as one logical pixel on the 800 × 600 canvas. Rain collects in low ground with a floor and banks on both sides. Ordinary ponds and underground pools can run dry. Thalune’s ocean and all five core pools refill continuously within their original boundaries. A solid block stops the supply at that cell until you mine it again.
@@ -142,7 +146,7 @@ In `Tidewake-Biomes.app`, press `M` for the map, `Z` or scroll to zoom, click to
 
 - 新世界首个信号舱右侧约 6 米有铁矿。`B` 制作强化镐（6 铁、3 铜，2×2、1.65 倍采速），再用强化镐、6 钴、4 钛制作相位镐（3×3、2.65 倍采速）。制作后自动选中最大范围；旧存档按已有镐解锁，之后记住选中的范围。砍树、拆背景墙、直接瞄准灯具和金属等设施仍是单格。除铜、潮晶外，铁、银、钴、钛依次在更深处出现，矿带有交叠。
 - 全星图底部圆环标出星核，位于 X 0、深度 371 米。霁潮星的熔潮内海有岩浆和熔心石，弦霜星的液氮深渊有液氮和霜髓晶。岩浆灼伤，液氮还会减速、消耗能量。靠近中央平台按 `E` 同步，每颗星可领取一次 6 份当地矿物，并永久减半本星核液伤害。
-- 当前存档为 v8。v7 及更早版本获得初始船舱，保留原来的星球进度、背包和武器。v8 记录舱段、摆设、库存、仓库、作物、照明、船员、见闻、第一章和舱内位置。兼容 v6 的 27 个物品栏与两版武器库、v5 三星档和 v4 双星档，已探索星球只在空地补箱。读取 v1–v3 时将原地貌、建筑、背景墙与角色平移到新星球中央，打开旧边界。旧区域不重新布矿，请在原边界以外或更深处寻找新矿藏。
+- 当前存档为 v9，读取 v8 时保留背包和船舱仓库，补齐液氢和石油栏位。v7 及更早版本获得初始船舱，保留原来的星球进度、背包和武器。v8 记录舱段、摆设、库存、仓库、作物、照明、船员、见闻、第一章和舱内位置。兼容 v6 的 27 个物品栏与两版武器库、v5 三星档和 v4 双星档，已探索星球只在空地补箱。读取 v1–v3 时将原地貌、建筑、背景墙与角色平移到新星球中央，打开旧边界。旧区域不重新布矿，请在原边界以外或更深处寻找新矿藏。
 
 | 星球 | 地表 | 地下 | 天空 |
 | --- | --- | --- | --- |

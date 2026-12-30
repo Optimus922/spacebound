@@ -82,8 +82,10 @@ func update(dt: float, left: bool, right: bool, tap: bool) -> void:
 			heal()
 	elif not reachable:
 		hint(tr("RANGE"))
-	elif right or (Inventory.TILES.has(slot)):
-		build(slot if Inventory.TILES.has(slot) else last_build)
+	elif Inventory.TILES.has(slot) or Inventory.LIQUID_BLOCKS.has(slot):
+		build(slot)
+	elif right:
+		build(last_build)
 	elif slot == 0:
 		mine(dt)
 
@@ -108,6 +110,8 @@ func _material(point: Vector2i) -> int:
 	return world.wall(point.x,point.y) if background else world.at(point.x,point.y)
 
 func _tint(id: int) -> Color:
+	if Planet.LIQUIDS.has(id):
+		return Planet.LIQUIDS[id].tint
 	if id>=Planet.PACKED_ICE:
 		return Planet.BLOCK_COLORS[id-Planet.PACKED_ICE]
 	return Planet.ORE_COLORS[id-Planet.IRON] if id>=Planet.IRON else Color(COLORS[id])
@@ -274,7 +278,8 @@ func _collect_liquid() -> void:
 	game.liquid_save_delay = 1.0
 
 func build(slot: int) -> void:
-	if not Inventory.TILES.has(slot):
+	var liquid := Inventory.LIQUID_BLOCKS.has(slot)
+	if not liquid and not Inventory.TILES.has(slot):
 		return
 	var x := tile.x
 	var y := tile.y
@@ -283,9 +288,9 @@ func build(slot: int) -> void:
 		return
 	if world.protected(x,y) or tree >= 0:
 		return
-	var id: int = Inventory.TILES[slot]
+	var id: int = Inventory.LIQUID_BLOCKS[slot] if liquid else Inventory.TILES[slot]
 	if background:
-		if Planet.mineral(id) or id in [Planet.LAMP,Planet.PAD]:
+		if liquid or Planet.mineral(id) or id in [Planet.LAMP,Planet.PAD]:
 			hint(tr("FOREGROUND"))
 			return
 		if world.wall(x,y) or world.solid(x,y):
@@ -305,7 +310,16 @@ func build(slot: int) -> void:
 	if rect.intersects(pilot.bounds()) and id != Planet.LAMP:
 		return
 	if not world.touches(x,y) and not world.wall(x,y) and id != Planet.LAMP:
-		hint(tr("SUPPORT"))
+		if not liquid or not _near_liquid():
+			hint(tr("SUPPORT"))
+			return
+	if liquid:
+		world.write(x,y,id)
+		bag.counts[slot] -= 1
+		game.sound.play("craft",Planet.center(tile),-12,1.2)
+		game.burst(Planet.center(tile),_tint(id),7,42)
+		cooldown = .13
+		game.liquid_save_delay = 1.0
 		return
 	if id != Planet.LAMP:
 		for enemy: Foe in game.foes:
@@ -319,6 +333,13 @@ func build(slot: int) -> void:
 	game.ground.refresh(y)
 	game.burst(Planet.center(tile), _tint(id), 5, 50)
 	cooldown = .13
+
+func _near_liquid() -> bool:
+	for x in range(tile.x-1,tile.x+2):
+		for y in range(tile.y-1,tile.y+2):
+			if world.liquid_at(x,y)!=Planet.AIR:
+				return true
+	return false
 
 func heal() -> void:
 	if pilot.hp >= 100:

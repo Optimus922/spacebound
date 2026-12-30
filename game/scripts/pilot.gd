@@ -82,7 +82,10 @@ func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool, dive
 		walked = 0
 		var rise := pressed or held
 		var direction := Vector2(axis,float(dive)-float(rise)).limit_length()
-		var goal := direction*133.0 if direction!=Vector2.ZERO else Vector2(0,-9)
+		var fluid_tile := Planet.cell(core())
+		var fluid := world.liquid_at(fluid_tile.x,fluid_tile.y)
+		var oil := fluid==Planet.PETROLEUM
+		var goal := direction*(76.0 if oil else 133.0) if direction!=Vector2.ZERO else Vector2(0,-9)
 		# The surface can be at any elevation, including deep caverns.
 		var near_surface := not world.submerged(core()-Vector2(0,12))
 		# Slow the initial plunge. Float at breathing height; allow a diagonal breach.
@@ -90,13 +93,16 @@ func step(dt: float, world: Planet, axis: float, pressed: bool, held: bool, dive
 		if near_surface and not dive:
 			goal.x = axis*134
 			goal.y = -318 if rise else 0
+		elif fluid==Planet.LIQUID_HYDROGEN and not dive:
+			# A small impulse after move_toward is cancelled on the next step.
+			goal.y = maxf(-210,goal.y-64)
 		if hurt_time<.88:
-			velocity.x = move_toward(velocity.x,goal.x,dt*800)
-			velocity.y = move_toward(velocity.y,goal.y,dt*760)
-			if near_surface and rise and not dive:
-				breach = .78
-				velocity.y = goal.y
-				velocity.x = axis*190
+			velocity.x = move_toward(velocity.x,goal.x,dt*(460 if oil else 800))
+			velocity.y = move_toward(velocity.y,goal.y,dt*(460 if oil else 760))
+		if near_surface and rise and not dive:
+			breach = .78
+			velocity.y = goal.y-(90 if fluid==Planet.LIQUID_HYDROGEN else 0)
+			velocity.x = axis*190
 		move_and_slide()
 		return
 	if pressed:

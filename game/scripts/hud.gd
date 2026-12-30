@@ -141,23 +141,22 @@ func frame(box: Rect2, edge := EDGE, bg := BODY) -> void:
 	draw_rect(Rect2(box.position.x+4,box.position.y,box.size.x-8,1),Color(1,1,1,.07))
 
 func icon(id: int, x: float, y: float, color := Color.WHITE) -> void:
+	if id==Inventory.LIQUID_MODULE:
+		draw_rect(Rect2(x+3,y+4,18,16),Color("566c86")*color)
+		draw_rect(Rect2(x+6,y+7,12,10),Color("75e3df")*color)
+		draw_rect(Rect2(x+9,y+10,6,4),Color("20334d")*color)
+		return
+	if Inventory.LIQUID_BLOCKS.has(id):
+		var c: Color = Planet.LIQUIDS[Inventory.LIQUID_BLOCKS[id]].tint
+		draw_rect(Rect2(x+4,y+4,16,16),c*color)
+		draw_rect(Rect2(x+6,y+6,12,3),c.lightened(.55)*color)
+		return
 	if id>=Inventory.BASALT:
 		var block: int = Inventory.TILES[id]
 		var tint: Color = Color("64577f") if block==Planet.BASALT else Planet.BLOCK_COLORS[block-Planet.PACKED_ICE]
 		draw_rect(Rect2(x+4,y+4,16,16),tint*color)
 		draw_rect(Rect2(x+4,y+4,16,3),tint.lightened(.4)*color)
 		draw_rect(Rect2(x+6,y+12,6,3),tint.darkened(.3)*color)
-		return
-	if id==Inventory.LIQUID_MODULE:
-		draw_rect(Rect2(x+3,y+4,18,16),Color("566c86")*color)
-		draw_rect(Rect2(x+6,y+7,12,10),Color("75e3df")*color)
-		draw_rect(Rect2(x+9,y+10,6,4),Color("20334d")*color)
-		return
-	if id>=Inventory.LIQUID_WATER:
-		var palette := [Color("4eafe4"),Color("ff593b"),Color("7ceaff"),Color("36dbcc"),Color("ff9b46"),Color("c266e6")]
-		var c: Color = palette[id-Inventory.LIQUID_WATER]
-		draw_rect(Rect2(x+4,y+4,16,16),c*color)
-		draw_rect(Rect2(x+6,y+6,12,3),Color("d8faff")*color)
 		return
 	if id==1:
 		draw_texture_rect_region(GUNS,Rect2(x-2,y+4,28,16),Rect2(bag.equipped*36,0,36,20),color)
@@ -504,6 +503,9 @@ func _recipe(i: int) -> Rect2:
 func _cargo(i: int) -> Rect2:
 	return Rect2(74+(i%5)*36,84+floori(i/5.0)*29,35,28)
 
+func _liquid_cargo(i: int) -> Rect2:
+	return Rect2(74+i*23,254,23,30)
+
 func _bag() -> void:
 	_panel(tr("BAG_TITLE"))
 	_button(GEAR_TAB,tr("GE_TITLE"))
@@ -527,15 +529,17 @@ func _bag() -> void:
 		if hover:
 			tip = _slot_label(i)
 	text(tr("LIQUID_CARGO"),79,235,TEAL)
-	for i in Planet.LIQUIDS.size():
-		var item := Inventory.LIQUID_WATER+i
-		var box := Rect2(74+i*30,254,30,30)
-		if box.has_point(pointer):
-			tip = tr(Inventory.NAMES[item])
-		frame(box,EDGE,Color("1d2943"))
-		icon(item,box.position.x+2,box.position.y)
+	var liquid_items := Inventory.LIQUID_BLOCKS.keys()
+	for i in liquid_items.size():
+		var item: int = liquid_items[i]
+		var box := _liquid_cargo(i)
+		if g.mouse_active and box.has_point(pointer):
+			tip = tr("BUILD_COUNT").format({"item":tr(Inventory.NAMES[item]),"amount":bag.counts[item]})
+		frame(box,GOLD if g.slot==item else EDGE,Color("1d2943"))
+		icon(item,box.position.x,box.position.y)
 		var count := bag.counts[item]
-		text(str(count) if count<10000 else "9999+",box.position.x+15,box.position.y+18,PAPER if count else GRAY,true)
+		var label := str(count) if count<1000 else "999+"
+		text(label,box.position.x+11,box.position.y+18,PAPER if count else GRAY,true,10)
 	text(tr("ITEM_JET") if pilot.boosted else tr("SUIT"),72,302,TEAL)
 	text(tr("STATS").format({"hp":pilot.hp,"energy":roundi(pilot.energy)}),199,302,GRAY,true)
 	for i in Inventory.RECIPES.size():
@@ -771,10 +775,11 @@ func _palette() -> PackedColorArray:
 		Color("f9a850"),Color("66e5dc"),Color("e1a863"),Color("25233e"),Color("15142e"),
 		Color("8da7ba"),Color("3686b2"),Color("fff8ac"),Color("57e8e5")])
 	colors.append_array(PackedColorArray(Planet.ORE_COLORS))
-	colors.append_array(PackedColorArray([Color("ff6330"),Color("5fe1ff"),Color("5cf5ae"),Color("32dcff"),Color("db46ca")]))
-	colors.append(Planet.LIQUIDS[Planet.WATER_LIQUID].tint)
-
+	colors.resize(Planet.PACKED_ICE)
 	colors.append_array(PackedColorArray(Planet.BLOCK_COLORS))
+	colors.resize(Planet.PETROLEUM+1)
+	for id: int in Planet.LIQUIDS:
+		colors[id] = Planet.LIQUIDS[id].tint
 	return colors
 
 func _draw_chart() -> void:
@@ -1325,6 +1330,13 @@ func click(button: int) -> void:
 				g.work.select(Inventory.SELECTABLE[i])
 				g.show_menu("")
 				return
+		var liquid_items := Inventory.LIQUID_BLOCKS.keys()
+		for i in liquid_items.size():
+			var item: int = liquid_items[i]
+			if _liquid_cargo(i).has_point(p) and bag.counts[item]>0:
+				g.work.select(item)
+				g.show_menu("")
+				return
 		if MAKE.has_point(p):
 			_activate()
 	elif g.menu == "pause":
@@ -1377,10 +1389,9 @@ func _pointer() -> void:
 			c = RED
 		if g.slot==0 and g.work.footprint.size.x>1:
 			_mining_preview()
-		elif (g.slot==0 or Inventory.TILES.has(g.slot)) and g.work.reachable:
+		elif (g.slot==0 or Inventory.TILES.has(g.slot) or Inventory.LIQUID_BLOCKS.has(g.slot)) and g.work.reachable:
 			var start := world_point(Vector2(tile*Planet.T))
-			var id: int = Inventory.TILES.get(g.slot,0)
-			if id > 0 and active and planet.at(tile.x,tile.y)==0:
+			if g.slot!=0 and active and planet.at(tile.x,tile.y)==0:
 				icon(g.slot,start.x-4,start.y-4,Color(1,1,1,.62))
 			for dx in [-1,1]:
 				for dy in [-1,1]:

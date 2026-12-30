@@ -301,9 +301,18 @@ func save_check() -> void:
 	store.file = "user://cabin-check-%s.sav"%Time.get_ticks_usec()
 	check(store.commit(g),"Save aboard")
 	var data := store.read()
-	check(not data.is_empty(),"Read v8 cabin")
+	check(not data.is_empty(),"Read current cabin")
 	if data.is_empty():
 		return
+	var previous := data.duplicate()
+	previous.version = 8
+	previous.counts = data.counts.slice(0,41)
+	previous.cabin = data.cabin.duplicate()
+	previous.cabin.cargo = data.cabin.cargo.slice(0,41)
+	check(store.valid(previous),"Accept v8 backpack and cabin with 41 slots")
+	store.restore(g,previous)
+	g._bind_world()
+	check(g.bag.counts.size()==43 and g.cabin.cargo.size()==43 and g.cabin.cargo[26]==1 and g.bag.counts[41]==0 and g.cabin.cargo[42]==0,"Expand v8 cargo without changing stock")
 	var old := data.duplicate()
 	old.version = 7
 	old.erase("cabin")

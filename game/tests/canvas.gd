@@ -74,6 +74,15 @@ func run() -> void:
 	check(game.menu=="","Close centered map")
 	click(Vector2(653,573))
 	check(game.menu=="bag","Bag button at lower right")
+	var items := Game.Inventory.LIQUID_BLOCKS.keys()
+	for i in items.size():
+		var item: int = items[i]
+		var id: int = Game.Inventory.LIQUID_BLOCKS[item]
+		check(Planet.LIQUIDS[id].item==item and hud._palette()[id]==Planet.LIQUIDS[id].tint,"Liquid icon and map %d"%item)
+		game.bag.counts[item] = 1
+		click(hud.position+hud._liquid_cargo(i).get_center())
+		check(game.menu=="" and game.slot==item and not game.click_left,"Select liquid %d"%item)
+		click(Vector2(653,573))
 	click(Vector2(646,166))
 	game.panels = 0
 	click(Vector2(684,17))
@@ -86,7 +95,7 @@ func run() -> void:
 	check(not game.guide.enabled and not game.click_left,"Guide dismiss at upper center")
 	for locale in ["zh_CN","en"]:
 		TranslationServer.set_locale(locale)
-		for key in ["GUIDE_HIDE","MAP_HINT","PICK_SWITCH","BAG_HINT","PICK_MODULE_INSTALLED","ARM_BENCH"]:
+		for key in ["GUIDE_HIDE","MAP_HINT","PICK_SWITCH","BAG_HINT","PICK_MODULE_INSTALLED","ARM_BENCH","LIQUID_HYDROGEN","LIQUID_PETROLEUM","HAZARD_HYDROGEN","HAZARD_PETROLEUM"]:
 			var label := game.tr(key)
 			var limit := 72 if key=="GUIDE_HIDE" else 780
 			check(label!=key and hud.FONT.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=limit,locale+" "+key)

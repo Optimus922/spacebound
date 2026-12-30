@@ -503,6 +503,10 @@ LIQUID_NITROGEN,液氮,Liquid nitrogen
 LIQUID_BRINE,高压盐水,Pressure brine
 LIQUID_PLASMA,电浆,Plasma
 LIQUID_INK,咒墨,Spell ink
+LIQUID_HYDROGEN,液氢,Liquid hydrogen
+LIQUID_PETROLEUM,石油,Petroleum
+HAZARD_HYDROGEN,液氢上浮 · 能量流失,Liquid hydrogen lifts you and drains energy
+HAZARD_PETROLEUM,石油黏滞 · 游动变慢,Petroleum clings · Swimming is slower
 SRC_COIL,铸衡机械,Kilnaxis bots
 SRC_SIGIL,铭咒灵体,Vellora spirits
 GUN_ARC,跳弧铳,Arc Splicer
