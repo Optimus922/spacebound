@@ -106,16 +106,16 @@ func tick(dt: float) -> void:
 	var target := pilot.position - VIEW_FOCUS
 	focus.x = lerpf(focus.x, target.x, 1 - exp(-10.0 * dt))
 	focus.y = lerpf(focus.y, target.y, 1 - exp(-6.8 * dt))
-	focus = focus.clamp(Vector2.ZERO, Vector2(Planet.W * T - VIEW_WIDTH, Planet.H * T - VIEW_HEIGHT))
+	focus = focus.clamp(Vector2.ZERO, Vector2(planet.cols * T - VIEW_WIDTH, planet.rows * T - VIEW_HEIGHT))
 	shake = maxf(0, shake - 24 * dt)
 	cam = focus.round()
 	if game.shaking and shake > 0:
 		cam += (Vector2(sin(clock * 300), cos(clock * 233)) * shake).round()
 	drone = drone.lerp(pilot.position - Vector2(34 * pilot.facing, 54), 1 - exp(-4.7 * dt))
 	first_x = maxi(0, floori(cam.x / T) - 1)
-	last_x = mini(Planet.W, ceili((cam.x+VIEW_WIDTH)/T)+1)
+	last_x = mini(planet.cols, ceili((cam.x+VIEW_WIDTH)/T)+1)
 	first_y = maxi(0, floori(cam.y / T) - 1)
-	last_y = mini(Planet.H, ceili((cam.y+VIEW_HEIGHT)/T)+1)
+	last_y = mini(planet.rows, ceili((cam.y+VIEW_HEIGHT)/T)+1)
 	var hour: float = game.hour()
 	night = 1.0 - smoothstep(4.0, 6.5, hour) + smoothstep(17.0, 20.5, hour)
 	horizon = Planet.SEA * T - cam.y
@@ -128,9 +128,13 @@ func tick(dt: float) -> void:
 		if Rect2(-160,-160,VIEW_WIDTH+320,VIEW_HEIGHT+320).has_point(p):
 			lamps[count] = p
 			count += 1
+	# The visible rectangle is clipped above. Read the packed rows directly
+	# within it, keeping neighbour queries outside it bounds-checked.
+	var cells := planet.cells
+	var stride := planet.cols
 	for y in range(first_y, last_y):
 		for x in range(first_x, last_x):
-			if count < 32 and planet.at(x, y) == Planet.LAMP:
+			if count < 32 and cells[y*stride+x] == Planet.LAMP:
 				lamps[count] = Planet.center(Vector2i(x, y)) - cam
 				count += 1
 	visible_caches.clear()
@@ -148,7 +152,7 @@ func tick(dt: float) -> void:
 			for y in range(first_y,last_y):
 				if count >= 32 or glow_count >= 6:
 					break
-				if planet.at(x,y)==Planet.CRYSTAL and not planet.solid(x,y-1) and y>planet.surface[x]+6:
+				if cells[y*stride+x]==Planet.CRYSTAL and not planet.solid(x,y-1) and y>planet.surface[x]+6:
 					lamps[count] = Planet.center(Vector2i(x,y))-cam
 					count += 1
 					glow_count += 1
@@ -229,21 +233,27 @@ func _tile(x: int, y: int, id: int, p: Vector2, tint: Color) -> void:
 	draw_texture_rect_region(TILES, Rect2(p, Vector2(16,16)), Rect2(k*T,(id-1)*T,T,T),tint)
 
 func _caves() -> void:
+	var cells := planet.cells
+	var solids := Planet.solid_ids
+	var stride := planet.cols
+	var ids := planet.biomes.ids
+	var regions := planet.biomes.regions
 	for x in range(first_x, last_x):
 		for y in range(maxi(first_y, planet.surface[x] + 1), last_y):
-			var id := planet.at(x, y)
+			var index := y*stride+x
+			var id := cells[index]
 			if id != Planet.AIR and id != Planet.LAMP:
 				continue
 			var p := Vector2(x * T, y * T) - cam
 			var shade := Color("767399")
 			if planet.generation:
-				var area := planet.biome(x,y)
+				var area := regions[ids[index]]
 				if area.layer >= 2:
 					shade = Biomes.ACCENT[area.kind]*.95
 			_tile(x + 8, y, 6, p, shade)
-			if planet.solid(x, y-1):
+			if y>0 and solids[cells[index-stride]]:
 				draw_rect(Rect2(p,Vector2(16,5)), Color(0,0,.04,.34))
-			if planet.solid(x-1, y):
+			if x==0 or solids[cells[index-1]]:
 				draw_rect(Rect2(p,Vector2(3,16)), Color(0,0,.04,.25))
 
 func _plants() -> void:
@@ -292,10 +302,13 @@ func _plants() -> void:
 
 func _flora() -> void:
 	# Anchor silhouettes to actual exposed ground. They disappear when the floor is mined.
+	var cells := planet.cells
+	var solids := Planet.solid_ids
+	var stride := planet.cols
 	for x in range(first_x,last_x):
 		for y in range(first_y,last_y):
-			var id := planet.at(x,y)
-			if id not in [Planet.EARTH,Planet.ROCK,Planet.BASALT] or planet.solid(x,y-1):
+			var id := cells[y*stride+x]
+			if (id!=Planet.EARTH and id!=Planet.ROCK and id!=Planet.BASALT) or (y>0 and solids[cells[(y-1)*stride+x]]):
 				continue
 			var area := planet.biome(x,y)
 			if area.layer==3 or area.kind in [Biomes.SNOW,Biomes.VALE] or planet.trees.has(x) or planet.herbs.has(x):
@@ -314,9 +327,11 @@ func _flora() -> void:
 			draw_texture_rect_region(FLORA,rect,Rect2(((k>>2)%3)*64,area.kind*64,64,64))
 
 func _walls() -> void:
+	var walls := planet.walls
+	var stride := planet.cols
 	for y in range(first_y,last_y):
 		for x in range(first_x,last_x):
-			var id := planet.wall(x,y)
+			var id := walls[y*stride+x]
 			if id == 0:
 				continue
 			var p := Vector2(x*T,y*T) - cam
@@ -460,9 +475,17 @@ func _stations() -> void:
 			_glow(box-Vector2(0,18), 50, GOLD, .36)
 
 func _terrain() -> void:
+	var cells := planet.cells
+	var solids := Planet.solid_ids
+	var stride := planet.cols
+	var ids := planet.biomes.ids
+	var regions := planet.biomes.regions
+	var forge := planet.forge
+	var ocean := planet.ocean
 	for y in range(first_y, last_y):
 		for x in range(first_x, last_x):
-			var id := planet.at(x,y)
+			var index := y*stride+x
+			var id := cells[index]
 			if id == Planet.AIR:
 				continue
 			var p := Vector2(x*T,y*T) - cam
@@ -485,27 +508,28 @@ func _terrain() -> void:
 			var tint := Color.WHITE.lerp(Color("666299"),depth)
 			if id in [Planet.COPPER,Planet.CRYSTAL] or id >= Planet.ALLOY:
 				tint = Color.WHITE
-			var kind := planet.biome(x,y).kind
+			var kind := regions[ids[index]].kind
 			var local := planet.generation and kind not in [Biomes.SNOW,Biomes.VALE]
-			if planet.forge and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+			var natural := id==Planet.EARTH or id==Planet.ROCK or id==Planet.BASALT
+			if forge and natural:
 				var rail: Color = Biomes.ACCENT[kind]
 				_tile(x,y,Planet.ALLOY if id==Planet.EARTH else Planet.BASALT,p,tint*Color(.8,.87,1))
 				if x%6==0 or y%7==0:
 					draw_rect(Rect2(p+Vector2(0,5),Vector2(16,4)),INK)
 					draw_rect(Rect2(p+Vector2(0,6),Vector2(16,1)),rail)
-			elif planet.ocean and id==Planet.EARTH:
+			elif ocean and id==Planet.EARTH:
 				_tile(x,y,id,p,Color(1.75,2.15,1.95)*tint)
-			elif local and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+			elif local and natural:
 				var accent: Color = Biomes.ACCENT[kind]
 				tint *= Color.WHITE.lerp(accent,.68) * (1.38 if id==Planet.EARTH else 1.65)
 				_tile(x,y,Planet.ROCK if id==Planet.EARTH else id,p,tint)
-			elif planet.frost and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+			elif planet.frost and natural:
 				_tile(x,y,Planet.ROCK if id==Planet.EARTH else id,p,Color(.63,1.06,1.32)*tint)
 			else:
 				_tile(x,y,id,p,tint)
 			if id == Planet.CRYSTAL:
 				_glow(p + Vector2(8,8), 22, CYAN, .26 + sin(clock * 3 + x) * .09)
-			if planet.at(x,y-1) in [Planet.AIR,Planet.LAMP]:
+			if y==0 or cells[index-stride] in [Planet.AIR,Planet.LAMP]:
 				if planet.frontier and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
 					var rim: Color = Biomes.ACCENT[kind]
 					draw_rect(Rect2(p,Vector2(16,3)),rim)
@@ -523,9 +547,9 @@ func _terrain() -> void:
 					draw_texture_rect_region(GRASS,Rect2(p.x,p.y-8,16,24),Rect2((x*7%16)*16,0,16,24))
 				else:
 					draw_rect(Rect2(p.x,p.y,16,1), Color("bbaaac",.47))
-			if not planet.solid(x-1,y):
+			if x>0 and not solids[cells[index-1]]:
 				draw_rect(Rect2(p.x,p.y,2,16),Color(.14,.1,.21,.55))
-			if not planet.solid(x,y+1):
+			if y+1<planet.rows and not solids[cells[index+stride]]:
 				draw_rect(Rect2(p.x,p.y+14,16,2),Color(.04,.03,.12,.62))
 
 const WARDEN = preload("res://art/warden.png")
@@ -960,19 +984,32 @@ func _waterline(top: Vector2, x: int, height: int, tint: Color) -> void:
 		if height>=5 and sin(phase*.42-clock*2)>.86:
 			draw_rect(Rect2(top.x+i,top.y+3,2,1),Color(bright,.45))
 
+# Surface highlight, body and deep shade. Parse the colours once, even
+# when the camera shows hundreds of animated cells of the same liquid.
+const CORE_COLORS := {
+	Planet.MAGMA: [Color("ffce51"),Color("ed381c"),Color("6b1031")],
+	Planet.NITROGEN: [Color("88fbff"),Color("1587cf"),Color("131d61")],
+	Planet.PLASMA: [Color("f3fcff"),Color("16a6de"),Color("18305a")],
+	Planet.INK: [Color("ffceff"),Color("b73ca7"),Color("301444")],
+	Planet.BRINE: [Color("93ffd4"),Color("008c82"),Color("103253")],
+	Planet.LIQUID_HYDROGEN: [Color("fff2ff"),Color("9c7cff"),Color("33265e")],
+	Planet.PETROLEUM: [Color("ffd36e"),Color("49353c"),Color("171521")],
+}
+
 func _liquid(x: int, y: int, p: Vector2) -> void:
-	var liquid := planet.at(x,y)
-	var amount := int(planet.liquid_amount[y*planet.cols+x])
+	var index := y*planet.cols+x
+	var liquid := planet.cells[index]
+	var amount := planet.liquid_amount[index]
 	# The ocean backdrop already draws the open sea and its animated surface.
 	if planet.ocean and liquid==Planet.WATER_LIQUID and amount==255 and planet.infinite_source_id(x,y)==liquid:
 		return
 	if planet.falling(x,y):
 		_stream(p,x,amount,Planet.LIQUIDS[liquid].tint)
 		return
-	var height := planet.liquid_height(x,y)
-	var exposed := planet.at(x,y-1)!=liquid
-	var top := p+Vector2(0,16-height)
+	var height := T if amount==255 else planet.liquid_height(x,y)
 	if liquid==Planet.WATER_LIQUID or height<16 or y<Planet.POOL:
+		var exposed := planet.at(x,y-1)!=liquid
+		var top := p+Vector2(0,16-height)
 		var tint: Color = Planet.LIQUIDS[liquid].tint
 		var depth := clampf((y-Planet.SEA)*.015,0,.5) if liquid==Planet.WATER_LIQUID else 0.0
 		draw_rect(Rect2(top,Vector2(16,height)),tint.darkened(depth))
@@ -981,27 +1018,10 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 		elif exposed:
 			draw_rect(Rect2(top,Vector2(16,1)),tint.lightened(.55))
 		return
-	var cold := liquid==Planet.NITROGEN
-
-	var bright := Color("88fbff" if cold else "ffce51")
-	var mid := Color("1587cf" if cold else "ed381c")
-	var dark := Color("131d61" if cold else "6b1031")
-	if liquid in [Planet.PLASMA,Planet.INK]:
-		bright = Color("f3fcff" if liquid==Planet.PLASMA else "ffceff")
-		mid = Color("16a6de" if liquid==Planet.PLASMA else "b73ca7")
-		dark = Color("18305a" if liquid==Planet.PLASMA else "301444")
-	elif liquid==Planet.BRINE:
-		bright = Color("93ffd4")
-		mid = Color("008c82")
-		dark = Color("103253")
-	elif liquid==Planet.LIQUID_HYDROGEN:
-		bright = Color("fff2ff")
-		mid = Color("9c7cff")
-		dark = Color("33265e")
-	elif liquid==Planet.PETROLEUM:
-		bright = Color("ffd36e")
-		mid = Color("49353c")
-		dark = Color("171521")
+	var colors: Array = CORE_COLORS[liquid]
+	var bright: Color = colors[0]
+	var mid: Color = colors[1]
+	var dark: Color = colors[2]
 
 	var depth := y-Planet.POOL
 	var wave := sin(x*.77+clock*3)

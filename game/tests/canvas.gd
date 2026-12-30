@@ -27,6 +27,31 @@ func click(at: Vector2) -> void:
 	event.pressed = false
 	game._input(event)
 
+func check_core_rows() -> void:
+	# Exercise the packed cell scans after camera and collision-window moves.
+	var world := game.planet
+	var row := Planet.POOL
+	var space := game.get_world_2d().direct_space_state
+	var query := PhysicsPointQueryParameters2D.new()
+	query.collision_mask = 1
+	for x in [0,Planet.HOME,Planet.W-1-Planet.PETROLEUM]:
+		game.pilot.position = Planet.center(Vector2i(x,row))
+		for id in range(Planet.PETROLEUM+1):
+			world.write(x+id,row,id)
+			world.write(x+id,row+1,Planet.ROCK)
+		game.ground.follow(game.pilot.position,true)
+		game.view.snap()
+		await physics_frame
+		for id in range(Planet.PETROLEUM+1):
+			var solid := id!=Planet.AIR and id!=Planet.LAMP and not Planet.LIQUIDS.has(id)
+			query.position = Planet.center(Vector2i(x+id,row))
+			check(world.solid(x+id,row)==solid and space.intersect_point(query).is_empty()!=solid,
+				"Core collision at x=%d for tile %d"%[x+id,id])
+		check(game.view.last_y==Planet.H,"Core view reaches bottom")
+	for id in Planet.LIQUIDS:
+		if id!=Planet.WATER_LIQUID:
+			check(Game.View.CORE_COLORS[id].size()==3,"Core palette %d"%id)
+
 func run() -> void:
 	var settings := "display/window/size/viewport_"
 	check(Vector2(ProjectSettings.get_setting(settings+"width"),ProjectSettings.get_setting(settings+"height"))==SIZE,"Project viewport is 800x600")
@@ -138,5 +163,6 @@ func run() -> void:
 				check(hud.FONT.get_string_size(action,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=200,locale+" district action "+place_key)
 			for voice_key in Deck.VOICES[planet_id]:
 				check(hud.FONT.get_string_size(game.tr(voice_key),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=760,locale+" district dialogue "+voice_key)
+	await check_core_rows()
 	print("CANVAS: %d/%d checks passed"%[checks-failures,checks])
 	game.finish(int(failures>0))

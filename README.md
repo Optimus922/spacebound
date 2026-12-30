@@ -212,9 +212,12 @@ godot --headless --path game --fixed-fps 60 --script res://tests/ocean.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/canvas.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/autosave.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/liquid_bench.gd -- --five
+godot --headless --path game --fixed-fps 60 --script res://tests/core_motion_bench.gd
 ```
 
-`canvas.gd` 检查视口、相机边界、鼠标命中和双语提示。`autosave.gd` 使用独立测试档检查后台写入、切星、手动保存和损坏恢复。`liquid_bench.gd -- --five` 在五颗星球都已生成的场景下测量星核采集、流体模拟和存档耗时，并读档核对数量。默认测 30 次单格采集，在 `--five` 后追加 `--held2` 或 `--held3` 可检查 2×2 或 3×3 长按采集时的自然补液和每轮入包量。无窗口测试仅反映 CPU 端的耗时。
+`canvas.gd` 检查视口、相机边界、星核方块碰撞、鼠标命中和双语提示。`autosave.gd` 使用独立测试档检查后台写入、切星、手动保存和损坏恢复。`liquid_bench.gd -- --five` 在五颗星球都已生成的场景下测量星核采集、流体模拟和存档耗时，并读档核对数量。默认测 30 次单格采集，在 `--five` 后追加 `--held2` 或 `--held3` 可检查 2×2 或 3×3 长按采集时的自然补液和每轮入包量。
+
+`core_motion_bench.gd` 使用独立新世界，让角色在霁潮星星核平台高度以每秒 120 像素往返。预热 60 帧后记录 600 帧，期间不采集、不写盘。另测连续两次模拟在液池静置和挖空 3×3 后的耗时，核对自然补满。绘制耗时包含地形，地形包含液体，各项不可直接相加。无窗口结果包含计时代码的开销，不能代表实际 GPU 帧率。
 
 先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看各组测试是否全过。`rain.gd` 检查积水条件、液滴、浸没、氧气和翻译宽度；去掉 `--headless` 并追加 `-- --out=<已有目录>` 可保存中英文低氧画面。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。`routes.gd` 验证航图与目标定位，去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出八张双语检查图。改动枪械或旧存档后再跑 `arsenal.gd`，改动首领或掉落后再跑 `trial.gd`。
 

@@ -234,9 +234,19 @@ func at(x: int, y: int) -> int:
 		return AIR
 	return cells[y * cols + x]
 
+# Collision rebuilds and the renderer scan thousands of byte IDs at once.
+# Keep the per-ID rule shared with individual, bounds-checked queries.
+static var solid_ids := _solid_ids()
+
+static func _solid_ids() -> PackedByteArray:
+	var flags := PackedByteArray()
+	flags.resize(256)
+	for id in flags.size():
+		flags[id] = int(id!=AIR and id!=LAMP and not LIQUIDS.has(id))
+	return flags
+
 func solid(x: int, y: int) -> bool:
-	var id := at(x, y)
-	return id != AIR and id != LAMP and not LIQUIDS.has(id)
+	return solid_ids[at(x,y)]!=0
 
 func write(x: int, y: int, id: int) -> void:
 	cells[y * cols + x] = id
