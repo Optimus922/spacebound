@@ -52,6 +52,8 @@ const SCENE := Transform2D(Vector2(SCENE_SCALE,0),Vector2(0,SCENE_SCALE),UI_SIZE
 const TOP := Vector2(0,-INSET.y)
 const PANELS := Vector2(INSET.x,-INSET.y)
 const BAR := Vector2(0,INSET.y)
+const MENU_ZOOM := 1.12
+const MENU_CENTER := Vector2(320,180)
 const NUM = [0b111101101101111,0b010110010010111,0b111001111100111,0b111001111001111,
 	0b101101111001001,0b111100111001111,0b111100111101111,0b111001001001001,
 	0b111101111101111,0b111101111001111]
@@ -70,7 +72,13 @@ const STORY_NAV = Rect2(330,281,104,22)
 var chart_start := Vector2i.ZERO
 
 var pointer: Vector2:
-	get: return g.pointer-position if g else Vector2.ZERO
+	get:
+		if not g:
+			return Vector2.ZERO
+		var p: Vector2 = g.pointer-position
+		if g.menu in ["bag","gear","arsenal"] and DisplayServer.get_name() != "headless":
+			return (p-MENU_CENTER)/MENU_ZOOM+MENU_CENTER
+		return p
 
 func _ready() -> void:
 	position = INSET
@@ -1452,6 +1460,9 @@ func _draw() -> void:
 			text(tr("SAVED"),14-INSET.x,330+INSET.y,TEAL)
 	else:
 		draw_rect(Rect2(-position,SCREEN_SIZE),Color(.02,.037,.104,.68))
+		var zoom_menu: bool = g.menu in ["bag","gear","arsenal"] and DisplayServer.get_name() != "headless"
+		if zoom_menu:
+			draw_set_transform(MENU_CENTER*(1.0-MENU_ZOOM),0,Vector2(MENU_ZOOM,MENU_ZOOM))
 		match g.menu:
 			"bag":
 				_bag()
@@ -1470,6 +1481,8 @@ func _draw() -> void:
 					g.deck.draw_panel(self)
 				else:
 					_modal()
+		if zoom_menu:
+			draw_set_transform(Vector2.ZERO)
 	if g.toast_time > 0:
 		var toast_y := 341 if g.menu != "" else 61 if g.cabin.inside or g.deck.street else 275
 		if g.mining_demo and g.menu=="" and g.toast==tr("MINE_DEMO"):
