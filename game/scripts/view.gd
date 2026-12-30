@@ -1045,7 +1045,7 @@ func _heart() -> void:
 		var y := roundf(waterline-age*250)
 		if planet.frost:
 			_glow(Vector2(x,y),65,tone,.14*(1-age))
-		draw_rect(Rect2(x,y,1+i%3,2),Color(tone,1-age))
+		draw_rect(Rect2(Vector2(x,y),DROP_SIZE),Color(tone,1-age))
 	if center.x < -190 or center.x > VIEW_WIDTH+190:
 		return
 	_glow(center,200,tone,.65+.12*sin(clock*3))
@@ -1082,6 +1082,7 @@ func _heart() -> void:
 		draw_circle(center,5,Color.WHITE)
 
 const DROP_SIZE := Vector2.ONE
+const WATERLINE_PIXEL_SIZE := Vector2.ONE
 
 func _stream(p: Vector2, column: int, amount: int, tint: Color) -> void:
 	# Use the same phase down a whole column so a stream crosses tile edges.
@@ -1094,13 +1095,18 @@ func _stream(p: Vector2, column: int, amount: int, tint: Color) -> void:
 
 func _waterline(top: Vector2, x: int, height: int, tint: Color) -> void:
 	var bright := tint.lightened(.56)
-	for i in range(0,T,2):
+	var points := PackedVector2Array()
+	var glints: Array[Vector2] = []
+	for i in T:
 		var phase := (x*T+i)*.15+clock*3.4
-		var lift := 1 if height>1 and sin(phase)>.48 else 0
-		draw_rect(Rect2(top.x+i,top.y-lift,2,1+lift),tint)
-		draw_rect(Rect2(top.x+i,top.y-lift,2,1),bright)
+		var wave := sin(phase)
+		var crest := roundi(wave) if height>1 else 0
+		points.append(top+Vector2(i+.5,.5-crest))
 		if height>=5 and sin(phase*.42-clock*2)>.86:
-			draw_rect(Rect2(top.x+i,top.y+3,2,1),Color(bright,.45))
+			glints.append(top+Vector2(i,3))
+	draw_polyline(points,bright,WATERLINE_PIXEL_SIZE.x,false)
+	for glint in glints:
+		draw_rect(Rect2(glint,WATERLINE_PIXEL_SIZE),Color(bright,.45))
 
 # Surface highlight, body and deep shade. Parse the colours once, even
 # when the camera shows hundreds of animated cells of the same liquid.

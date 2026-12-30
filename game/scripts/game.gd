@@ -68,8 +68,6 @@ var dust := []
 var shots := []
 var capture := ""
 var ticks := 0
-var lowres_world: SubViewport
-var lowres_display: TextureRect
 var isolated := false
 var menu := ""
 var toast := ""
@@ -202,7 +200,7 @@ func _ready() -> void:
 	sound.bind(self)
 	add_child(ground)
 	add_child(pilot)
-	_setup_lowres_world()
+	add_child(view)
 	add_child(hud)
 	_bind_world()
 	if gear_demo:
@@ -213,32 +211,6 @@ func _ready() -> void:
 		note(tr("SAVE_BAD"), 10)
 	elif storage.recovered:
 		note(tr("SAVE_BACKUP"))
-
-func _setup_lowres_world() -> void:
-	# Keep the authored 1280×720 world coordinates while rasterizing the animated
-	# world into a 640×360 nearest-neighbour target on graphical builds. HUD and
-	# input remain on the main viewport, so existing hit rectangles and tests stay
-	# in their established coordinate space.
-	if DisplayServer.get_name() == "headless" or Engine.is_embedded_in_editor():
-		add_child(view)
-		return
-	lowres_world = SubViewport.new()
-	lowres_world.size = Vector2i(640,360)
-	lowres_world.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	lowres_world.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	lowres_world.transparent_bg = false
-	add_child(lowres_world)
-	lowres_display = TextureRect.new()
-	lowres_display.position = Vector2.ZERO
-	lowres_display.size = Vector2(1280,720)
-	lowres_display.texture = lowres_world.get_texture()
-	lowres_display.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	lowres_display.stretch_mode = TextureRect.STRETCH_SCALE
-	lowres_display.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	lowres_display.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(lowres_display)
-	lowres_world.add_child(view)
-	view.scale = Vector2(.5,.5)
 
 func cycle_language() -> void:
 	var languages := TranslationServer.get_loaded_locales()

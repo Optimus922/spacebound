@@ -153,6 +153,7 @@ func test_air(game: Game, world: Planet, x: int, y: int) -> void:
 	p.oxygen = 23
 	check(world.falling(x,y-3) and not world.submerged(head-Vector2(0,48)),"Falling drops cannot drown the pilot")
 	check(game.view.DROP_SIZE==Vector2.ONE,"A falling drop occupies one logical pixel")
+	check(game.view.WATERLINE_PIXEL_SIZE==Vector2.ONE,"Liquid surface is drawn in one-pixel samples")
 	check(root.content_scale_size==Vector2i(1280,720) and root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_KEEP and root.content_scale_mode==Window.CONTENT_SCALE_MODE_VIEWPORT,"Keep proportional 16:9 pixel viewport")
 	for locale in ["zh_CN","en"]:
 		TranslationServer.set_locale(locale)
