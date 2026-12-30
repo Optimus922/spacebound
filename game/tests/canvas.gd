@@ -1,0 +1,133 @@
+extends SceneTree
+
+const Game = preload("res://scripts/game.gd")
+const Planet = preload("res://scripts/planet.gd")
+const Deck = preload("res://scripts/deck.gd")
+const Prologue = preload("res://scripts/prologue.gd")
+const SIZE := Vector2(800,600)
+var game: Game
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(label)
+
+func click(at: Vector2) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = at
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	game._input(event)
+	event.pressed = false
+	game._input(event)
+
+func run() -> void:
+	var settings := "display/window/size/viewport_"
+	check(Vector2(ProjectSettings.get_setting(settings+"width"),ProjectSettings.get_setting(settings+"height"))==SIZE,"Project viewport is 800x600")
+	check(Game._window_size(Vector2i(800,600))==Vector2i(800,600),"1:1 fit")
+	check(Game._window_size(Vector2i(1800,1200))==Vector2i(1600,1200),"2:1 fit")
+	for room in [Vector2i(600,400),Vector2i(800,600),Vector2i(1366,704),Vector2i(1920,1080),Vector2i(1512,930),Vector2i(3840,2080)]:
+		var size := Game._window_size(room)
+		check(size.x<=room.x and size.y<=room.y and size.x*3==size.y*4 and size.y>0,"Window fits "+str(room))
+	game = Game.new()
+	game.isolated = true
+	root.add_child(game)
+	await physics_frame
+	await physics_frame
+	game.set_physics_process(false)
+	var hud := game.hud
+	var view := game.view
+	check((hud.position+hud.SCENE*Vector2.ZERO)==Vector2(0,75),"Scene transform starts below the screen edge")
+	check((hud.position+hud.SCENE*Vector2(640,300))==Vector2(800,450),"Scene transform fills 800x450")
+	var covered := false
+	for child in view.get_children():
+		if child is ColorRect and child.material==view.darkness:
+			covered = child.size==SIZE
+	check(hud.position==Vector2(80,120) and hud.SCREEN_SIZE==SIZE and covered,"Centered menu and full darkness pass")
+	var far := Vector2(Planet.W,Planet.H)*Planet.T
+	for point in [Vector2(8,12),Planet.ORIGIN,far-Vector2(8,8)]:
+		game.pilot.position = point
+		view.snap()
+		check(view.cam==(point-Vector2(400,360)).clamp(Vector2.ZERO,far-SIZE),"Camera at "+str(point))
+		check(view.first_x>=0 and view.first_y>=0 and view.last_x<=Planet.W and view.last_y<=Planet.H and view.last_x*Planet.T>=view.cam.x+800 and view.last_y*Planet.T>=view.cam.y+600,"Visible tiles cover the view")
+		for pixel in [Vector2(0,0),Vector2(799,599),Vector2(443,366)]:
+			var mouse := InputEventMouseMotion.new()
+			mouse.position = pixel
+			game._input(mouse)
+			game.work.update(.1,false,false,false)
+			check(game.work.tile==Planet.cell(view.cam+pixel) and hud.world_point(view.cam+pixel)+hud.position==pixel,"World pointer at "+str(pixel))
+	game.pilot.position = Planet.ORIGIN
+	view.snap()
+	for slot in 10:
+		click(Vector2(247+34*slot,572))
+		check(game.slot==slot and not game.click_left,"Hotbar slot %d"%slot)
+	click(Vector2(691,573))
+	check(game.menu=="map","Map button at lower right")
+	check(hud.chart_tile(hud.chart_point(Planet.cell(Planet.ORIGIN)))==Planet.cell(Planet.ORIGIN),"Map coordinates round-trip")
+	click(Vector2(646,166))
+	check(game.menu=="","Close centered map")
+	click(Vector2(653,573))
+	check(game.menu=="bag","Bag button at lower right")
+	click(Vector2(646,166))
+	game.panels = 0
+	click(Vector2(684,17))
+	check(game.panels==1 and not game.click_left,"Radar toggle at upper right")
+	click(Vector2(726,88))
+	check(game.panels==3,"Toggle follows radar")
+	game.guide.enabled = true
+	game.guide.stage = "copper"
+	click(Vector2(513,21))
+	check(not game.guide.enabled and not game.click_left,"Guide dismiss at upper center")
+	for locale in ["zh_CN","en"]:
+		TranslationServer.set_locale(locale)
+		for key in ["GUIDE_HIDE","MAP_HINT","PICK_SWITCH","BAG_HINT","PICK_MODULE_INSTALLED","ARM_BENCH"]:
+			var label := game.tr(key)
+			var limit := 72 if key=="GUIDE_HIDE" else 780
+			check(label!=key and hud.FONT.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=limit,locale+" "+key)
+			for edge in [Vector2.ZERO,SIZE-Vector2.ONE,Vector2(400,540)]:
+				game.pointer = edge
+				var box := hud.tag_box(label,hud.pointer)
+				box.position += hud.position
+				check(Rect2(Vector2.ZERO,SIZE).encloses(box) and not box.has_point(edge),"Label avoids cursor "+key)
+		for i in Prologue.LINES.size():
+			var caption: String = game.tr(Prologue.LINES[i])
+			var source: String = game.tr(Prologue.SOURCE[i])
+			check(hud.FONT.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x<=736,locale+" prologue caption "+str(i))
+			check(hud.FONT.get_string_size(source,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=760,locale+" prologue source "+str(i))
+		var intro_buttons: Array[Rect2] = []
+		for entry in [[Prologue.LANGUAGE,"INT_LANG"],[Prologue.PAUSE,"INT_PAUSE"],[Prologue.NEXT,"INT_NEXT"],[Prologue.SKIP,"INT_SKIP"]]:
+			var button: Rect2 = entry[0]
+			var button_label: String = game.tr(entry[1])
+			var screen_box := Rect2(hud.position+button.position,button.size)
+			intro_buttons.append(screen_box)
+			check(Rect2(Vector2.ZERO,SIZE).encloses(screen_box),locale+" prologue button bounds "+str(entry[1]))
+			check(hud.FONT.get_string_size(button_label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=button.size.x-8,locale+" prologue button text "+str(entry[1]))
+		for i in intro_buttons.size():
+			for j in range(i+1,intro_buttons.size()):
+				check(not intro_buttons[i].intersects(intro_buttons[j]),locale+" prologue buttons do not overlap")
+		var play_hint: String = game.tr("CAB_PLAY")
+		check(hud.FONT.get_string_size(play_hint,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=760,locale+" cabin footer hint fits")
+		for planet_id in Planet.TITLES.size():
+			var planet_name: String = game.tr(Planet.TITLES[planet_id])
+			var town_name: String = game.tr(Deck.TOWNS[planet_id])
+			var home_title: String = game.tr("CAB_SHIP").format({"name":planet_name})
+			var town_title: String = game.tr("CAB_SITE").format({"planet":planet_name,"name":town_name})
+			var progress: String = game.tr("TOWN_PROGRESS").format({"n":2})
+			var progress_width: float = hud.FONT.get_string_size(progress,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
+			check(28+hud.FONT.get_string_size(home_title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<400-progress_width*.5-12,locale+" home header "+str(planet_id))
+			check(28+hud.FONT.get_string_size(town_title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<400-progress_width*.5-12,locale+" district header "+str(planet_id))
+			check(400+progress_width*.5<655-12,locale+" district progress "+str(planet_id))
+			for place_key in Deck.PLACES[planet_id]:
+				var place: String = game.tr(place_key)
+				var action: String = game.tr("CAB_WALK").format({"name":place})
+				check(hud.FONT.get_string_size(action,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=200,locale+" district action "+place_key)
+			for voice_key in Deck.VOICES[planet_id]:
+				check(hud.FONT.get_string_size(game.tr(voice_key),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=760,locale+" district dialogue "+voice_key)
+	print("CANVAS: %d/%d checks passed"%[checks-failures,checks])
+	game.finish(int(failures>0))

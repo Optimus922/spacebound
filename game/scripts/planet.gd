@@ -93,6 +93,10 @@ var cells := PackedByteArray()
 var liquid_amount := PackedByteArray()
 var walls := PackedByteArray()
 var surface := PackedInt32Array()
+# Natural source bands are regenerated from the seed before loading edits.
+var _core_sources := PackedByteArray()
+var _sea_sources := PackedByteArray()
+var _sea_floor := PackedInt32Array()
 var trees := {}
 var herbs := {}
 var vaults: Array[Vector2i] = []
@@ -163,7 +167,8 @@ func falling(x: int, y: int) -> bool:
 # or a lower outlet. Protected air (e.g. the lander) is never a bank.
 # Return the distance to a spillway, zero for a bank, -1 for runoff.
 func _bank(x: int, y: int, side: int) -> int:
-	var reach := cols if y>=POOL else 48
+	# Only finite spills need to look for a bank, within the simulation radius.
+	var reach := mini(cols-2,48)
 	for distance in range(1,reach+1):
 		var nx := x+side*distance
 		if solid(nx,y):
@@ -179,8 +184,9 @@ const DISPERSE := 2
 # Shared by movement, rendering and immersion so a drop cannot flash as a
 # full tile or trigger swimming on the frame it hits a flat floor.
 func _outlet(x: int, y: int, id: int) -> int:
-	# The continuous sea is bounded by the world edges, outside the local pass.
-	if ocean and id==WATER_LIQUID and y>=WATER and y<surface[x]:
+	# Procedural ocean and core volumes are infinite sources. This also lets
+	# the update path skip bank scans for their cells.
+	if infinite_source_id(x,y)==id:
 		return 0
 	if liquid_amount[y*cols+x]==255 and at(x,y-1)!=AIR and at(x-1,y)!=AIR and at(x+1,y)!=AIR:
 		return 0
@@ -236,6 +242,16 @@ func liquid_at(x: int, y: int) -> int:
 	var id := at(x,y)
 	return id if LIQUIDS.has(id) and liquid_amount[y*cols+x]>0 else AIR
 
+func infinite_source_id(x: int, y: int) -> int:
+	if x<1 or x>=cols-1 or y<1 or y>=rows-1:
+		return AIR
+	if y>=POOL and not _core_sources.is_empty():
+		var id := _core_sources[(y-POOL)*cols+x]
+		return id if LIQUIDS.has(id) else AIR
+	if ocean and y>=WATER and not _sea_sources.is_empty() and y<_sea_floor[x] and _sea_sources[(y-WATER)*cols+x]==WATER_LIQUID:
+		return WATER_LIQUID
+	return AIR
+
 func _fluid_move(x: int, y: int, nx: int, ny: int, id: int, limit: int) -> int:
 	if nx<1 or nx>=cols-1 or ny<1 or ny>=rows-1:
 		return 0
@@ -258,9 +274,12 @@ func _fluid_move(x: int, y: int, nx: int, ny: int, id: int, limit: int) -> int:
 	if target==AIR:
 		cells[to]=id
 	liquid_amount[to] += moved
-	liquid_amount[from] -= moved
-	if liquid_amount[from]==0:
-		cells[from]=AIR
+	# A natural outlet can supply its neighbours without draining itself.
+	# Otherwise alternating updates leave seams of partial fill after a stroke.
+	if infinite_source_id(x,y)!=id:
+		liquid_amount[from] -= moved
+		if liquid_amount[from]==0:
+			cells[from]=AIR
 	return moved
 
 func simulate_liquids(tick: int, center_x: int, center_y: int) -> void:
@@ -269,11 +288,22 @@ func simulate_liquids(tick: int, center_x: int, center_y: int) -> void:
 	var left := maxi(1,center_x-48)
 	var right := mini(cols-2,center_x+48)
 	for y in range(mini(rows-2,center_y+48),maxi(0,center_y-48),-1):
+		var source_row := y>=POOL or (ocean and y>=WATER and (y-WATER)*cols<_sea_sources.size())
 		for x in range(left+posmod(left+y+tick,2),right+1,2):
 			var index := y*cols+x
+			if source_row and liquid_amount[index]<255:
+				var source_id := infinite_source_id(x,y)
+				if source_id!=AIR and (cells[index]==source_id or (cells[index]==AIR and not protected(x,y))):
+					cells[index] = source_id
+					liquid_amount[index] = 255
 			if liquid_amount[index]==0:
 				continue
 			var id := int(cells[index])
+			# Full, surrounded cells cannot fall, exchange density or spread.
+			if liquid_amount[index]==255 and cells[index+cols]==id and liquid_amount[index+cols]==255 \
+					and liquid_amount[index-1]==255 and liquid_amount[index+1]==255 \
+					and (cells[index-cols]!=AIR or (source_row and infinite_source_id(x,y)==id)):
+				continue
 			var spec: Dictionary = LIQUIDS[id]
 			if _fluid_move(x,y,x,y+1,id,int(spec.fall)*32)>0:
 				continue
@@ -362,6 +392,9 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	walls.resize(cols * rows)
 	walls.fill(AIR)
 	surface.resize(cols)
+	_core_sources.clear()
+	_sea_sources.clear()
+	_sea_floor.clear()
 	if ocean:
 		_seabed()
 	elif generation:
@@ -376,6 +409,10 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 	else:
 		_forest()
 	if generation == GENERATOR:
+		# Raised ponds change surface[] above the sea. The water below them
+		# still belongs to the ocean, down to the original seabed.
+		if ocean:
+			_sea_floor = surface.duplicate()
 		_water_systems()
 		_minerals()
 		_core()
@@ -398,6 +435,13 @@ func generate(value: int, world_id := FOREST, revision := GENERATOR, place_loot 
 
 	if generation==GENERATOR and place_loot:
 		scatter_caches(true)
+	if generation==GENERATOR:
+		_core_sources = cells.slice(POOL*cols)
+		if ocean:
+			var deepest := WATER
+			for depth in _sea_floor:
+				deepest = maxi(deepest,depth)
+			_sea_sources = cells.slice(WATER*cols,deepest*cols)
 
 func scatter_caches(fresh: bool) -> void:
 	caches.clear()

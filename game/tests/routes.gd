@@ -34,7 +34,7 @@ func capture(label: String) -> void:
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
 		var path := out.path_join(label+"-"+TranslationServer.get_locale()+".png")
-		check(image.get_size()==Vector2i(640,360) and image.save_png(path)==OK,path)
+		check(image.get_size()==Vector2i(800,600) and image.save_png(path)==OK,path)
 		key(KEY_L)
 
 func locate(tile: Vector2i) -> void:
@@ -47,7 +47,7 @@ func locate(tile: Vector2i) -> void:
 	key(KEY_L)
 	check(TranslationServer.get_locale()!=locale and hud.tracking,"Language switch keeps focus")
 	key(KEY_L)
-	g.pointer = hud.LOCATE.get_center()
+	g.pointer = hud.LOCATE.get_center()+hud.position
 	hud.click(MOUSE_BUTTON_LEFT)
 	check(not hud.tracking and hud.CHART.has_point(hud.chart_point(Planet.cell(pos))),"Return to pilot")
 	check(g.menu=="map" and g.pilot.position==pos,"Navigation never moves the pilot")

@@ -22,7 +22,7 @@ func travel(id: int) -> void:
 	g.pilot.position = Planet.LANDER
 	g.interact()
 	check(g.menu=="orbit","Open chart at lander")
-	g.pointer = g.hud._orbit_box(id).get_center()
+	g.pointer = g.hud._orbit_box(id).get_center()+g.hud.position
 	g.hud.click(MOUSE_BUTTON_LEFT)
 	check(g.destination==id,"Select globe %d"%id)
 	g.depart()
@@ -153,9 +153,9 @@ func claim() -> void:
 
 func guns() -> void:
 	g.show_menu("arsenal")
-	g.pointer = g.hud.NEXT_GUN.get_center()
+	g.pointer = g.hud.NEXT_GUN.get_center()+g.hud.position
 	g.hud.click(MOUSE_BUTTON_LEFT)
-	g.pointer = g.hud._gun_row(Bag.CONFLUENCE).get_center()
+	g.pointer = g.hud._gun_row(Bag.CONFLUENCE).get_center()+g.hud.position
 	g.hud.click(MOUSE_BUTTON_LEFT)
 	check(g.hud.choice==Bag.CONFLUENCE,"Mouse selects final gun on page two")
 	g.show_menu("")

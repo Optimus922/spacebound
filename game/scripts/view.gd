@@ -5,6 +5,11 @@ const Pilot = preload("res://scripts/pilot.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Biomes = preload("res://scripts/biomes.gd")
 const T = Planet.T
+const VIEW_WIDTH := 800
+const VIEW_HEIGHT := 600
+const VIEW_SIZE := Vector2(VIEW_WIDTH,VIEW_HEIGHT)
+const VIEW_FOCUS := Vector2(400, 360)
+const RIDGE_OFFSET := VIEW_FOCUS.y - 219.0
 const SKY = preload("res://art/sky.png")
 const PLANET = preload("res://art/planet.png")
 const MOON = preload("res://art/moon.png")
@@ -78,7 +83,7 @@ var lamps := PackedVector2Array()
 
 func _ready() -> void:
 	var veil := ColorRect.new()
-	veil.size = Vector2(640, 360)
+	veil.size = Vector2(VIEW_WIDTH, VIEW_HEIGHT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	darkness.shader = preload("res://scripts/darkness.gdshader")
 	veil.material = darkness
@@ -92,25 +97,25 @@ func bind(root) -> void:
 	snap()
 
 func snap() -> void:
-	focus = pilot.position - Vector2(320, 219)
+	focus = pilot.position - VIEW_FOCUS
 	drone = pilot.position - Vector2(33, 54)
 	tick(0)
 
 func tick(dt: float) -> void:
 	clock = game.elapsed
-	var target := pilot.position - Vector2(320, 219)
+	var target := pilot.position - VIEW_FOCUS
 	focus.x = lerpf(focus.x, target.x, 1 - exp(-10.0 * dt))
 	focus.y = lerpf(focus.y, target.y, 1 - exp(-6.8 * dt))
-	focus = focus.clamp(Vector2.ZERO, Vector2(Planet.W * T - 640, Planet.H * T - 360))
+	focus = focus.clamp(Vector2.ZERO, Vector2(Planet.W * T - VIEW_WIDTH, Planet.H * T - VIEW_HEIGHT))
 	shake = maxf(0, shake - 24 * dt)
 	cam = focus.round()
 	if game.shaking and shake > 0:
 		cam += (Vector2(sin(clock * 300), cos(clock * 233)) * shake).round()
 	drone = drone.lerp(pilot.position - Vector2(34 * pilot.facing, 54), 1 - exp(-4.7 * dt))
 	first_x = maxi(0, floori(cam.x / T) - 1)
-	last_x = mini(Planet.W, first_x + 44)
+	last_x = mini(Planet.W, ceili((cam.x+VIEW_WIDTH)/T)+1)
 	first_y = maxi(0, floori(cam.y / T) - 1)
-	last_y = mini(Planet.H, first_y + 26)
+	last_y = mini(Planet.H, ceili((cam.y+VIEW_HEIGHT)/T)+1)
 	var hour: float = game.hour()
 	night = 1.0 - smoothstep(4.0, 6.5, hour) + smoothstep(17.0, 20.5, hour)
 	horizon = Planet.SEA * T - cam.y
@@ -120,7 +125,7 @@ func tick(dt: float) -> void:
 		count += 1
 	for v in planet.vaults:
 		var p := Planet.center(v) - cam - Vector2(0,56)
-		if Rect2(-160,-160,960,680).has_point(p):
+		if Rect2(-160,-160,VIEW_WIDTH+320,VIEW_HEIGHT+320).has_point(p):
 			lamps[count] = p
 			count += 1
 	for y in range(first_y, last_y):
@@ -131,7 +136,7 @@ func tick(dt: float) -> void:
 	visible_caches.clear()
 	for point: Vector2i in planet.caches:
 		var p := Planet.center(point)-cam-Vector2(0,8)
-		if Rect2(-74,-4,788,464).has_point(p):
+		if Rect2(-74,-4,VIEW_WIDTH+148,VIEW_HEIGHT+104).has_point(p):
 			visible_caches.append(point)
 			if count<32 and not planet.caches[point].opened:
 				lamps[count] = p-Vector2(0,24)
@@ -167,30 +172,34 @@ func _sprite(tex: Texture2D, p: Vector2, size: Vector2, index: int, dir := 1, ti
 			Rect2(size.x * index, 0, size.x, size.y), tint)
 	draw_set_transform(Vector2.ZERO)
 
-func _tiled(tex: Texture2D, shift: float, y: float, color: Color) -> void:
+func _tiled(tex: Texture2D, shift: float, y: float, color: Color, extend_ground := false) -> void:
 	var width := tex.get_width()
+	var bottom := y+tex.get_height()
 	var x := -posmod(roundi(shift), width)
-	draw_texture(tex, Vector2(x, y), color)
-	if x + width < 640:
-		draw_texture(tex, Vector2(x + width, y), color)
+	while x<VIEW_WIDTH:
+		draw_texture(tex, Vector2(x, y), color)
+		if extend_ground and bottom<VIEW_HEIGHT:
+			# Continue the painted base without stretching the skyline.
+			draw_texture_rect_region(tex,Rect2(x,bottom,width,VIEW_HEIGHT-bottom),Rect2(0,tex.get_height()-1,width,1),color)
+		x += width
 
 func _sky() -> void:
-	var travel := cam.x - Planet.ORIGIN.x + 320
-	var dy := horizon - 219
+	var travel := cam.x - Planet.ORIGIN.x + VIEW_FOCUS.x
+	var dy := horizon - VIEW_FOCUS.y
 	var tint := Color.WHITE.lerp(Color("374589"), night)
 	if planet.frontier:
 		var id := int(planet.arcane)
-		draw_texture(FRONTIER_SKIES[id],Vector2.ZERO,tint)
-		_tiled(FRONTIER_RANGES[id],travel*.32,roundf(dy*.23),tint)
+		draw_texture_rect(FRONTIER_SKIES[id],Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,tint)
+		_tiled(FRONTIER_RANGES[id],travel*.32,RIDGE_OFFSET+roundf(dy*.23),tint,true)
 		return
 	if planet.frost:
-		draw_texture(POLAR,Vector2.ZERO,Color.WHITE.lerp(Color("adb4ed"),night))
+		draw_texture_rect(POLAR,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,Color.WHITE.lerp(Color("adb4ed"),night))
 		draw_texture(RINGS,Vector2(roundf(210-travel*.036),-20+roundf(dy*.038)))
 		for i in 3:
 			var parallax: float = [.14,.28,.55][i]
-			_tiled(ICE[i],travel*parallax + 157*i,roundf(dy*parallax-7*i),Color.WHITE.lerp(Color("939bee"),night))
+			_tiled(ICE[i],travel*parallax + 157*i,RIDGE_OFFSET+roundf(dy*parallax-7*i),Color.WHITE.lerp(Color("939bee"),night),true)
 		return
-	draw_texture(SKY, Vector2.ZERO, tint)
+	draw_texture_rect(SKY,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,tint)
 	draw_texture(PLANET, Vector2(roundf(125 - travel * .025), -12 + roundf(dy * .04)),
 			Color.WHITE.lerp(Color("86bafa"), night))
 	draw_texture(MOON, Vector2(roundf(421 - travel * .045), 60 + roundf(dy * .07)), tint)
@@ -198,13 +207,13 @@ func _sky() -> void:
 	for i in 4:
 		var depth: float = [.18, .29, .46, .68][i]
 		if i == 1:
-			var px := posmod(374 - roundi(travel * .21), 790) - 12
+			var px := posmod(374 - roundi(travel * .21), VIEW_WIDTH+150) - 12
 			draw_texture(ISLAND, Vector2(px, roundf(88 + dy * .19 + sin(clock * .55) * 2)), tint)
-			draw_texture_rect(ISLAND, Rect2(posmod(px + 281, 790) - 76, 92 + roundf(dy * .19), 43, 40), false, tint)
-		_tiled(RIDGES[i], travel * depth + i * 80, roundf(dy * depth), tint)
+			draw_texture_rect(ISLAND, Rect2(posmod(px + 281, VIEW_WIDTH+150) - 76, 92 + roundf(dy * .19), 43, 40), false, tint)
+		_tiled(RIDGES[i], travel * depth + i * 80, RIDGE_OFFSET+roundf(dy * depth), tint,true)
 	if horizon > 0:
 		for i in 7:
-			var u := fposmod(545 - clock * (10 + i * .8) - travel * .25 + i * 8, 773) - 56
+			var u := fposmod(545 - clock * (10 + i * .8) - travel * .25 + i * 8, VIEW_WIDTH+133) - 56
 			var v := roundf(90 + sin(i * 23) * 6 + sin(clock + i) * 2 + dy * .19)
 			var wing := 1 if sin(clock * 6 + i * 4) > 0 else -1
 			var p := Vector2(roundf(u), v)
@@ -360,7 +369,7 @@ func _prize() -> void:
 	var p: Vector2 = game.prize_start.lerp(game.prize_floor(),t)-cam
 	p.y -= 124*t*(1-t)
 	p = p.round()
-	if not Rect2(-30,-10,700,460).has_point(p):
+	if not Rect2(-60,-44,VIEW_WIDTH+120,VIEW_HEIGHT+120).has_point(p):
 		return
 	_glow(p-Vector2(0,16),60,GOLD,.52+.12*sin(clock*4))
 	if t>=1:
@@ -395,7 +404,7 @@ func _stations() -> void:
 	if game.repaired and game.menu!="intro":
 		game.deck.outpost(self,game.deck.post-cam)
 	var ship := Planet.LANDER - cam
-	if game.menu != "intro" and ship.x > -80 and ship.x < 720 and ship.y > 0:
+	if game.menu != "intro" and Rect2(-80,0,VIEW_WIDTH+160,VIEW_HEIGHT+98).has_point(ship):
 		draw_texture(LANDER, ship - Vector2(68,88))
 		_glow(ship - Vector2(17,85), 12, Color("ff6241"), .46 + .4 * sin(clock * 5))
 		_glow(ship - Vector2(4,47), 17, GOLD, .32)
@@ -407,7 +416,7 @@ func _stations() -> void:
 	if planet.ocean:
 		_domes()
 		return
-	if not planet.frost and b.x > -50 and b.x < 690 and b.y > 0:
+	if not planet.frost and b.x > -51 and b.x < VIEW_WIDTH+51 and b.y > 0:
 		if game.repaired:
 			var p := b - Vector2(0, 76)
 			draw_rect(Rect2(p.x - 6, 0, 12, p.y), Color(.2,1,1,.13))
@@ -426,7 +435,7 @@ func _stations() -> void:
 			_glow(p, 22, GOLD, .31)
 	for i in planet.vaults.size():
 		var box := Planet.center(planet.vaults[i]) - cam - Vector2(0,8)
-		if box.x < -90 or box.x > 730 or box.y < 0 or box.y > 457:
+		if not Rect2(-104,-32,VIEW_WIDTH+208,VIEW_HEIGHT+140).has_point(box):
 			continue
 		if planet.frost:
 			var lit: bool = planet.opened[i]
@@ -570,7 +579,7 @@ func _actors() -> void:
 			draw_circle(pos2,3,Color("fffbb6"))
 	for foe: Foe in game.foes:
 		var p := foe.position - cam
-		if not Rect2(-36,-36,712,440).has_point(p):
+		if not Rect2(-36,-36,VIEW_WIDTH+72,VIEW_HEIGHT+80).has_point(p):
 			continue
 		var tint := Color(2.9, 2.9, 2.9) if foe.flash > 0 else Color.WHITE
 		if foe.warden:
@@ -698,7 +707,7 @@ func _actors() -> void:
 func _particles() -> void:
 	if horizon > 0 and planet.kind==Planet.FOREST:
 		for i in 46:
-			var x := fposmod(136*i + sin(i*83)*48 + (5 + i%9)*clock - cam.x*.85, 680) - 20
+			var x := fposmod(136*i + sin(i*83)*48 + (5 + i%9)*clock - cam.x*.85, VIEW_WIDTH+40) - 20
 			var y := fposmod(271*i + cos(clock*1.7+i)*6 - clock*(4+i%3),172)
 			var pos := Vector2(roundf(x), roundf(horizon - y))
 			var c := GOLD if i % 3 else CYAN
@@ -717,7 +726,7 @@ func _weather() -> void:
 	var roofs := PackedInt32Array()
 	for x in range(first_x,last_x):
 		var roof := planet.roof(x,last_y)
-		roofs.append(360 if roof == -1 else int(roof*T-cam.y))
+		roofs.append(VIEW_HEIGHT if roof == -1 else int(roof*T-cam.y))
 	# Nearby edges soften the rain curtain without leaking through a solid roof.
 	var exposure := PackedFloat32Array()
 	for i in roofs.size():
@@ -726,11 +735,11 @@ func _weather() -> void:
 			light += (4-absi(j))*smoothstep(0,130,roofs[clampi(i+j,0,roofs.size()-1)])
 		exposure.append(light/16.0)
 	var gust := 12.0*sin(clock*.9)
-	for i in int(force*258)+(55 if icy else 0):
+	for i in int(force*538)+(115 if icy else 0):
 		var speed := 34+i%43 if icy or planet.frontier else 293+i%131
 		var drift := clock*(44+i%28)+gust if icy else clock*97
-		var x := roundf(fposmod(i*97.8+sin(i*37.0)*57-cam.x-drift,658)-9)
-		var y := roundf(fposmod(i*189.2-cam.y+clock*speed,376)-8)
+		var x := roundf(fposmod(i*97.8+sin(i*37.0)*57-cam.x-drift,VIEW_WIDTH+18)-9)
+		var y := roundf(fposmod(i*189.2-cam.y+clock*speed,VIEW_HEIGHT+16)-8)
 		var col := floori((x+cam.x)/T)-first_x
 		if col<0 or col>=roofs.size() or y >= roofs[col]:
 			continue
@@ -755,11 +764,11 @@ func _draw() -> void:
 	elif horizon > -92:
 		_sky()
 	else:
-		draw_rect(Rect2(0,0,640,360),Color("0b0c21"))
+		draw_rect(Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color("0b0c21"))
 	var cover: float = smoothstep(-90,30,horizon)*game.storm()
 	if cover>0:
-		draw_rect(Rect2(0,0,640,360),Color("a7edf6" if planet.frost else "203663",cover*(.09 if planet.frost else .26)))
-		draw_rect(Rect2(0,0,640,360),Color(.84,.92,1,.06*cover*game.sound.flash))
+		draw_rect(Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color("a7edf6" if planet.frost else "203663",cover*(.09 if planet.frost else .26)))
+		draw_rect(Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color(.84,.92,1,.06*cover*game.sound.flash))
 	_caves()
 	if last_y>=Planet.CORE_TOP:
 		_heart()
@@ -787,39 +796,39 @@ func _sea() -> void:
 	var top := maxi(0,roundi(water))
 	if water>0:
 		var tint := Color.WHITE.lerp(Color("485399"),night)
-		draw_texture(SKY,Vector2.ZERO,tint)
+		draw_texture_rect(SKY,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,tint)
 		draw_texture(MOON,Vector2(118+sin(travel*.0006)*72,55),tint)
 		draw_texture(RINGS,Vector2(231+sin(travel*.0004)*94,10),tint)
 		_tiled(CLOUDS,travel*.105+clock*2,0,tint)
 		# Distant sea line and sun glitter behind the pier.
 		var line := roundf(water*.62+26)
 		if line<water:
-			draw_rect(Rect2(0,line,640,water-line),Color("2888ad")*tint)
+			draw_rect(Rect2(0,line,VIEW_WIDTH,water-line),Color("2888ad")*tint)
 			for i in 135:
-				var p := Vector2(fposmod(i*143-travel*.29+clock*(2+i%8),660)-15,lerpf(line,water,fposmod(i*.618,1.0)))
+				var p := Vector2(fposmod(i*143-travel*.29+clock*(2+i%8),VIEW_WIDTH+20)-15,lerpf(line,water,fposmod(i*.618,1.0)))
 				draw_rect(Rect2(p.round(),Vector2(5+i%18,1+i%2)),Color(CYAN,.32+.2*sin(i+clock*2)))
-	if water>=360:
+	if water>=VIEW_HEIGHT:
 		return
 	var deep := smoothstep(0,1440,-water)
-	for y in range(top,360,4):
+	for y in range(top,VIEW_HEIGHT,4):
 		var c := Color("24c5c3").lerp(Color("085388"),smoothstep(0,480,y-water))
 		c = c.lerp(Color("111743"),smoothstep(310,1600,y-water))
-		draw_rect(Rect2(0,y,640,4),c.lerp(Color("06213c"),night*.43))
-	_tiled(SHELF,travel*.18,top,Color.WHITE.lerp(Color("63519f"),deep))
+		draw_rect(Rect2(0,y,VIEW_WIDTH,4),c.lerp(Color("06213c"),night*.43))
+	_tiled(SHELF,travel*.18,maxi(top,VIEW_HEIGHT-SHELF.get_height()),Color.WHITE.lerp(Color("63519f"),deep))
 	for i in 16:
 		var x := roundf(fposmod(i*83-cam.x*.3+13*sin(i+clock*.43),870)-65)
 		var w := 5+i%4*9
-		var slope := 128*(360-top)/360.0
-		var pts := PackedVector2Array([Vector2(x,top),Vector2(x+w,top),Vector2(x+w*1.7-slope,360),Vector2(x-slope,360)])
+		var slope := 128*(VIEW_HEIGHT-top)/float(VIEW_HEIGHT)
+		var pts := PackedVector2Array([Vector2(x,top),Vector2(x+w,top),Vector2(x+w*1.7-slope,VIEW_HEIGHT),Vector2(x-slope,VIEW_HEIGHT)])
 		draw_colored_polygon(pts,Color(.49,1,.92,(.035+.028*sin(clock+i))*(1-deep*.85)))
 	if water>=-8:
-		for x in range(0,640,4):
+		for x in range(0,VIEW_WIDTH,4):
 			var wave := roundf(water+sin(clock*3+x*.05)*2+sin(clock*2+x*.17))
 			draw_rect(Rect2(x,wave-3,4,6),Color("64e3d4"))
 			draw_rect(Rect2(x,wave-4,4,2),Color("caffed"))
 	for i in 98:
-		var age := fposmod(clock*(9+i%18)+i*129+cam.y*.8,390)
-		var p := Vector2(fposmod(i*179+sin(i+clock)*6-cam.x*.8,648),380-age).round()
+		var age := fposmod(clock*(9+i%18)+i*129+cam.y*.8,VIEW_HEIGHT+30)
+		var p := Vector2(fposmod(i*179+sin(i+clock)*6-cam.x*.8,VIEW_WIDTH+8),VIEW_HEIGHT-20-age).round()
 		if p.y>water+8:
 			draw_circle(p,1+i%3,Color(CYAN,.17+.12*sin(clock+i)),false,1)
 
@@ -841,7 +850,7 @@ func _garden() -> void:
 func _domes() -> void:
 	for i in planet.vaults.size():
 		var p := Planet.center(planet.vaults[i])-cam-Vector2(0,8)
-		if not Rect2(-180,-20,1000,600).has_point(p):
+		if not Rect2(-180,-20,VIEW_WIDTH+360,VIEW_HEIGHT+240).has_point(p):
 			continue
 		var powered: bool = planet.opened[i]
 		var light := CYAN if powered else GOLD
@@ -889,13 +898,13 @@ func _heart() -> void:
 	var tone := Color("ffac36" if planet.forge else "e68cff" if planet.arcane else "5fffc9" if planet.ocean else "72e8ff" if planet.frost else "ff7342")
 	var waterline := Planet.POOL*T-cam.y
 	for i in 50:
-		var x := roundf(fposmod(i*137-cam.x+sin(clock+i)*8,680)-20)
+		var x := roundf(fposmod(i*137-cam.x+sin(clock+i)*8,VIEW_WIDTH+40)-20)
 		var age := fposmod(clock*(.13+.02*(i%7))+i*.637,1.0)
 		var y := roundf(waterline-age*250)
 		if planet.frost:
 			_glow(Vector2(x,y),65,tone,.14*(1-age))
 		draw_rect(Rect2(x,y,1+i%3,2),Color(tone,1-age))
-	if center.x < -190 or center.x > 830:
+	if center.x < -190 or center.x > VIEW_WIDTH+190:
 		return
 	_glow(center,200,tone,.65+.12*sin(clock*3))
 	for i in 3:
@@ -930,16 +939,35 @@ func _heart() -> void:
 		draw_circle(center,9,CYAN)
 		draw_circle(center,5,Color.WHITE)
 
-const DROP_SIZE := Vector2(2,3)
+const DROP_SIZE := Vector2.ONE
+
+func _stream(p: Vector2, column: int, amount: int, tint: Color) -> void:
+	# Use the same phase down a whole column so a stream crosses tile edges.
+	var phase := floori(clock*150)+column*7
+	var count := ceili(amount/32.0)
+	for i in count:
+		var dx := 8 if i==0 else 6+posmod(column*5+i*7,5)
+		var dy := posmod(phase+i*11,T)
+		draw_rect(Rect2(p+Vector2(dx,dy),DROP_SIZE),tint.lightened(.55) if i%3==0 else tint)
+
+func _waterline(top: Vector2, x: int, height: int, tint: Color) -> void:
+	var bright := tint.lightened(.56)
+	for i in range(0,T,2):
+		var phase := (x*T+i)*.15+clock*3.4
+		var lift := 1 if height>1 and sin(phase)>.48 else 0
+		draw_rect(Rect2(top.x+i,top.y-lift,2,1+lift),tint)
+		draw_rect(Rect2(top.x+i,top.y-lift,2,1),bright)
+		if height>=5 and sin(phase*.42-clock*2)>.86:
+			draw_rect(Rect2(top.x+i,top.y+3,2,1),Color(bright,.45))
 
 func _liquid(x: int, y: int, p: Vector2) -> void:
 	var liquid := planet.at(x,y)
 	var amount := int(planet.liquid_amount[y*planet.cols+x])
 	# The ocean backdrop already draws the open sea and its animated surface.
-	if planet.ocean and liquid==Planet.WATER_LIQUID and y>=Planet.WATER and y<planet.surface[x] and amount==255:
+	if planet.ocean and liquid==Planet.WATER_LIQUID and amount==255 and planet.infinite_source_id(x,y)==liquid:
 		return
 	if planet.falling(x,y):
-		draw_rect(Rect2(p+((Vector2.ONE*T-DROP_SIZE)*.5).floor(),DROP_SIZE),Planet.LIQUIDS[liquid].tint)
+		_stream(p,x,amount,Planet.LIQUIDS[liquid].tint)
 		return
 	var height := planet.liquid_height(x,y)
 	var exposed := planet.at(x,y-1)!=liquid
@@ -948,7 +976,9 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 		var tint: Color = Planet.LIQUIDS[liquid].tint
 		var depth := clampf((y-Planet.SEA)*.015,0,.5) if liquid==Planet.WATER_LIQUID else 0.0
 		draw_rect(Rect2(top,Vector2(16,height)),tint.darkened(depth))
-		if exposed:
+		if exposed and liquid==Planet.WATER_LIQUID:
+			_waterline(top,x,height,tint)
+		elif exposed:
 			draw_rect(Rect2(top,Vector2(16,1)),tint.lightened(.55))
 		return
 	var cold := liquid==Planet.NITROGEN
@@ -1029,7 +1059,7 @@ func _frontier_ruins() -> void:
 func _frontier_sites() -> void:
 	for i in planet.vaults.size():
 		var p := Planet.center(planet.vaults[i])-cam-Vector2(0,8)
-		if not Rect2(-96,-8,832,498).has_point(p):
+		if not Rect2(-96,-8,VIEW_WIDTH+192,VIEW_HEIGHT+138).has_point(p):
 			continue
 		var c := CYAN if planet.opened[i] else GOLD
 		var center := p-Vector2(0,48)

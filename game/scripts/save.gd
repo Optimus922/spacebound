@@ -8,8 +8,10 @@ const MAIN = "user://tidewake_01.sav"
 var file := MAIN
 var recovered := false
 var blocked := false
+var _writer := Thread.new()
 
 func read() -> Dictionary:
+	finish_autosave()
 	var found := false
 	for suffix in ["", ".bak", ".tmp"]:
 		if not FileAccess.file_exists(file + suffix):
@@ -266,22 +268,55 @@ func _snapshot(w: Planet) -> Dictionary:
 	return {"prize":w.prize,"prize_claimed":w.prize_claimed,"attuned":w.attuned,"heritage":w.heritage,"seed":w.world_seed,"generation":w.generation,"cells":w.cells,"liquid_amount":w.liquid_amount,"walls":w.walls,"trees":w.trees,
 		"herbs":w.herbs,"caches":w.caches,"opened":w.opened,"defeated":w.defeated}
 
-func commit(game) -> bool:
-	if blocked:
-		return false
+func _state(game, freeze := false) -> Dictionary:
 	var state := _snapshot(game.planet)
-	var visited := {}
-	for id in game.visited:
-		visited[id] = _snapshot(game.visited[id])
 	state.merge({"version":VERSION,"world_id":game.planet.kind,"oxygen":game.pilot.oxygen,
 		"cabin":game.cabin.snapshot(),
 		"intro_pending":game.intro_pending,"guide_enabled":game.guide.enabled,"guide_moved":game.guide.moved,
 		"pick_width":game.bag.pick_width,"gear":{"owned":game.bag.gear.owned,"worn":game.bag.gear.worn},
-		"visited":visited,"counts":game.bag.counts,"weapons":game.bag.weapons,"equipped":game.bag.equipped,
+		"counts":game.bag.counts,"weapons":game.bag.weapons,"equipped":game.bag.equipped,
 		"panels":game.panels,"hybrids":game.bag.hybrids,"shake_opt_in":true,
 		"repaired":game.repaired,"shake":game.shaking,"time":game.elapsed,"slot":game.slot,
 		"pos":game.pilot.position,"hp":game.pilot.hp,"energy":game.pilot.energy})
-	var temp := file + ".tmp"
+	if freeze:
+		state = state.duplicate(true)
+	# Inactive planets are read-only until travel joins the writer.
+	var visited := {}
+	for id in game.visited:
+		visited[id] = _snapshot(game.visited[id])
+	state.visited = visited
+	return state
+
+func saving() -> bool:
+	return _writer.is_started()
+
+func save_ready() -> bool:
+	return saving() and not _writer.is_alive()
+
+func start_autosave(game) -> bool:
+	if blocked or saving():
+		return false
+	var snapshot := _state(game,true)
+	return _writer.start(_write.bind(snapshot,file,recovered))==OK
+
+func finish_autosave() -> bool:
+	if not saving():
+		return true
+	var success := bool(_writer.wait_to_finish())
+	if success:
+		recovered = false
+	return success
+
+func commit(game) -> bool:
+	# Manual saves, travel and exit must supersede any older snapshot.
+	finish_autosave()
+	if blocked or not _write(_state(game),file,recovered):
+		return false
+	recovered = false
+	return true
+
+static func _write(state: Dictionary, path: String, from_backup: bool) -> bool:
+	var temp := path + ".tmp"
 	var handle := FileAccess.open(temp,FileAccess.WRITE)
 	if not handle:
 		return false
@@ -293,16 +328,15 @@ func commit(game) -> bool:
 		return false
 	# Never replace the last readable backup with a damaged primary.
 	var dir := DirAccess.open("user://")
-	if dir.file_exists(file):
-		if recovered:
-			if dir.remove(file) != OK:
+	if dir.file_exists(path):
+		if from_backup:
+			if dir.remove(path) != OK:
 				return false
 		else:
-			if dir.file_exists(file + ".bak") and dir.remove(file + ".bak") != OK:
+			if dir.file_exists(path + ".bak") and dir.remove(path + ".bak") != OK:
 				return false
-			if dir.rename(file,file + ".bak") != OK:
+			if dir.rename(path,path + ".bak") != OK:
 				return false
-	if dir.rename(temp,file) != OK:
+	if dir.rename(temp,path) != OK:
 		return false
-	recovered = false
 	return true

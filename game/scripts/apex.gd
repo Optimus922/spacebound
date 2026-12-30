@@ -135,7 +135,7 @@ func draw(canvas: Node2D, cam: Vector2) -> void:
 			canvas.draw_line(c-Vector2(6*side,-6),c+Vector2(6*side,0),Color.WHITE,2)
 	elif not forge and split and age<2.52:
 		if active:
-			canvas.draw_rect(Rect2(0,0,640,360),Color("cc447b",.18))
+			canvas.draw_rect(Rect2(0,0,800,600),Color("cc447b",.18))
 		_seal(canvas,target-cam,WARD)
 		var p := target-cam
 		canvas.draw_circle(p,8,WARD,false,2)

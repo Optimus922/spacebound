@@ -34,7 +34,7 @@ func snap(label: String, setup := Callable()) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
-		expect(image.get_size()==Vector2i(640,360) and image.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
+		expect(image.get_size()==Vector2i(800,600) and image.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
 	TranslationServer.set_locale("zh_CN")
 
 func dig(tile: Vector2i) -> int:
@@ -56,7 +56,7 @@ func core() -> void:
 	press(KEY_Z)
 	var seam := Vector2i(Planet.HOME+54,Planet.SEA+20)
 	expect(not g.hud.overview and g.hud.chart_tile(g.hud.chart_point(seam))==seam,"Local map covers starter iron")
-	g.pointer = g.hud.chart_point(seam)
+	g.pointer = g.hud.chart_point(seam)+g.hud.position
 	g.mouse_active = true
 	await snap(label+"-local")
 	g.hud.click(MOUSE_BUTTON_WHEEL_DOWN)
@@ -192,7 +192,7 @@ func run() -> void:
 	expect(dig(copper)>0 and g.toast.contains(g.tr("ITEM_COPPER")),"Mine real copper at the landing site")
 	g.pointer = Planet.center(copper+Vector2i.RIGHT)-g.view.cam
 	g.work.update(.05,true,false,true)
-	expect(g.beam and not g.hud.tag_box(g.toast,Vector2(320,275)).grow(32).has_point(g.pointer),"Ore message avoids next block")
+	expect(g.beam and not g.hud.tag_box(g.toast,Vector2(320,275)).grow(32).has_point(g.hud.pointer),"Ore message avoids next block")
 	await snap("notice",func():
 		g.note(g.tr("GET_ORE").format({"item":g.tr("ITEM_COPPER"),"total":g.bag.counts[10]}))
 	)

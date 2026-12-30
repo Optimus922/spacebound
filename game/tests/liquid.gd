@@ -17,6 +17,7 @@ func check(ok: bool, label: String) -> void:
 
 func collect_with_module(game: Game, tile: Vector2i) -> void:
 	game.bag.counts[Inventory.LIQUID_MODULE] = 1
+	game.work.cooldown = 0
 	game.pilot.position = Planet.center(tile)+Vector2(0,18)
 	game.view.snap()
 	game.pointer = Planet.center(tile)-game.view.cam
@@ -119,6 +120,9 @@ func inspect_world(world: Planet, samples: Dictionary) -> void:
 			continue
 		var deep: bool = pool.y>world.surface[pool.x]+12
 		var peers := underground if deep else surface
+		check(world.infinite_source_id(pool.x,pool.y)==Planet.AIR,"Independent pool is finite "+tag+str(pool))
+		if world.ocean and not deep:
+			check(world.infinite_source_id(pool.x,Planet.WATER)==Planet.WATER_LIQUID,"Sea below raised pond refills "+tag)
 		check(pool.full and pool.width>=13 and pool.height>=(8 if deep else 6) and pool.area>=(96 if deep else 72),"Pool dimensions "+tag+str(pool))
 		check(pool.y<Planet.CORE_TOP-20 and pool.y+pool.height<Planet.CORE_TOP and absi(pool.x-Planet.HOME)>180,"Avoid core and landing district "+tag)
 		if not deep:
@@ -207,6 +211,7 @@ func test_access_and_flow(game: Game, worlds: Array[Planet]) -> void:
 		game.pilot.position = Planet.center(hatch)-Vector2(0,12)
 		game.ground.follow(game.pilot.position)
 		game.view.snap()
+		game.work.cooldown = 0
 		for dx in range(-1,2):
 			var tile := hatch+Vector2i(dx,0)
 			game.pointer = Planet.center(tile)-game.view.cam
@@ -226,6 +231,128 @@ func test_access_and_flow(game: Game, worlds: Array[Planet]) -> void:
 	for tick in range(3,60,3):
 		forest.simulate_liquids(tick,x,y)
 	check(forest.liquid_at(x,y+1)==Planet.WATER_LIQUID,"Pond water flows into opened cavity")
+
+func test_infinite_sources(worlds: Array[Planet]) -> void:
+	var sea := worlds[Planet.OCEAN]
+	var ocean_tile := Vector2i.ZERO
+	for x in range(Planet.HOME,Planet.HOME+96):
+		for y in range(Planet.WATER,sea.surface[x]):
+			if sea.liquid_at(x,y)==Planet.WATER_LIQUID:
+				ocean_tile = Vector2i(x,y)
+				break
+		if ocean_tile!=Vector2i.ZERO:
+			break
+	check(ocean_tile!=Vector2i.ZERO and sea.infinite_source_id(ocean_tile.x,ocean_tile.y)==Planet.WATER_LIQUID,"Ocean water is an infinite source")
+	if ocean_tile!=Vector2i.ZERO:
+		sea.write(ocean_tile.x,ocean_tile.y,Planet.AIR)
+		for tick in 2:
+			sea.simulate_liquids(tick,ocean_tile.x,ocean_tile.y)
+		check(sea.liquid_at(ocean_tile.x,ocean_tile.y)==Planet.WATER_LIQUID,"Ocean refills after collection")
+
+	for core in worlds:
+		var id: int = CORE_IDS[core.kind]
+		var source := Vector2i(Planet.HOME+11,Planet.POOL+1)
+		check(core.infinite_source_id(source.x,source.y)==id,"Core source %d"%id)
+		core.write(source.x,source.y,Planet.ALLOY)
+		for tick in 2:
+			core.simulate_liquids(tick,source.x,source.y)
+		check(core.at(source.x,source.y)==Planet.ALLOY,"Solid seals source %d"%id)
+		core.write(source.x,source.y,Planet.AIR)
+		for tick in 4:
+			core.simulate_liquids(tick,source.x,source.y)
+		check(core.liquid_at(source.x,source.y)==id and core.liquid_amount[source.y*core.cols+source.x]==255,"Unsealed core refills %d"%id)
+
+	var pond := worlds[Planet.FOREST]
+	var x := Planet.HOME+400
+	var y: int = pond.surface[x]-1
+	pond.write(x,y,Planet.WATER_LIQUID)
+	pond.write(x,y,Planet.AIR)
+	pond.simulate_liquids(7,x,y)
+	check(pond.infinite_source_id(x,y)==Planet.AIR and pond.at(x,y)==Planet.AIR,"Ordinary liquid remains finite")
+
+func test_collection_footprints(game: Game, world: Planet) -> void:
+	var previous_counts := game.bag.counts.duplicate()
+	var previous_width := game.bag.pick_width
+	game.planet = world
+	game._bind_world()
+	game.slot = 0
+	game.bag.counts[Inventory.LIQUID_MODULE] = 1
+	for width in [2,3]:
+		var id: int = Planet.WATER_LIQUID if width==2 else Planet.MAGMA
+		var item: int = int(Planet.LIQUIDS[id].item)
+		var x: int = Planet.HOME+180+width*12
+		var y := 88
+		for dy in width:
+			for dx in width:
+				world.write(x+dx,y+dy,id)
+		game.bag.counts[20+width] = 1
+		game.bag.pick_width = game.bag.max_width()
+		game.bag.counts[item] = 0
+		var target := Vector2i(x+width/2,y+width/2)
+		game.pilot.position = Planet.center(target)+Vector2(0,18)
+		game.view.snap()
+		var aim := Vector2((x+1)*Planet.T,(y+1)*Planet.T) if width==2 else Planet.center(target)
+		game.pointer = aim-game.view.cam
+		game.work.cooldown = 0
+		game.work.update(.1,true,false,true)
+		var cleared := true
+		for dy in width:
+			for dx in width:
+				cleared = cleared and world.at(x+dx,y+dy)==Planet.AIR
+		check(game.bag.counts[item]==width*width and cleared,"Pick %dx%d collects %d liquid cells"%[width,width,width*width])
+		check(game.work.cooldown>0 and game.liquid_save_delay>0,"Liquid collection is rate-limited and save-debounced")
+		for tick in 6:
+			world.simulate_liquids(tick,x,y)
+		check(world.liquid_at(target.x,target.y)==Planet.AIR,"Drained finite pool stays empty %d"%width)
+	var center := Vector2i(Planet.HOME+220,99)
+	var item: int = Planet.LIQUIDS[Planet.WATER_LIQUID].item
+	var partial := center+Vector2i.UP
+	var other := center+Vector2i.DOWN
+	var protected_tile := center+Vector2i.LEFT
+	var fixture := protected_tile+Vector2i.LEFT
+	world.caches[fixture] = {tier=0,style=0,opened=false}
+	for dy in range(-1,2):
+		for dx in range(-1,2):
+			world.write(center.x+dx,center.y+dy,Planet.WATER_LIQUID)
+	world.write(other.x,other.y,Planet.MAGMA)
+	world.liquid_amount[partial.y*world.cols+partial.x] = 127
+	game.pilot.position = Planet.center(center)+Vector2(-110,18)
+	game.view.snap()
+	game.pointer = Planet.center(center)-game.view.cam
+	game.work.cooldown = 0
+	game.bag.counts[item] = 0
+	game.work.update(.1,false,false,false)
+	var preview := game.work.targets.duplicate()
+	check(preview==[center,center+Vector2i(-1,1)],"Reach, protection, fill and type constrain preview")
+	game.work.update(.1,true,false,true)
+	check(game.bag.counts[item]==2 and world.at(center.x,center.y)==Planet.AIR and world.at(center.x-1,center.y+1)==Planet.AIR,"Preview matches collection")
+	check(world.at(other.x,other.y)==Planet.MAGMA and world.liquid_amount[partial.y*world.cols+partial.x]==127 and world.at(protected_tile.x,protected_tile.y)==Planet.WATER_LIQUID and world.at(center.x+1,center.y)==Planet.WATER_LIQUID,"Excluded cells are untouched")
+	world.caches.erase(fixture)
+	world.write(center.x,center.y,Planet.WATER_LIQUID)
+	game.pilot.position = Planet.center(center)+Vector2(0,18)
+	game.view.snap()
+	game.pointer = Planet.center(center)-game.view.cam
+	game.bag.counts[item] = game.Cabin.MAX_COUNT-1
+	game.work.update(.2,false,false,false)
+	check(game.work.targets.size()==1,"Preview respects the last inventory slot")
+	game.work.update(.1,true,false,true)
+	game.work.update(.2,true,false,false)
+	check(game.bag.counts[item]==game.Cabin.MAX_COUNT and world.at(center.x-1,center.y-1)==Planet.AIR and world.at(center.x,center.y)==Planet.WATER_LIQUID,"Full inventory stops the pick without destroying extra liquid")
+	var core := Vector2i(Planet.HOME+11,Planet.POOL+1)
+	item = Planet.LIQUIDS[Planet.MAGMA].item
+	game.bag.counts[item] = 0
+	game.pilot.position = Planet.center(core)+Vector2(0,18)
+	game.view.snap()
+	game.pointer = Planet.center(core)-game.view.cam
+	game.work.cooldown = 0
+	for frame in 24:
+		if frame%3==0:
+			world.simulate_liquids(frame,core.x,core.y)
+		game.work.update(1.0/60,true,false,frame==0)
+		if frame%8==0:
+			check(game.bag.counts[item]==9*(1+frame/8),"Held 3x3 pick collects full refilled core at frame %d"%frame)
+	game.bag.counts = previous_counts
+	game.bag.pick_width = previous_width
 
 func test_save(game: Game, worlds: Array[Planet]) -> void:
 	var store := SaveData.new()
@@ -250,6 +377,11 @@ func test_save(game: Game, worlds: Array[Planet]) -> void:
 		for world in worlds:
 			var copy: Planet = clone.planet if world.kind==clone.planet.kind else clone.visited[world.kind]
 			check(copy.cells==world.cells and copy.liquid_amount==world.liquid_amount and copy.surface==world.surface,"Exact terrain and liquid volumes for planet %d"%world.kind)
+			var source := Vector2i(Planet.HOME+11,Planet.POOL+1)
+			check(copy.infinite_source_id(source.x,source.y)==CORE_IDS[world.kind],"Rebuilt core source %d"%world.kind)
+			if world.ocean:
+				var x := Planet.HOME+90
+				check(copy.infinite_source_id(x,Planet.WATER)==Planet.WATER_LIQUID,"Rebuilt ocean source")
 		for node in [clone.pilot,clone.ground,clone.view,clone.hud,clone]:
 			node.free()
 	for suffix in ["",".bak",".tmp"]:
@@ -292,6 +424,8 @@ func run() -> void:
 		collect_with_module(game,tile)
 		check(game.bag.counts[item]==before+1 and world.at(tile.x,tile.y)==Planet.AIR,"Collect core liquid %d"%id)
 	test_access_and_flow(game,worlds)
+	test_infinite_sources(worlds)
+	test_collection_footprints(game,worlds[Planet.FOREST])
 	test_save(game,worlds)
 	print("LIQUID: %d/%d checks passed"%[checks-failures,checks])
 	game.finish(int(failures>0))

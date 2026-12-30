@@ -27,7 +27,7 @@ func snap(label: String) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
-		expect(image.get_size()==Vector2i(640,360) and image.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
+		expect(image.get_size()==Vector2i(800,600) and image.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
 	TranslationServer.set_locale("zh_CN")
 
 func tour() -> void:
@@ -43,7 +43,7 @@ func tour() -> void:
 		var tile := Vector2i(x,y)
 		if p.biome(x,y) != area:
 			continue
-		g.pointer = g.hud.chart_point(tile)
+		g.pointer = g.hud.chart_point(tile)+g.hud.position
 		g.hud.click(MOUSE_BUTTON_LEFT)
 		var here := Planet.cell(g.pilot.position)
 		expect(g.menu=="" and p.biome(here.x,here.y)==area,"Land in "+Biomes.KEYS[area.kind])

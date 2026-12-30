@@ -19,10 +19,10 @@ const VOICES = [["VOICE_00","VOICE_01"],["VOICE_10","VOICE_11"],["VOICE_20","VOI
 const STREET_STOPS = [62,185,343,513]
 const PANELS = ["hold","furnish","extend","display","crew","journal","story"]
 const BOARD = Rect2(126,264,160,32)
-const EXIT = Rect2(508,5,117,23)
-const TALK = Rect2(11,305,114,22)
-const LOG = Rect2(507,305,122,22)
-const USE = Rect2(216,304,208,24)
+const EXIT = Rect2(575,-95,117,25)
+const TALK = Rect2(-52,391,114,26)
+const LOG = Rect2(570,391,122,26)
+const USE = Rect2(216,391,208,26)
 const ACTION = Rect2(301,258,257,30)
 const BACK = Rect2(217,274,206,30)
 const NEXT = Rect2(428,274,128,30)
@@ -338,6 +338,7 @@ func _offer_box(i: int) -> Rect2:
 	return Rect2(80+i*245,157,235,107)
 
 func click(button: int, point: Vector2) -> void:
+	point -= g.hud.position
 	if button==MOUSE_BUTTON_RIGHT:
 		if g.menu!="":
 			g.show_menu("")
@@ -352,13 +353,14 @@ func click(button: int, point: Vector2) -> void:
 	if button!=MOUSE_BUTTON_LEFT:
 		return
 	if g.menu=="":
+		var scene_point: Vector2 = g.hud.SCENE.affine_inverse()*point
 		if street:
 			if EXIT.has_point(point):
 				toggle_town()
 			elif USE.has_point(point):
 				visit()
-			elif point.y>65 and point.y<275:
-				walk_to = nearest_stop(point.x)
+			elif scene_point.y>65 and scene_point.y<275:
+				walk_to = nearest_stop(scene_point.x)
 			return
 		if EXIT.has_point(point):
 			board()
@@ -368,9 +370,9 @@ func click(button: int, point: Vector2) -> void:
 			talk()
 		elif USE.has_point(point):
 			use()
-		elif point.y>=110 and point.y<=265:
-			var index := int((point.x+scroll()-32)/72)
-			if index>=0 and index<c.slots.size() and point.x+scroll()>=32:
+		elif scene_point.y>=110 and scene_point.y<=265:
+			var index := floori((scene_point.x+scroll()-32+.001)/Cabin.STEP)
+			if index>=0 and index<c.slots.size():
 				walk_to = index
 		return
 	if g.hud.CLOSE.has_point(point):
@@ -427,20 +429,20 @@ func click(button: int, point: Vector2) -> void:
 				g.show_menu("")
 
 
-func _person(canvas: CanvasItem, id: int, p: Vector2, scale := 1, flip := false) -> void:
+func _person(canvas: CanvasItem, id: int, p: Vector2, scale := 1, flip := false, base := Transform2D.IDENTITY) -> void:
 	var frame := int(fposmod(g.ticks*.08+id*3,19.0))
 	frame = 3 if frame==18 else [0,1,2,0][frame%4]
-	canvas.draw_set_transform(p.round(),0,Vector2(-scale if flip else scale,scale))
+	canvas.draw_set_transform_matrix(base*Transform2D(0,Vector2(-scale if flip else scale,scale),0,p.round()))
 	canvas.draw_texture_rect_region(PEOPLE,Rect2(-20,-48,40,48),Rect2((id*4+frame)*40,0,40,48))
-	canvas.draw_set_transform(Vector2.ZERO)
+	canvas.draw_set_transform_matrix(base)
 
-func outpost(v, pos: Vector2) -> void:
-	if pos.x< -60 or pos.x>700 or pos.y<0 or pos.y>455:
+func outpost(v, pos: Vector2, base := Transform2D.IDENTITY) -> void:
+	if pos.x< -60 or pos.x>g.view.VIEW_WIDTH+60 or pos.y<0 or pos.y>g.view.VIEW_HEIGHT+95:
 		return
 	var id: int = g.planet.kind
 	v.draw_texture_rect_region(STALLS,Rect2(pos-Vector2(39,77),Vector2(78,77)),Rect2(id*78,0,78,77))
 	if c.crew[id]!=2:
-		_person(v,id,pos,1,street_x<pos.x if street and v==g.hud else g.pilot.position.x<post.x)
+		_person(v,id,pos,1,street_x<pos.x if street and v==g.hud else g.pilot.position.x<post.x,base)
 		var mark := pos-Vector2(0,86+roundf(sin(g.elapsed*3)*2))
 		v.draw_circle(mark,6,Color("10132b"))
 		v.draw_rect(Rect2(mark-Vector2(1,4),Vector2(2,5)),HUES[id])
@@ -485,7 +487,7 @@ func _furniture(h, id: int, pos: Vector2) -> void:
 		Cabin.GALLERY:
 			for i in 5:
 				var pt := pos+Vector2((i%3-1)*18+9*(i/3),-46+(i/3)*23)
-				_trophy(h,i,pt,1)
+				_trophy(h,i,pt,1,h.SCENE)
 		Cabin.LANTERN:
 			if c.lamp_on:
 				_shine(h,pos-Vector2(0,49),89,h.GOLD,.56)
@@ -495,12 +497,12 @@ func _furniture(h, id: int, pos: Vector2) -> void:
 		Cabin.HELM,Cabin.CLINIC:
 			_shine(h,pos-Vector2(0,49),36,h.TEAL,.22*pulse)
 
-func _trophy(h, i: int, p: Vector2, size: int) -> void:
+func _trophy(h, i: int, p: Vector2, size: int, base := Transform2D.IDENTITY) -> void:
 	var lit := _claimed(i)
 	var tint: Color = HUES[i] if lit else h.EDGE
 	if lit:
 		_shine(h,p,13*size,tint,.4)
-	h.draw_set_transform(p.round(),0,Vector2.ONE*size)
+	h.draw_set_transform_matrix(base*Transform2D(0,Vector2.ONE*size,0,p.round()))
 	h.draw_rect(Rect2(-6,5,12,2),h.GOLD if lit else h.EDGE)
 	h.draw_rect(Rect2(-3,2,6,3),tint)
 	match i:
@@ -518,7 +520,7 @@ func _trophy(h, i: int, p: Vector2, size: int) -> void:
 		4:
 			h.draw_circle(Vector2(0,-2),6,tint)
 			h.draw_circle(Vector2(2,-4),5,h.INK)
-	h.draw_set_transform(Vector2.ZERO)
+	h.draw_set_transform_matrix(base)
 
 func _trace(h, at: Vector2, scale: float) -> void:
 	var prev := at
@@ -535,7 +537,8 @@ func _trace(h, at: Vector2, scale: float) -> void:
 
 func draw(h) -> void:
 	var offset := scroll()
-	h.draw_rect(Rect2(0,0,640,360),Color("0a1020"))
+	h.draw_rect(Rect2(-h.position,h.SCREEN_SIZE),Color("0a1020"))
+	h.scene_transform()
 	h.draw_texture_rect(Prologue.DRIFT,Rect2(-28-offset*.03,0,690,300),false,Color(.88,.84,1))
 	for j in 116:
 		var x := fposmod(j*203.61-clock*(2+j%4)-offset*.09,640)
@@ -571,39 +574,46 @@ func draw(h) -> void:
 		h.draw_rect(Rect2(x+13,130,6,56),h.INK)
 		h.draw_rect(Rect2(x+15,132,2,52),h.TEAL)
 	if not c.lamp_on:
-		h.draw_rect(Rect2(0,30,640,260),Color(.03,.04,.18,.34))
+		h.draw_rect(Rect2(0,0,640,300),Color(.03,.04,.18,.34))
 	for i in c.crew.size():
 		if c.crew[i]!=2:
 			continue
 		var at := Vector2(102+i*104-offset+roundf(14*sin(.28*clock+i*3)),254)
-		_person(h,i,at,1,c.x-offset<at.x)
+		_person(h,i,at,1,c.x-offset<at.x,h.SCENE)
 	var pos := Vector2(roundf(c.x)-offset,254)
 	h.draw_rect(Rect2(pos.x-12,252,24,2),h.INK)
 	var frame := (1+int(stride)%6) if walking else (9 if sin(clock*3.1)>.48 else 0)
-	h.draw_set_transform(pos,0,Vector2(facing,1))
+	h.draw_set_transform_matrix(h.SCENE*Transform2D(0,Vector2(facing,1),0,pos))
 	h.draw_texture_rect_region(h.SUIT,Rect2(-20,-40,40,40),Rect2(40*frame,0,40,40))
 	h.draw_set_transform(Vector2.ZERO)
 
+func _bars(h, title: String, status: String, exit_label: String) -> void:
+	var top: float = h.SCENE.origin.y
+	var bottom: float = (h.SCENE*Vector2(0,300)).y
+	h.draw_rect(Rect2(-h.position.x,-h.position.y,h.SCREEN_SIZE.x,top+h.position.y),h.INK)
+	h.draw_rect(Rect2(-h.position.x,bottom,h.SCREEN_SIZE.x,h.SCREEN_SIZE.y-h.position.y-bottom),h.INK)
+	for y in [top-1,bottom]:
+		h.draw_rect(Rect2(-h.position.x,y,h.SCREEN_SIZE.x,1),h.EDGE)
+	h.text(title,-52,EXIT.get_center().y-8,h.GOLD)
+	h.text(status,320,EXIT.get_center().y-8,h.TEAL,true)
+	h._button(EXIT,exit_label)
+
 func controls(h) -> void:
-	h.draw_rect(Rect2(0,0,640,30),h.INK)
-	h.text(g.tr("CAB_SHIP").format({"name":g.planet.title()}),14,9,h.GOLD)
-	h.text(g.tr("CAB_DEMO") if g.cabin_demo else g.tr("CAB_SONG"),338,9,h.GRAY,true)
-	h._button(EXIT,g.tr("CAB_LEAVE"))
+	_bars(h,g.tr("CAB_SHIP").format({"name":g.planet.title()}),g.tr("CAB_DEMO" if g.cabin_demo else "CAB_SONG"),g.tr("CAB_LEAVE"))
 	var index := c.station()
 	var id := c.slots[index]
 	var x := Cabin.center(index)-scroll()
-	h.draw_rect(Rect2(x-31,255,62,3),h.TEAL)
+	h.draw_rect(h.SCENE*Rect2(x-31,255,62,3),h.TEAL)
 	var task: String = g.tr(Cabin.TITLES[id])
 	if id==Cabin.GARDEN:
 		task = g.tr("CAB_SOW" if c.crop<0 else "CAB_REAP" if c.crop>=Cabin.HARVEST_TIME else "CAB_WAIT").format({"n":ceili(Cabin.HARVEST_TIME-c.crop)})
-	h._tag(g.tr(Cabin.TITLES[id]),Vector2(x,135+roundf(sin(clock*2)*2)),h.TEAL)
-	h.draw_rect(Rect2(0,295,640,65),h.INK)
+	h._tag(g.tr(Cabin.TITLES[id]),(h.SCENE*Vector2(x,135+roundf(sin(clock*2)*2))).round(),h.TEAL)
 	h._button(TALK,g.tr("CAB_TALK").format({"n":c.crew.count(2)}))
 	h._button(LOG,g.tr("CAB_GUIDE"))
 	h._button(USE,g.tr("CAB_IDLE") if id==Cabin.EMPTY else g.tr("CAB_WALK").format({"name":task}),true)
-	h.text(g.tr("CAB_PLAY"),320,336,h.GRAY,true)
+	h.text(g.tr("CAB_PLAY"),320,439,h.GRAY,true)
 	if g.saving_time>0:
-		h.text(g.tr("SAVED"),12,334,h.TEAL)
+		h.text(g.tr("SAVED"),-52,439,h.TEAL)
 
 
 func _hold(h) -> void:
@@ -815,6 +825,7 @@ func toggle_town() -> void:
 	if c.inside or not g.repaired or g.pilot.position.distance_to(post)>=33:
 		return
 	street = not street
+	walk_to = -1
 	local_stop = -1
 	street_x = 205.0
 	walking = false
@@ -871,33 +882,34 @@ func visit() -> void:
 
 func draw_town(h) -> void:
 	var id: int = g.planet.kind
+	h.draw_rect(Rect2(-h.position,h.SCREEN_SIZE),Color("0a1020"))
+	h.scene_transform()
 	h.draw_texture_rect_region(DISTRICTS,Rect2(0,0,640,300),Rect2(id*640,0,640,300))
 	for j in 42:
 		var x := fposmod(71.26*j+9*sin(clock+j),640)
 		var y := fposmod(j*37+clock*(9+j%6)*(-1 if id in [2,3] else 1),238)
 		h.draw_rect(Rect2(roundf(x),roundf(y),2,2),Color(HUES[id],.62))
-	outpost(h,Vector2(185,254))
+	outpost(h,Vector2(185,254),h.SCENE)
 	for j in 2:
 		var x: int = STREET_STOPS[j+2]
-		_person(h,id,Vector2(x+31,254),1,street_x<x+31)
+		_person(h,id,Vector2(x+31,254),1,street_x<x+31,h.SCENE)
 		_shine(h,Vector2(x,214),51,HUES[id],.26)
-		h._tag(g.tr(PLACES[id][j]),Vector2(x,160),h.TEAL if c.visits[id] & (1<<j) else h.GOLD)
-	_person(h,id,Vector2(430+roundf(22*sin(clock*.62)),254),1,cos(clock*.62)<0)
+	_person(h,id,Vector2(430+roundf(22*sin(clock*.62)),254),1,cos(clock*.62)<0,h.SCENE)
 	var frame := 1+int(stride)%6 if walking else 0
-	h.draw_set_transform(Vector2(roundf(street_x),254),0,Vector2(facing,1))
+	h.draw_set_transform_matrix(h.SCENE*Transform2D(0,Vector2(facing,1),0,Vector2(roundf(street_x),254)))
 	h.draw_texture_rect_region(h.SUIT,Rect2(-20,-40,40,40),Rect2(40*frame,0,40,40))
 	h.draw_set_transform(Vector2.ZERO)
+	for j in 2:
+		var at: Vector2 = h.SCENE*Vector2(STREET_STOPS[j+2],160)
+		h._tag(g.tr(PLACES[id][j]),at.round(),h.TEAL if c.visits[id] & (1<<j) else h.GOLD)
 
 func town_controls(h) -> void:
 	var id: int = g.planet.kind
 	var n := int(c.visits[id]&1)+int(c.visits[id]>>1)
-	h.draw_rect(Rect2(0,0,640,32),h.INK)
-	h.text(g.tr("CAB_SITE").format({"planet":g.planet.title(),"name":g.tr(TOWNS[id])}),14,9,h.GOLD)
-	h.text(g.tr("TOWN_PROGRESS").format({"n":n}),350,9,h.TEAL,true)
-	h._button(EXIT,g.tr("TOWN_EXIT"))
+	var title: String = g.tr("CAB_SITE").format({"planet":g.planet.title(),"name":g.tr(TOWNS[id])})
+	_bars(h,title,g.tr("TOWN_PROGRESS").format({"n":n}),g.tr("TOWN_EXIT"))
 	var index := nearest_stop(street_x)
 	var label: String = g.tr(PLACES[id][index-2] if index>=2 else "TOWN_TRADE" if index==1 else "CAB_HATCH")
-	h.draw_rect(Rect2(0,271,640,89),h.INK)
 	h._button(USE,g.tr("CAB_WALK").format({"name":label}),true)
-	h.text(g.tr(VOICES[id][local_stop]) if local_stop>=0 else g.tr("TOWN_HINT"),320,278,h.PAPER,true)
-	h.text(g.tr("TOWN_HINT") if local_stop>=0 else g.tr("CAB_SITE").format({"planet":g.planet.title(),"name":g.tr(TOWNS[id])}),320,336,h.GRAY,true)
+	h.text(g.tr(VOICES[id][local_stop]) if local_stop>=0 else g.tr("TOWN_HINT"),320,354,h.PAPER,true)
+	h.text(g.tr("TOWN_HINT") if local_stop>=0 else title,320,439,h.GRAY,true)

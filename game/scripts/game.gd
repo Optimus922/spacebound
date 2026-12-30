@@ -63,7 +63,7 @@ var repaired := false
 var slot := 0
 var beam := false
 var beam_end := Vector2.ZERO
-var pointer := Vector2(360,218)
+var pointer := View.VIEW_SIZE*.5
 var dust := []
 var shots := []
 var capture := ""
@@ -75,6 +75,7 @@ var toast_time := 0.0
 var label_time := 0.0
 var saving_time := 0.0
 var save_timer := 0.0
+var liquid_save_delay := -1.0
 var recall := 0.0
 var recall_lock := false
 var jump_tap := false
@@ -175,12 +176,16 @@ func _ready() -> void:
 		slot = 1
 	if arsenal_demo:
 		pilot.hurt_time = 5
-		# Select a real bay with a weapon and a clear starting area.
+		# Some seeds only have above-ground weapon bays on floating islands.
+		var bay := Vector2i.ZERO
 		for p: Vector2i in planet.caches:
-			if not planet.caches[p].style or p.y!=planet.surface[p.x] or not bag.contents(planet,p).weapon:
+			if not planet.caches[p].style or p.y>planet.surface[p.x] or not bag.contents(planet,p).weapon:
 				continue
-			pilot.position = Planet.center(p)-Vector2(42,8)
-			break
+			bay = p
+			if p.y==planet.surface[p.x]:
+				break
+		if bay!=Vector2i.ZERO:
+			pilot.position = Planet.center(bay)-Vector2(42,8)
 		note(tr("ARM_DEMO"),8)
 	if cabin_demo:
 		cabin.inside = true
@@ -312,6 +317,8 @@ func survey_land(tile: Vector2i) -> void:
 	show_menu("")
 
 func _arrive() -> void:
+	# An inactive world may still belong to the previous autosave snapshot.
+	storage.finish_autosave()
 	cabin.inside = false
 	deck.walk_to = -1
 	visited[planet.kind] = planet
@@ -354,11 +361,30 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		focused = true
 
+func _tick_autosave(dt: float) -> void:
+	if storage.save_ready():
+		if storage.finish_autosave():
+			saving_time = 1.25
+		else:
+			note(tr("SAVE_FAIL"),4)
+	if liquid_save_delay>0:
+		liquid_save_delay = maxf(0,liquid_save_delay-dt)
+	if (liquid_save_delay!=0 and save_timer<30) or storage.saving():
+		return
+	liquid_save_delay = -1
+	save_timer = 0
+	if not isolated and not storage.blocked and not storage.start_autosave(self):
+		note(tr("SAVE_FAIL"),4)
+
+func _exit_tree() -> void:
+	storage.finish_autosave()
+
 func save_game(manual := false) -> bool:
 	if isolated:
 		return true
 	var success := storage.commit(self)
 	save_timer = 0
+	liquid_save_delay = -1
 	if success:
 		saving_time = 1.25
 		if manual:
@@ -505,17 +531,23 @@ func _fit_startup_window() -> void:
 	# Fit the screen's work area, leaving room for the frame and desktop.
 	var area := DisplayServer.screen_get_usable_rect(win.current_screen)
 	var frame := win.get_size_with_decorations() - win.size
-	var room := area.size - frame
-	# Even dimensions keep the 16:9 aspect exact on Retina displays.
-	var units := floori(0.9 * minf(room.x / 32.0, room.y / 18.0))
-	if units <= 0:
+	var target := _window_size(area.size-frame)
+	if target == Vector2i.ZERO:
 		return
-	var target := Vector2i(32, 18) * units
-	# Prefer whole pixels if that costs at most 5% of the target width.
-	var base := win.content_scale_size
-	var pixel_fit := base * floori(float(target.x) / base.x)
-	win.size = pixel_fit if pixel_fit.x >= target.x * 0.95 else target
+	win.size = target
 	win.move_to_center()
+
+static func _window_size(room: Vector2i) -> Vector2i:
+	# Even 4:3 sizes fit Retina displays. Keep 1:1 whenever the room permits.
+	var base := Vector2i(View.VIEW_SIZE)
+	var scale := minf(float(room.x)/base.x,float(room.y)/base.y)
+	if scale<=0:
+		return Vector2i.ZERO
+	var target := Vector2i(8,6)*floori(scale*90)
+	var pixel_fit := base*floori(scale)
+	if pixel_fit.x>=target.x*.95:
+		return pixel_fit
+	return target
 
 func fullscreen() -> void:
 	var win := get_window()
@@ -869,6 +901,7 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(dt: float) -> void:
 	ticks += 1
+	_tick_autosave(dt)
 	if menu == "intro":
 		intro.tick(self,dt)
 		sound.tick(dt)
@@ -902,8 +935,6 @@ func _physics_process(dt: float) -> void:
 			deck.step(dt,walk)
 		cabin.advance(dt)
 		save_timer += dt
-		if save_timer>30 and not storage.blocked:
-			save_game()
 		return
 	if respawn_time > 0:
 		respawn_time -= dt
@@ -964,13 +995,11 @@ func _physics_process(dt: float) -> void:
 	view.tick(dt)
 	guide.tick(self,dt)
 	save_timer += dt
-	if save_timer > 30 and not storage.blocked:
-		save_game()
 
 func _capture() -> void:
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	image.resize(1280,720,Image.INTERPOLATE_NEAREST)
+	image.resize(View.VIEW_WIDTH*2,View.VIEW_HEIGHT*2,Image.INTERPOLATE_NEAREST)
 	var error := image.save_png(capture)
 	print("Capture: ",error_string(error)," ",pilot.position," floor=",pilot.is_on_floor())
 	if error == OK:

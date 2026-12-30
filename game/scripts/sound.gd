@@ -87,7 +87,7 @@ func play(id: String, at := Vector2.INF, gain := -6.0, pitch := 1.0) -> void:
 		return
 	var voice := voices[voice_index]
 	voice_index = (voice_index + 1) % voices.size()
-	voice.position = Vector2(320,180) + delta
+	voice.position = Vector2(400,300) + delta
 	voice.stream = cues[id]
 	voice.volume_db = gain
 	voice.pitch_scale = pitch

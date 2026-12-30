@@ -26,13 +26,21 @@ Open `Cabin.cmd` to try the story with temporary supplies. Press E at the photo,
 
 Select the pickaxe and left-click terrain to mine it. Mined block materials go into the backpack; select a block there to add it to the quickbar, then place with a click, or right-click to place the last selected building material. Each world has its own surface block, and basalt, ore and planetary stone can also be collected and used for building. Mining does not require the liquid collector module. Craft the module to install it on the pickaxe, then left-click a full liquid cell to collect it; partially filled cells stay in the world. The backpack shows fluid counts. Guns still fire with left-click, and holding `R` recalls the player.
 
-雨滴和流动液体显示为小水滴；只有带底和两侧堤岸的低洼处会积水。头部没入液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒；氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，三站循环供氧只在澜汐星生效。
+按 `X` 切换已解锁的矿镐范围。装好采集模块后，对准液体按住左键连续采集。2×2 对准格线交点，满区每次收 4 单位。3×3 对准中心格，满区每次收 9 单位。只计入范围内可触及、未受保护且与目标同种的满格，背包空间不足时只取放得下的数量。
 
-Rain and moving liquid appear as small drops. Water gathers only in low ground with a floor and banks on both sides. Your air lasts about 50 seconds with your head submerged, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe; the three linked facilities recycle air only on Thalune.
+Press `X` to cycle through unlocked pickaxe sizes. With the collector installed, hold the left mouse button over a pool. Aim at a grid intersection for 2×2 or the center cell for 3×3. A full area yields 4 or 9 units per stroke. Only full, unprotected cells of the targeted liquid within reach count. Any excess stays in the pool when the backpack fills up.
 
-液体以地形格和每格 0–255 的填充量保存。模拟按局部重力向下流，再按类型参数扩散；固体阻挡流动。五颗星核液池也写入动态液体填充量，采集物和世界状态随存档保存。气体留待后续。
+画布为 800 × 600，流动的水滴最小为一个逻辑像素。雨水会在有底、两侧有堤岸的低洼处积聚。普通池塘和地下积水可以采完。澜汐星海洋和五颗星球的星核液池会从原来的水域持续补液，用方块堵住的格子会停止补液，挖开后恢复。
 
-Liquids are saved as terrain cells with fill amounts from 0 to 255. They flow down under local gravity and spread according to their type; solid blocks stop them. Core pools use the same dynamic liquid system, and collected fluid and world state are saved. Gases are planned for later.
+Moving drops can be as small as one logical pixel on the 800 × 600 canvas. Rain collects in low ground with a floor and banks on both sides. Ordinary ponds and underground pools can run dry. Thalune’s ocean and all five core pools refill continuously within their original boundaries. A solid block stops the supply at that cell until you mine it again.
+
+头部没入液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒。氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，三站循环供氧只在澜汐星生效。
+
+Your air lasts about 50 seconds with your head submerged, or 100 seconds in full Dive gear. At zero air you take repeated damage. Rise with `W` or Space to breathe. The three linked facilities recycle air only on Thalune.
+
+每格液体按 0–255 保存填充量。液体向下流动，再按类型向两侧扩散，固体阻挡流动。正式模式会在最后一次采集约 1 秒后把背包和世界一起保存，持续采集期间仍有 30 秒定时存档。
+
+Each liquid cell stores a fill level from 0 to 255. Liquids fall and spread at different rates, and solid blocks stop the flow. In a regular game, the world and backpack save together about one second after the last collection. Periodic saves still run every 30 seconds during continuous collection.
 
 | 星球 | 星核液体 | 可采表层方块 |
 | --- | --- | --- |
@@ -167,7 +175,7 @@ For a fresh, temporary playthrough open `Tidewake-Prologue.app`. `Tidewake.app` 
 - `build/Tidewake/Voyage.cmd`：试航模式，已修复信标、装备背包并在艇旁出生，不读取或覆盖正式存档和音量。构建目录和压缩包由打包脚本在本地生成。
 - `试玩说明.txt`：按键、任务、备份路径与操作提示。
 - `preview/`：Godot 截图与演示。`Glass-Orbit.mp4` 使用游戏实际混音和脚本输入，预置共振芯和天气时间；`Tidewake-Gameplay.mp4` 是第一阶段的无声录像。图集部分场景预置时间、物资和位置。
-- `game/project.godot`：Godot 4.6.3 工程，Compatibility 渲染器，640 x 360 基准分辨率。
+- `game/project.godot` 使用 Godot 4.6.3 和 Compatibility 渲染器，逻辑分辨率为 800 × 600，窗口按 4∶3 等比缩放。
 - `tools/`：像素画和声音的生成脚本。PNG、OGG 和 WAV 已随工程提供，运行游戏不依赖 Python。
 - `notices/`：引擎与字体许可、音频来源，发布时一起保留。
 - `PROJECT_CHATLOG.md`：项目需求、阶段成果和后续开发上下文，便于在其他机器继续工作。
@@ -197,7 +205,12 @@ godot --headless --path game --fixed-fps 60 --script res://tests/rain.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/liquid.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/liquid_module.gd
 godot --headless --path game --fixed-fps 60 --script res://tests/ocean.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/canvas.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/autosave.gd
+godot --headless --path game --fixed-fps 60 --script res://tests/liquid_bench.gd -- --five
 ```
+
+`canvas.gd` 检查视口、相机边界、鼠标命中和双语提示。`autosave.gd` 使用独立测试档检查后台写入、切星、手动保存和损坏恢复。`liquid_bench.gd -- --five` 在五颗星球都已生成的场景下测量星核采集、流体模拟和存档耗时，并读档核对数量。默认测 30 次单格采集，在 `--five` 后追加 `--held2` 或 `--held3` 可检查 2×2 或 3×3 长按采集时的自然补液和每轮入包量。无窗口测试仅反映 CPU 端的耗时。
 
 先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看各组测试是否全过。`rain.gd` 检查积水条件、液滴、浸没、氧气和翻译宽度；去掉 `--headless` 并追加 `-- --out=<已有目录>` 可保存中英文低氧画面。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。`routes.gd` 验证航图与目标定位，去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出八张双语检查图。改动枪械或旧存档后再跑 `arsenal.gd`，改动首领或掉落后再跑 `trial.gd`。
 
@@ -239,7 +252,7 @@ $godot = 'C:\Tools\Godot\Godot_v4.6.3-stable_win64_console.exe' # 换成当前�
 
 `--prologue` 临时体验剧情和引导；`--isolated` 直接从地面开始，`--voyage` 直接试航。三者都不写入正常存档。`smoke.gd` 验证基础玩法、存读档和损坏恢复。`voyage.gd` 验证双星往返、地貌和任务持久化、旧档迁移、天气和音频切换、音叉及奖励。提供 `--out` 时还会录制七张截图，需启用渲染。`reel.gd` 以键鼠事件走完采集、制作、修复、下矿、解码首个信号舱及召回。
 
-`tests/prologue.gd` 使用独立测试档检查序章、跳过、重看、旧档兼容和任务进度。去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出两种语言的 640 × 360 检查图。`tests/reel.gd` 用 `--fixed-fps 30 --write-movie <路径>.avi` 并在脚本参数后追加 `-- --prologue` 可录制从轨道到修复信标的连续演示。序章图层由 `tools/prologue.py` 生成，动态镜头、表情与照片见 `game/scripts/prologue.gd`；翻译源在 `game/i18n/tide.csv`，修改后使用 Godot 重新导入。
+`tests/prologue.gd` 使用独立测试档检查序章、跳过、重看、旧档兼容和任务进度。去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出两种语言的 800 × 600 检查图。`tests/reel.gd` 用 `--fixed-fps 30 --write-movie <路径>.avi` 并在脚本参数后追加 `-- --prologue` 可录制从轨道到修复信标的连续演示。序章图层由 `tools/prologue.py` 生成，动态镜头、表情与照片见 `game/scripts/prologue.gd`。翻译源在 `game/i18n/tide.csv`，修改后使用 Godot 重新导入。
 
 `tests/depths.gd` 验证矿镐用时、矿物掉落、地下敌人、地图缩放、星核交互、危险环境及旧版存档迁移。带渲染并追加 `-- --out=<已有目录>` 可采集双语画面。深层矿物、工具与星核像素图源文件为 `tools/depths.py`。
 
@@ -248,7 +261,7 @@ $godot = 'C:\Tools\Godot\Godot_v4.6.3-stable_win64_console.exe' # 换成当前�
 ```powershell
 New-Item -ItemType Directory -Force .cache | Out-Null
 & $godot --path game --write-movie "$PWD/.cache/glass-orbit.avi" --fixed-fps 30 --script res://tests/listening.gd
-ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1280:720:flags=neighbor -pix_fmt yuv420p -c:v libx264 -preset fast -crf 17 -c:a aac -b:a 192k -movflags +faststart preview/Glass-Orbit.mp4
+ffmpeg -y -i .cache/glass-orbit.avi -vf scale=1600:1200:flags=neighbor -pix_fmt yuv420p -c:v libx264 -preset fast -crf 17 -c:a aac -b:a 192k -movflags +faststart preview/Glass-Orbit.mp4
 ```
 
 生成图像：`python tools/art.py`。本机验证环境为 Python 3.13、Pillow 12.2.0。使用固定种子及像素绘制指令，不下载任何美术资源。改图请修改对应的 `tools/*.py`，直接修改导出的同名 PNG 会在重建时被覆盖。

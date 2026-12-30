@@ -43,7 +43,7 @@ func run() -> void:
 	await frames(23)
 	g.primary = false
 	tap(KEY_2)
-	g.pointer = Vector2(487,256)
+	g.pointer = g.pilot.core()-g.view.cam+Vector2(167,53)
 	await frames(10)
 	g.primary = true
 	await frames(17)

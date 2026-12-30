@@ -13,10 +13,10 @@ boot_splash/show_image=false
 boot_splash/minimum_display_time=0
 
 [display]
-window/size/viewport_width=640
-window/size/viewport_height=360
-window/size/window_width_override=1280
-window/size/window_height_override=720
+window/size/viewport_width=800
+window/size/viewport_height=600
+window/size/window_width_override=800
+window/size/window_height_override=600
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
 window/dpi/allow_hidpi=true

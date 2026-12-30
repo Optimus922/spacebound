@@ -131,12 +131,20 @@ func _preview(aim: Vector2) -> void:
 	targets.clear()
 	var duration := 0.0
 	var tier := bag.tier()
+	var collecting := not background and Planet.LIQUIDS.has(id)
+	var space := 0
+	if collecting and bag.counts[Inventory.LIQUID_MODULE]>0:
+		space = game.Cabin.MAX_COUNT-bag.counts[Planet.LIQUIDS[id].item]
 	for y in range(start.y,area.end.y):
 		for x in range(start.x,area.end.x):
 			var point := Vector2i(x,y)
 			if not Planet.inside(x,y) or pilot.core().distance_squared_to(Planet.center(point))>REACH*REACH:
 				continue
 			var material := _material(point)
+			if collecting:
+				if targets.size()<space and material==id and world.liquid_amount[y*world.cols+x]==255 and not world.protected(x,y):
+					targets.append(point)
+				continue
 			if tree<0 and (material==Planet.AIR or material==Planet.BEDROCK):
 				continue
 			if Planet.LIQUIDS.has(material):
@@ -243,20 +251,27 @@ func mine(dt: float) -> void:
 
 func _collect_liquid() -> void:
 	var liquid := world.liquid_at(tile.x,tile.y)
-	if liquid == Planet.AIR or world.liquid_amount[tile.y*world.cols+tile.x] < 255:
+	if liquid == Planet.AIR:
 		return
 	var item: int = int(Planet.LIQUIDS[liquid].item)
 	if bag.counts[item] >= game.Cabin.MAX_COUNT:
 		hint(tr("BAG_FULL"))
 		return
-	bag.counts[item] += 1
-	world.write(tile.x,tile.y,Planet.AIR)
+	# The preview already selected full cells of this type within reach
+	# and trimmed them to the remaining inventory capacity.
+	var collected := targets.size()
+	if collected==0:
+		return
+	bag.counts[item] += collected
+	for point in targets:
+		world.write(point.x,point.y,Planet.AIR)
+		game.burst(Planet.center(point),Planet.LIQUIDS[liquid].tint,4,36)
 	progress = 0.0
 	targets.clear()
 	game.sound.play("craft",Planet.center(tile),-12,1.2)
-	game.burst(Planet.center(tile),Planet.LIQUIDS[liquid].tint,10,54)
-	game.note(tr("GET_ITEM").format({"item":tr(Inventory.NAMES[item]),"amount":1}))
-	game.save_game()
+	game.note(tr("GET_ITEM").format({"item":tr(Inventory.NAMES[item]),"amount":collected}))
+	cooldown = .13
+	game.liquid_save_delay = 1.0
 
 func build(slot: int) -> void:
 	if not Inventory.TILES.has(slot):

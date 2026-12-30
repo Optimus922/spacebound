@@ -12,7 +12,7 @@ func capture(label: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
-	image.resize(1280,720,Image.INTERPOLATE_NEAREST)
+	image.resize(1600,1200,Image.INTERPOLATE_NEAREST)
 	var result := image.save_png(ProjectSettings.globalize_path(path.path_join(label + ".png")))
 	print(label,": ",error_string(result))
 	if result != OK:

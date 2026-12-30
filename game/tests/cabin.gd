@@ -28,13 +28,16 @@ func key(code: Key, shift := false) -> void:
 
 func click(pos: Vector2) -> void:
 	var event := InputEventMouseButton.new()
-	event.position = pos
+	event.position = pos+g.hud.position
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
 	g._input(event)
 	event.pressed = false
 	g._input(event)
 	g.mouse_active = false
+
+func scene_click(pos: Vector2) -> void:
+	click(g.hud.SCENE*pos)
 
 func capture(label: String) -> void:
 	if out.is_empty():
@@ -47,7 +50,7 @@ func capture(label: String) -> void:
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
 		var path := out.path_join(label+"-"+TranslationServer.get_locale()+".png")
-		check(image.get_size()==Vector2i(640,360) and image.save_png(path)==OK,label)
+		check(image.get_size()==Vector2i(800,600) and image.save_png(path)==OK,label)
 		key(KEY_L)
 
 func go(i: int) -> void:
@@ -113,6 +116,15 @@ func furniture() -> void:
 	key(KEY_E)
 	click(Deck.ACTION.get_center())
 	check(c.level()==2 and not c.expand(bag) and c.slots.size()==16,"Both hull extensions")
+	go(15)
+	check(g.deck.scroll()==8*Cabin.STEP,"Expanded cabin scrolls to its right edge")
+	scene_click(Vector2(639,210))
+	check(g.deck.walk_to==-1,"Right bulkhead is outside the last bay")
+	scene_click(Vector2(607,210))
+	check(g.deck.walk_to==15,"Rightmost visible pixel in last bay")
+	scene_click(Vector2(32,210))
+	check(g.deck.walk_to==8,"First complete bay after scrolling")
+	g.deck.walk_to = -1
 	for i in [7,8,9,10,11,12]:
 		go(i)
 		key(KEY_C)
@@ -151,15 +163,21 @@ func merchant() -> void:
 	else:
 		key(KEY_V)
 	check(g.deck.street and not g.cabin.inside,"Enter district")
+	scene_click(Vector2(0,190))
+	check(g.deck.walk_to==0,"Left edge targets street exit")
+	scene_click(Vector2(639,190))
+	check(g.deck.walk_to==3,"Right edge targets last landmark")
 	for j in [2,3]:
-		click(Vector2(Deck.STREET_STOPS[j],190))
+		scene_click(Vector2(Deck.STREET_STOPS[j],190))
 		for frame in 90:
 			g.deck.town_step(1.0/60,0)
 		check(g.deck.local_stop==j-2,"Inspect landmark")
 	await capture("district-%d"%id)
 	check(g.cabin.visits[id]==3,"Both local stories collected")
-	key(KEY_N)
-	check(not g.deck.street and g.pilot.position==g.deck.post,"Return to stall")
+	click(Vector2(554,404))
+	check(g.deck.street and g.deck.local_stop==1,"Blank footer does not move player")
+	click(Deck.EXIT.get_center())
+	check(not g.deck.street and g.pilot.position==g.deck.post,"District exit button returns to stall")
 	key(KEY_E)
 	var job: Dictionary = Cabin.CONTRACTS[id]
 	var before := g.bag.counts[job.give]
@@ -322,13 +340,19 @@ func run() -> void:
 		g._physics_process(.016)
 	check(g.elapsed==t and g.pilot.position==pilot,"Outdoor simulation frozen")
 	await capture("start")
-	click(Vector2(Cabin.center(1),212))
+	scene_click(Vector2(Cabin.center(1),212))
 	for frame in 80:
 		g._physics_process(.016)
 	check(g.cabin.station()==1 and g.menu=="hold","Click to walk to a station and open it")
 	key(KEY_ESCAPE)
+	click(Deck.USE.get_center())
+	check(g.menu=="hold","Cabin action button")
+	key(KEY_ESCAPE)
+	click(Deck.LOG.get_center())
+	check(g.menu=="journal","Cabin log button")
+	key(KEY_ESCAPE)
 	await furniture()
-	key(KEY_N)
+	click(Deck.EXIT.get_center())
 	g.pilot.position = Planet.ORIGIN
 	key(KEY_N)
 	check(not g.cabin.inside,"Board only near lander")

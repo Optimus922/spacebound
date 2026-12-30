@@ -28,7 +28,7 @@ func press(code: Key) -> void:
 
 func click(where: Vector2) -> void:
 	var e := InputEventMouseButton.new()
-	e.position = where
+	e.position = where+g.hud.position
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = true
 	g._input(e)
@@ -52,7 +52,7 @@ func snap(label: String) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
-		expect(image.get_size()==Vector2i(640,360) and image.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
+		expect(image.get_size()==Vector2i(800,600) and image.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
 	TranslationServer.set_locale("zh_CN")
 
 func upgrade() -> void:
@@ -80,7 +80,7 @@ func upgrade() -> void:
 	expect(g.slot==0 and g.bag.pick_width==2 and g.bag.counts[10]==0 and g.bag.counts[16]==0,"Forge and auto-equip alloy")
 	press(KEY_X)
 	expect(g.bag.pick_width==1,"Alloy cycles down instead of unlocking phase")
-	click(g.hud.WIDTH_BUTTON.get_center())
+	click(g.hud.WIDTH_BUTTON.get_center()+g.hud.BAR)
 	expect(g.bag.pick_width==2 and not g.primary,"Click to resize without digging")
 	aim(ore,Vector2(5,5))
 	g.work.update(.10,true,false,true)

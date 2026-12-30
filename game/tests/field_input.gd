@@ -74,7 +74,7 @@ func run() -> void:
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
 			var path := arg.trim_prefix("--out=").path_join("field-"+locale+".png")
-			check(image.get_size()==Vector2i(640,360) and image.save_png(path)==OK,path)
+			check(image.get_size()==Vector2i(800,600) and image.save_png(path)==OK,path)
 	g.home()
 	print("FIELD INPUT: %d/%d"%[checks-failures,checks])
 	g.finish(int(failures>0))

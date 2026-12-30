@@ -29,7 +29,7 @@ func press(code: Key) -> void:
 
 func click(pos: Vector2) -> void:
 	var event := InputEventMouseButton.new()
-	event.position = pos
+	event.position = pos+g.hud.position
 	event.button_index = MOUSE_BUTTON_LEFT
 	event.pressed = true
 	g._input(event)
@@ -43,7 +43,7 @@ func snap(label: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
-	image.resize(1280,720,Image.INTERPOLATE_NEAREST)
+	image.resize(1600,1200,Image.INTERPOLATE_NEAREST)
 	expect(image.save_png(gallery.path_join(label+".png")) == OK,"Capture "+label)
 
 func test_save() -> void:

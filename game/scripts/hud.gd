@@ -4,6 +4,7 @@ const Planet = preload("res://scripts/planet.gd")
 const Biomes = preload("res://scripts/biomes.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const Pilot = preload("res://scripts/pilot.gd")
+const PrizeView = preload("res://scripts/view.gd")
 const FONT = preload("res://fonts/fusion-pixel-12px-monospaced-zh_hans.ttf")
 const ITEMS = preload("res://art/items.png")
 const GUNS = preload("res://art/sidearms.png")
@@ -42,6 +43,15 @@ const ZOOM = Rect2(439,281,126,22)
 const MAP = Rect2(595,318,32,31)
 const MAKE = Rect2(420,265,141,29)
 const CLOSE = Rect2(556,36,21,21)
+const SCREEN_SIZE := PrizeView.VIEW_SIZE
+const UI_SIZE := Vector2(640,360)
+const INSET := (SCREEN_SIZE-UI_SIZE)*.5
+# The illustrated scenes use the full width. Keep text and buttons at 1:1.
+const SCENE_SCALE := SCREEN_SIZE.x/UI_SIZE.x
+const SCENE := Transform2D(Vector2(SCENE_SCALE,0),Vector2(0,SCENE_SCALE),UI_SIZE*(1.0-SCENE_SCALE)*.5)
+const TOP := Vector2(0,-INSET.y)
+const PANELS := Vector2(INSET.x,-INSET.y)
+const BAR := Vector2(0,INSET.y)
 const NUM = [0b111101101101111,0b010110010010111,0b111001111100111,0b111001111001111,
 	0b101101111001001,0b111100111001111,0b111100111101111,0b111001001001001,
 	0b111101111101111,0b111101111001111]
@@ -58,6 +68,18 @@ var tracking := false
 var tracking_story := false
 const STORY_NAV = Rect2(330,281,104,22)
 var chart_start := Vector2i.ZERO
+
+var pointer: Vector2:
+	get: return g.pointer-position if g else Vector2.ZERO
+
+func _ready() -> void:
+	position = INSET
+
+func scene_transform() -> void:
+	draw_set_transform_matrix(SCENE)
+
+func world_point(point: Vector2) -> Vector2:
+	return point-g.view.cam-position
 
 func bind(game) -> void:
 	g = game
@@ -191,8 +213,9 @@ func _dive_info() -> void:
 	var msg := tr("DOME_NEXT").format({"site":tr(Planet.SITES[next]),"distance":roundi(delta.length()/Planet.T)})
 	var w := FONT.get_string_size(msg,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x
 	var box := Rect2(320-w*.5-19,12,w+38,22)
-	if g.mouse_active and box.grow(25).has_point(g.pointer):
+	if g.mouse_active and box.grow(25).has_point(pointer-TOP):
 		return
+	draw_set_transform(TOP)
 	frame(box)
 	text(msg,box.position.x+26,15,TEAL)
 	var origin := box.position+Vector2(14,11)
@@ -200,7 +223,8 @@ func _dive_info() -> void:
 	for side in [-1,1]:
 		draw_line(origin+dir*6,origin-dir.rotated(.7*side)*6,GOLD,2)
 
-const PrizeView = preload("res://scripts/view.gd")
+	draw_set_transform(-position)
+
 const RADAR = Rect2(503,9,126,70)
 const RADAR_SIZE = Vector2i(61,33)
 const TOGGLES = ["HUD_MAP","HUD_AREA","HUD_JOB"]
@@ -283,10 +307,11 @@ func _radar() -> void:
 	var me := RADAR.get_center()
 	draw_circle(me,3,INK)
 	draw_colored_polygon(PackedVector2Array([me+Vector2(-2,-2),me+Vector2(2,-2),me+Vector2(0,3)]),PAPER)
-	if g.mouse_active and RADAR.has_point(g.pointer):
+	if g.mouse_active and RADAR.has_point(pointer-PANELS):
 		tip = tr("HUD_LEGEND")
 
 func _panels() -> void:
+	draw_set_transform(PANELS)
 	if g.panels & 1:
 		_radar()
 	for i in 3:
@@ -295,10 +320,10 @@ func _panels() -> void:
 		frame(box,TEAL if on else EDGE)
 		text(tr(TOGGLES[i]),box.get_center().x,box.position.y,TEAL if on else GRAY,true)
 	if g.panels & 2:
-		draw_set_transform(_region_rect().position-REGION.position)
+		draw_set_transform(PANELS+_region_rect().position-REGION.position)
 		_region()
 	if g.panels & 4:
-		draw_set_transform(_quest_rect().position-QUEST.position)
+		draw_set_transform(PANELS+_quest_rect().position-QUEST.position)
 		_mission()
 	draw_set_transform(Vector2.ZERO)
 
@@ -373,13 +398,14 @@ func _width_visible() -> bool:
 	return g.slot==0 and bag.tier()>0 and not g.work.background
 
 func _hotbar() -> void:
+	var mouse := pointer-BAR
 	var hovered := -1
 	for i in 10:
 		var x := 151 + i*34
 		var y := 316
 		var focus: bool = i==g.slot
 		var box := Rect2(x,y,32,33)
-		var over: bool = box.has_point(g.pointer) and g.menu == ""
+		var over: bool = box.has_point(mouse) and g.menu == ""
 		if over:
 			hovered = i
 		if focus:
@@ -394,17 +420,20 @@ func _hotbar() -> void:
 			text(str(count),x+29-n,y+17,PAPER if count else GRAY)
 		if focus:
 			draw_rect(Rect2(x+10,y+32,12,2),GOLD)
+	# Labels share the pointer's coordinate system for edge clamping and avoidance.
+	draw_set_transform(Vector2.ZERO)
 	if hovered >= 0:
 		tip = _slot_label(hovered)
 	elif g.work.background:
-		_tag(tr("WALL"),Vector2(320,300),TEAL)
+		_tag(tr("WALL"),Vector2(320,300)+BAR,TEAL)
 	elif g.label_time > 0 or g.slot>=10:
 		var label := _slot_label(g.slot)
 		if g.slot>=10:
 			label = tr("BUILD_COUNT").format({"item":label,"amount":bag.counts[g.slot]})
-		_tag(label, Vector2(320,300), GOLD)
+		_tag(label,Vector2(320,300)+BAR,GOLD)
+	draw_set_transform(BAR)
 	if _width_visible():
-		var over := WIDTH_BUTTON.has_point(g.pointer)
+		var over := WIDTH_BUTTON.has_point(mouse)
 		frame(WIDTH_BUTTON,TEAL if over else EDGE)
 		if over:
 			tip = tr("PICK_SWITCH")
@@ -414,7 +443,7 @@ func _hotbar() -> void:
 				draw_rect(Rect2(91+x*5-size*2,332+y*5-size*2,4,4),TEAL)
 		text(tr("PICK_SIZE").format({"size":size}),115,324,PAPER,true)
 		text("X",131,324,GOLD)
-	var arm_over: bool = ARMORY.has_point(g.pointer)
+	var arm_over: bool = ARMORY.has_point(mouse)
 	frame(ARMORY,TEAL if arm_over else EDGE)
 	icon(1,523,320)
 	text("G",541,334)
@@ -422,7 +451,7 @@ func _hotbar() -> void:
 		tip = tr("ARM_BENCH")
 	for i in 2:
 		var box := BAG if i==0 else MAP
-		var over: bool = box.has_point(g.pointer)
+		var over: bool = box.has_point(mouse)
 		frame(box,TEAL if over else EDGE)
 		if over:
 			tip = tr("BAG_HINT") if i==0 else tr("MAP_HINT")
@@ -442,12 +471,12 @@ func _hotbar() -> void:
 
 func tag_box(s: String, at: Vector2) -> Rect2:
 	var width := FONT.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+14
-	at.x = clampf(at.x,width/2+2,638-width/2)
-	at.y = clampf(at.y,11,349)
+	at.x = clampf(at.x,width/2+2-INSET.x,SCREEN_SIZE.x-INSET.x-2-width/2)
+	at.y = clampf(at.y,11-INSET.y,SCREEN_SIZE.y-INSET.y-11)
 	var box := Rect2(roundf(at.x-width/2),at.y-9,width,19)
 	# Keep the entire work area clear, including the block beneath the crosshair.
-	if g.menu == "" and not g.cabin.inside and not g.deck.street and g.mouse_active and box.grow(40).has_point(g.pointer):
-		box.position.y = 95 if g.pointer.y > 174 else 262
+	if g.menu == "" and not g.cabin.inside and not g.deck.street and g.mouse_active and box.grow(40).has_point(pointer):
+		box.position.y = 95 if pointer.y > 174 else 262
 	return box
 
 func _tag(s: String, at: Vector2, c := PAPER) -> void:
@@ -456,7 +485,7 @@ func _tag(s: String, at: Vector2, c := PAPER) -> void:
 	text(s,box.get_center().x,box.position.y+1,c,true)
 
 func _button(box: Rect2, label: String, selected := false, enabled := true) -> void:
-	var over: bool = g.mouse_active and box.has_point(g.pointer)
+	var over: bool = g.mouse_active and box.has_point(pointer)
 	var c := TEAL if selected or over else EDGE
 	frame(box,c if enabled else EDGE,Color("214251") if (over or selected) and enabled else Color("202b45"))
 	text(label,box.get_center().x,box.get_center().y-8,PAPER if enabled else GRAY,true)
@@ -465,7 +494,7 @@ func _panel(title: String) -> void:
 	frame(Rect2(59,30,522,300),Color("8196ae"))
 	flat(Rect2(63,34,514,25),Color("23314d"))
 	text(title,75,39,GOLD)
-	var c := RED if CLOSE.has_point(g.pointer) else PAPER
+	var c := RED if CLOSE.has_point(pointer) else PAPER
 	draw_line(Vector2(562,42),Vector2(570,50),c,2)
 	draw_line(Vector2(570,42),Vector2(562,50),c,2)
 
@@ -487,7 +516,7 @@ func _bag() -> void:
 		var box := _cargo(index)
 		var x := box.position.x
 		var y := box.position.y
-		var hover: bool = g.mouse_active and box.has_point(g.pointer)
+		var hover: bool = g.mouse_active and box.has_point(pointer)
 		var count := bag.counts[i]
 		frame(box,TEAL if hover else GOLD if i==g.slot else EDGE, Color("1d2943"))
 		icon(i,x+6,y-1,Color.WHITE if count else Color("69718d"))
@@ -501,7 +530,7 @@ func _bag() -> void:
 	for i in Planet.LIQUIDS.size():
 		var item := Inventory.LIQUID_WATER+i
 		var box := Rect2(74+i*30,254,30,30)
-		if box.has_point(g.pointer):
+		if box.has_point(pointer):
 			tip = tr(Inventory.NAMES[item])
 		frame(box,EDGE,Color("1d2943"))
 		icon(item,box.position.x+2,box.position.y)
@@ -513,7 +542,7 @@ func _bag() -> void:
 		var recipe: Dictionary = Inventory.RECIPES[i]
 		var id: int = recipe.id
 		var box := _recipe(i)
-		var over: bool = g.mouse_active and box.has_point(g.pointer)
+		var over: bool = g.mouse_active and box.has_point(pointer)
 		var ok := bag.can_make(i,g.repaired)
 		var locked := bag.locked(i,g.repaired)
 		frame(box,GOLD if choice==i else PAPER if over else EDGE,Color("393349") if choice==i else BODY)
@@ -583,7 +612,7 @@ func _gear() -> void:
 	for i in Gear.ITEMS.size():
 		var row := _gear_row(i)
 		var active := i in kit.worn
-		frame(row,TEAL if i==choice else PAPER if row.has_point(g.pointer) else EDGE,Color("213b50") if i==choice else BODY)
+		frame(row,TEAL if i==choice else PAPER if row.has_point(pointer) else EDGE,Color("213b50") if i==choice else BODY)
 		_gear_icon(i,row.position+Vector2(9,6),2)
 		text(tr(Gear.ITEMS[i].key),106,row.position.y+5)
 		if kit.available(i,bag.counts):
@@ -621,7 +650,7 @@ func _arsenal() -> void:
 		var row := _gun_row(i)
 		var info: Dictionary = Inventory.GUNS[i]
 		var selected: bool = choice==i
-		var edge: Color = info.hue if selected else PAPER if g.mouse_active and row.has_point(g.pointer) else EDGE
+		var edge: Color = info.hue if selected else PAPER if g.mouse_active and row.has_point(pointer) else EDGE
 		frame(row,edge,BODY.lerp(info.hue,.15) if selected else BODY)
 		var y := row.position.y+2
 		draw_texture_rect_region(GUNS,Rect2(79,y,36,20),Rect2(i*36,0,36,20))
@@ -859,7 +888,7 @@ func _map() -> void:
 			flat(Rect2(pin-Vector2(4,3),Vector2(9,7)),INK,1)
 			draw_rect(Rect2(pin-Vector2(3,2),Vector2(7,4)),c)
 			draw_rect(Rect2(pin,Vector2(1,2)),INK)
-			if pin.distance_to(g.pointer)<6:
+			if pin.distance_to(pointer)<6:
 				var label := tr(Planet.CACHE_NAMES[entry.tier])
 				if entry.style:
 					label = tr("CACHE_ROOM").format({"type":label})
@@ -873,14 +902,14 @@ func _map() -> void:
 		draw_circle(heart,6,INK)
 		draw_circle(heart,5,glow,false,1)
 		draw_circle(heart,2,glow)
-		if g.pointer.distance_to(heart)<8:
+		if pointer.distance_to(heart)<8:
 			tip = tr("HEART_DONE" if planet.attuned else "HEART_PIN")
 	if planet.prize!=Vector2i.ZERO:
 		var prize_pin := chart_point(planet.prize)
 		if CHART.has_point(prize_pin):
 			draw_rect(Rect2(prize_pin-Vector2(5,5),Vector2(10,8)),INK)
 			draw_rect(Rect2(prize_pin-Vector2(4,4),Vector2(8,6)),GOLD)
-			if prize_pin.distance_to(g.pointer)<8:
+			if prize_pin.distance_to(pointer)<8:
 				tip = tr(planet.trial.chest)
 	if g.repaired:
 		for i in planet.vaults.size():
@@ -891,7 +920,7 @@ func _map() -> void:
 			draw_circle(v,5,INK)
 			draw_circle(v,4,c,false,1)
 			digits(i+1,int(v.x)-1,int(v.y)-2,c)
-			if g.pointer.distance_to(v) < 10:
+			if pointer.distance_to(v) < 10:
 				var pin := "MAP_DONE" if planet.opened[i] else "GRID_PIN" if planet.forge else "RUNE_PIN" if planet.arcane else "SITE_PIN" if planet.ocean else "MAP_FORK" if planet.frost else "MAP_POD"
 				tip = tr(pin).format({"site":tr(Planet.RUNES[i] if planet.arcane else Planet.SITES[i]),"x":planet.vaults[i].x-Planet.HOME,"depth":planet.vaults[i].y-Planet.SEA})
 	if CHART.has_point(me):
@@ -906,11 +935,11 @@ func _map() -> void:
 				var points := PackedVector2Array([corner-Vector2(dx*4,0),corner,corner-Vector2(0,dy*4)])
 				draw_polyline(points,INK,3)
 				draw_polyline(points,GOLD,1)
-		if g.pointer.distance_to(target)<8:
+		if pointer.distance_to(target)<8:
 			tip = goal.action
 	var tile := goal.tile if tracking else location
-	if g.mouse_active and CHART.has_point(g.pointer):
-		tile = chart_tile(g.pointer)
+	if g.mouse_active and CHART.has_point(pointer):
+		tile = chart_tile(pointer)
 	var area := planet.biome(tile.x,tile.y)
 	var color: Color = Biomes.ACCENT[area.kind]
 	flat(Rect2(77,250,9,9),color,1)
@@ -992,7 +1021,7 @@ func _orbit() -> void:
 		var here := planet.kind==i
 		var selected: bool = g.destination==i
 		var accent := TEAL if here else GOLD if selected else GRAY
-		if selected or (not here and g.mouse_active and box.has_point(g.pointer)):
+		if selected or (not here and g.mouse_active and box.has_point(pointer)):
 			frame(box,accent,Color("192b48"))
 		if selected or here:
 			text(tr("HERE" if here else "DESTINATION"),x,71,accent,true)
@@ -1019,8 +1048,8 @@ func _orbit() -> void:
 
 func _flight() -> void:
 	var u := clampf(g.flight/g.TRANSIT,0,1)
-	_stars(Rect2(0,0,640,360),170)
-	var x := roundf(20+smoothstep(0,1,u)*620)
+	_stars(Rect2(-position,SCREEN_SIZE),170)
+	var x := roundf(20-position.x+smoothstep(0,1,u)*(SCREEN_SIZE.x-20))
 	var y := roundf(218-30*sin(PI*u))
 	draw_texture_rect(GLOBES[g.destination],Rect2(464-u*145,44-u*56,324,196),false)
 	for i in 6:
@@ -1049,7 +1078,7 @@ func _tuner() -> void:
 	for i in 4:
 		var r := _note_box(i)
 		var on: bool = t.lit==i
-		frame(r,PAPER if on or r.has_point(g.pointer) else NOTES[i],NOTES[i] if on else Color("192845"))
+		frame(r,PAPER if on or r.has_point(pointer) else NOTES[i],NOTES[i] if on else Color("192845"))
 		var c: Color = INK if on else NOTES[i]
 		for j in 17:
 			var h := roundi(2+absf(sin(j*(i+1)*.29))*sin(j*PI/16)*(19 if on else 11))
@@ -1072,7 +1101,7 @@ func _audio() -> void:
 	_button(BACK,tr("BACK"),choice==3)
 
 func slide() -> void:
-	var v := clampi(roundi((g.pointer.x-200)/12.0)*5,0,100)
+	var v := clampi(roundi((pointer.x-200)/12.0)*5,0,100)
 	if v != g.sound.levels[dragging]:
 		g.sound.set_level(dragging,v)
 		if dragging == 2:
@@ -1174,36 +1203,38 @@ func key(k: int) -> void:
 		_activate()
 
 func over_ui() -> bool:
-	if _width_visible() and WIDTH_BUTTON.has_point(g.pointer):
+	var mouse := pointer-BAR
+	if _width_visible() and WIDTH_BUTTON.has_point(mouse):
 		return true
-	if g.guide.active() and g.guide.PANEL.has_point(g.pointer):
+	if g.guide.active() and g.guide.PANEL.has_point(pointer-TOP):
 		return true
-	return HOT.has_point(g.pointer) or ARMORY.has_point(g.pointer) or BAG.has_point(g.pointer) or MAP.has_point(g.pointer) \
-			or _panel_at(g.pointer)>=0 or Rect2(10,10,158,40).has_point(g.pointer)
+	return HOT.has_point(mouse) or ARMORY.has_point(mouse) or BAG.has_point(mouse) or MAP.has_point(mouse) \
+			or _panel_at(pointer-PANELS)>=0 or Rect2(10,10,158,40).has_point(g.pointer)
 
 func world_click() -> bool:
-	var panel := _panel_at(g.pointer)
+	var mouse := pointer-BAR
+	var panel := _panel_at(pointer-PANELS)
 	if panel>=0 and panel<3:
 		g.panels ^= 1<<panel
 		return true
-	if g.guide.active() and g.guide.HIDE.has_point(g.pointer):
+	if g.guide.active() and g.guide.HIDE.has_point(pointer-TOP):
 		g.guide.toggle(g)
-	elif _width_visible() and WIDTH_BUTTON.has_point(g.pointer):
+	elif _width_visible() and WIDTH_BUTTON.has_point(mouse):
 		g.change_width()
-	elif ARMORY.has_point(g.pointer):
+	elif ARMORY.has_point(mouse):
 		g.show_menu("arsenal")
-	elif HOT.has_point(g.pointer):
-		g.work.select(floori((g.pointer.x-HOT.position.x)/34))
-	elif BAG.has_point(g.pointer) or panel==4:
-		g.show_menu("map" if g.repaired and not BAG.has_point(g.pointer) else "bag")
-	elif MAP.has_point(g.pointer) or panel==3:
+	elif HOT.has_point(mouse):
+		g.work.select(floori((mouse.x-HOT.position.x)/34))
+	elif BAG.has_point(mouse) or panel==4:
+		g.show_menu("map" if g.repaired and not BAG.has_point(mouse) else "bag")
+	elif MAP.has_point(mouse) or panel==3:
 		g.show_menu("map")
 	else:
 		return over_ui()
 	return true
 
 func click(button: int) -> void:
-	var p: Vector2 = g.pointer
+	var p: Vector2 = pointer
 	if button==MOUSE_BUTTON_RIGHT:
 		g.show_menu("pause" if g.menu in ["reset","save_error","audio"] else "")
 		return
@@ -1313,11 +1344,11 @@ func click(button: int) -> void:
 
 func _mining_preview() -> void:
 	var area: Rect2i = g.work.footprint
-	var start: Vector2 = Vector2(area.position*Planet.T)-g.view.cam
+	var start := world_point(Vector2(area.position*Planet.T))
 	var side := area.size.x*Planet.T
 	var accent := TEAL if not g.work.targets.is_empty() else GRAY
 	for point: Vector2i in g.work.targets:
-		var pos: Vector2 = Vector2(point*Planet.T)-g.view.cam
+		var pos := world_point(Vector2(point*Planet.T))
 		var box := Rect2(pos+Vector2.ONE,Vector2.ONE*(Planet.T-2))
 		draw_rect(box,Color(accent,.10+.18*g.work.progress))
 		draw_rect(box,Color(accent,.68),false,1)
@@ -1332,7 +1363,7 @@ func _mining_preview() -> void:
 		draw_rect(Rect2(start.x,start.y-6,roundf(side*g.work.progress),3),GOLD)
 
 func _pointer() -> void:
-	var p: Vector2 = g.pointer
+	var p: Vector2 = pointer
 	if not g.mouse_active:
 		return
 	if g.menu != "" or g.cabin.inside or g.deck.street or over_ui():
@@ -1347,7 +1378,7 @@ func _pointer() -> void:
 		if g.slot==0 and g.work.footprint.size.x>1:
 			_mining_preview()
 		elif (g.slot==0 or Inventory.TILES.has(g.slot)) and g.work.reachable:
-			var start: Vector2 = Vector2(tile*16)-g.view.cam
+			var start := world_point(Vector2(tile*Planet.T))
 			var id: int = Inventory.TILES.get(g.slot,0)
 			if id > 0 and active and planet.at(tile.x,tile.y)==0:
 				icon(g.slot,start.x-4,start.y-4,Color(1,1,1,.62))
@@ -1381,30 +1412,35 @@ func _draw() -> void:
 	elif g.menu == "" and g.cabin.inside:
 		g.deck.controls(self)
 	elif g.menu == "":
+		draw_set_transform(-position)
 		_life()
 		_panels()
 		if g.warden:
+			draw_set_transform(TOP)
 			frame(Rect2(200,8,240,29))
 			text(tr(planet.trial.phase if g.warden.exposed else planet.trial.name),320,9,GOLD,true)
-			if g.warden.hit_time>0:
-				var pt: Vector2 = g.warden.core()-g.view.cam
-				text(str(g.warden.hit_amount),clampf(pt.x+53,20,610),clampf(pt.y-57+g.warden.hit_time*40,40,285),PAPER,true,18)
 			draw_rect(Rect2(206,27,228.0*g.warden.hp/g.warden.max_hp,5),RED)
+			draw_set_transform(Vector2.ZERO)
+			if g.warden.hit_time>0:
+				var pt := world_point(g.warden.core())
+				text(str(g.warden.hit_amount),clampf(pt.x+53,20-INSET.x,610+INSET.x),clampf(pt.y-57+g.warden.hit_time*40,40-INSET.y,285+INSET.y),PAPER,true,18)
+		draw_set_transform(BAR)
 		_hotbar()
+		draw_set_transform(Vector2.ZERO)
 		g.guide.draw(self)
 		var nearby: Dictionary = g.nearby()
 		if not nearby.is_empty() and g.recall == 0 and not g.beam and not (g.primary and g.slot==1):
 			var label: Vector2 = nearby.at
 			label.y = minf(label.y,pilot.position.y-85)
-			_tag(tr("INTERACT").format({"action":nearby.text}),label-g.view.cam,TEAL)
+			_tag(tr("INTERACT").format({"action":nearby.text}),world_point(label),TEAL)
 		if g.recall>0:
 			_tag(tr("RETURN"),Vector2(320,123),TEAL)
 			draw_rect(Rect2(279,137,82,5),INK)
 			draw_rect(Rect2(280,138,g.recall/1.25*80,3),TEAL)
 		if g.saving_time > 0:
-			text(tr("SAVED"),14,330,TEAL)
+			text(tr("SAVED"),14-INSET.x,330+INSET.y,TEAL)
 	else:
-		draw_rect(Rect2(0,0,640,360),Color(.02,.037,.104,.68))
+		draw_rect(Rect2(-position,SCREEN_SIZE),Color(.02,.037,.104,.68))
 		match g.menu:
 			"bag":
 				_bag()
@@ -1433,10 +1469,10 @@ func _draw() -> void:
 			toast_y = 87
 		_tag(g.toast,Vector2(320,toast_y))
 	if g.respawn_time > 0:
-		draw_rect(Rect2(0,0,640,360),Color(.06,.01,.08,.73))
+		draw_rect(Rect2(-position,SCREEN_SIZE),Color(.06,.01,.08,.73))
 		text(tr("RESPAWN"),320,160,RED,true,24)
 	elif tip != "":
-		_tag(tip,g.pointer - Vector2(0,17),TEAL)
+		_tag(tip,pointer - Vector2(0,17),TEAL)
 	_pointer()
 
 func chart_tile(point: Vector2) -> Vector2i:
@@ -1453,6 +1489,6 @@ func _chart_focus(tile: Vector2i) -> void:
 
 func _zoom() -> void:
 	tracking = false
-	var tile := chart_tile(g.pointer) if g.mouse_active and CHART.has_point(g.pointer) else Planet.cell(pilot.position)
+	var tile := chart_tile(pointer) if g.mouse_active and CHART.has_point(pointer) else Planet.cell(pilot.position)
 	overview = not overview
 	_chart_focus(tile)

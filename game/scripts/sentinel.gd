@@ -89,8 +89,8 @@ func draw(canvas: Node2D, cam: Vector2, boss) -> void:
 	if ice and not split and age<1.55:
 		for x in lanes:
 			var u := roundf(x-cam.x)
-			canvas.draw_rect(Rect2(u-14,0,28,360),Color(c,.55 if active else .13))
-			canvas.draw_line(Vector2(u,0),Vector2(u,360),c,5 if active else 1)
+			canvas.draw_rect(Rect2(u-14,0,28,600),Color(c,.55 if active else .13))
+			canvas.draw_line(Vector2(u,0),Vector2(u,600),c,5 if active else 1)
 			for i in 7:
 				var pt := Vector2(u,i*60+fposmod(age*120,60))
 				canvas.draw_colored_polygon(PackedVector2Array([pt+Vector2(-7,-9),pt+Vector2(7,-9),pt+Vector2(0,11)]),Color.WHITE if active else c)

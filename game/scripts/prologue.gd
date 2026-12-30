@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Planet = preload("res://scripts/planet.gd")
 const DRIFT = preload("res://art/drift.png")
 const LIMB = preload("res://art/dawn_limb.png")
 const ARRAY = preload("res://art/broken_array.png")
@@ -16,10 +17,10 @@ const LINES = ["INT_LOST","INT_LOST_2","INT_MAYDAY","INT_ALIVE","INT_REPEAT",
 	"INT_REQUEST","INT_CHILDREN","INT_REPLY"]
 const SOURCE = ["INT_LOG","INT_LOG","INT_ARCHIVE","INT_ARCHIVE","INT_NOW",
 	"INT_NOW","INT_NOW","INT_PHOTO"]
-const SKIP = Rect2(542, 328, 88, 26)
-const NEXT = Rect2(408, 328, 132, 26)
-const LANGUAGE = Rect2(10, 328, 104, 26)
-const PAUSE = Rect2(114, 328, 102, 26)
+const SKIP = Rect2(600,438,100,32)
+const NEXT = Rect2(458,438,132,32)
+const LANGUAGE = Rect2(-60,438,112,32)
+const PAUSE = Rect2(62,438,106,32)
 var time := 0.0
 var line := 0
 var paused := false
@@ -75,6 +76,7 @@ func input(g, key: int) -> void:
 			advance(g,START[line+1] if line+1 < START.size() else END)
 
 func click(g, at: Vector2) -> void:
+	at -= g.hud.position
 	if SKIP.has_point(at):
 		input(g,KEY_ESCAPE)
 	elif LANGUAGE.has_point(at):
@@ -83,6 +85,9 @@ func click(g, at: Vector2) -> void:
 		input(g,KEY_P)
 	elif NEXT.has_point(at):
 		input(g,KEY_SPACE)
+
+func landing_point(h) -> Vector2:
+	return h.world_point(Planet.LANDER)-Vector2(0,44)
 
 func _halo(h, p: Vector2, radius: float, color: Color) -> void:
 	h.draw_texture_rect(LIGHT,Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),false,color)
@@ -109,16 +114,16 @@ func _orbit(h) -> void:
 		h.draw_rect(Rect2(x,y,2,1),Color(1,.95,.82,.53+.47*cos(i*73+t*2)))
 	h.draw_texture_rect(LIMB,Rect2(72-roundf(t*2),134-roundf(t*1.8),960,592),false)
 	_halo(h,Vector2(361-t*2,182-t*1.8),112,Color("ff9f6888"))
-	h.draw_set_transform(Vector2(561-t*31,124+t*3).round(),-.3+t*.067)
+	h.draw_set_transform_matrix(h.SCENE*Transform2D(-.3+t*.067,Vector2.ONE,0,Vector2(561-t*31,124+t*3).round()))
 	h.draw_texture(ARRAY,Vector2(-81,-76))
-	h.draw_set_transform(Vector2.ZERO)
+	h.draw_set_transform_matrix(h.SCENE)
 	_fly(h,Vector2(-50+t*57,134+sin(t*.72)*14),.5+t*.092)
 	for i in 24:
 		var p := Vector2(fposmod(i*227-time*(12+i%6*11),740)-50,60+fposmod(i*i*31,196)).round()
-		h.draw_set_transform(p,time*.36+i)
+		h.draw_set_transform_matrix(h.SCENE*Transform2D(time*.36+i,Vector2.ONE,0,p))
 		h.draw_rect(Rect2(-3,-1,4+i%13,3+i%5),Color("121935"))
 		h.draw_rect(Rect2(-3,-1,4+i%13,1),Color("c16e6c"))
-	h.draw_set_transform(Vector2.ZERO)
+	h.draw_set_transform_matrix(h.SCENE)
 
 func _receiver(h) -> void:
 	var t := time-9
@@ -146,8 +151,8 @@ func _receiver(h) -> void:
 	for j in 7:
 		h.draw_rect(Rect2(264+j*16,233,11,2),h.GOLD if j<=int(t*5)%7 else h.EDGE)
 
-static func photo(h, at: Vector2, scale: float) -> void:
-	h.draw_set_transform(at,0,Vector2.ONE*scale)
+static func photo(h, at: Vector2, scale: float, base := Transform2D.IDENTITY) -> void:
+	h.draw_set_transform_matrix(base*Transform2D(0,Vector2.ONE*scale,0,at))
 	h.draw_rect(Rect2(-103,-65,206,137),Color("ffebbd"))
 	h.draw_texture_rect_region(DRIFT,Rect2(-98,-60,196,120),Rect2(21,3,196,120))
 	for p in [Vector2(-62,-18),Vector2(-34,-35),Vector2(-14,-28),Vector2(4,-15),Vector2(24,-13),Vector2(44,-4),Vector2(53,-28)]:
@@ -166,7 +171,7 @@ static func photo(h, at: Vector2, scale: float) -> void:
 		h.flat(Rect2(x-5,y+4,10,14),h.INK)
 	h.draw_line(Vector2(-52,16),Vector2(-40,21),h.INK,3)
 	h.draw_line(Vector2(-37,21),Vector2(-28,10),h.INK,2)
-	h.draw_set_transform(Vector2.ZERO)
+	h.draw_set_transform_matrix(base)
 
 func _descent(h) -> void:
 	var t := time-34.5
@@ -179,7 +184,14 @@ func _descent(h) -> void:
 			h.draw_texture(CLOUDS,Vector2(cx,roundf(192*(1-drop))))
 		for j in 4:
 			h.draw_texture(h.g.view.RIDGES[j],Vector2(-80*j,roundf((112+j*45)*(1-drop))))
-	var p := Vector2(lerpf(-76,176,smoothstep(0,5,t)),lerpf(60,175,drop)).round()
+	# Switch to native world pixels behind the flash so the ship matches the landing pad.
+	var start := Vector2(-76,60)
+	var destination := Vector2(176,175)
+	if line==9 and not replay:
+		h.draw_set_transform(Vector2.ZERO)
+		start = h.SCENE*start
+		destination = landing_point(h)
+	var p := Vector2(lerpf(start.x,destination.x,smoothstep(0,5,t)),lerpf(start.y,destination.y,drop)).round()
 	if t < 4.5:
 		_fly(h,p,1.0)
 	else:
@@ -197,41 +209,48 @@ func _descent(h) -> void:
 		for i in 32:
 			var u := clampf((t-6.1)*1.2-(i%8)*.05,0,1)
 			var dx := (1 if i%2 else -1)*(32+u*(35+i))
-			h.draw_rect(Rect2(175+roundf(dx),216-roundf(sin(u*PI)*(4+i%10)),5,2),Color(1,.77,.48,sin(u*PI)))
+			var dust := destination+Vector2(roundf(dx),41-roundf(sin(u*PI)*(4+i%10)))
+			h.draw_rect(Rect2(dust,Vector2(5,2)),Color(1,.77,.48,sin(u*PI)))
+	h.scene_transform()
 	for j in 38:
 		var x := fposmod(j*113-t*(55+j*4),670)-10
 		var y := fposmod(46*j+t*23+sin(j+t*2)*13,350)
 		h.draw_rect(Rect2(roundf(x),roundf(y),3+j%4,2),Color("ff985a") if j%2 else Color("ec5354"))
 
 func draw(h) -> void:
-	var full := Rect2(0,0,640,360)
+	var full := Rect2(-h.position,h.SCREEN_SIZE)
 	if line!=9 or replay:
 		h.draw_rect(full,h.INK)
+	h.scene_transform()
 	if line < 2:
 		_orbit(h)
 	elif line < 7:
 		_receiver(h)
 	elif line == 7:
 		_receiver(h)
-		h.draw_rect(full,Color("070e24ca"))
-		photo(h,Vector2(320,149+roundf(4*sin(time*1.3))),1.55)
+		h.draw_rect(Rect2(Vector2.ZERO,h.UI_SIZE),Color("070e24ca"))
+		photo(h,Vector2(320,149+roundf(4*sin(time*1.3))),1.55,h.SCENE)
 	else:
 		_descent(h)
+	h.draw_set_transform(Vector2.ZERO)
+	if line!=9 or replay:
+		var border: float = h.position.y+h.SCENE.origin.y
+		h.draw_rect(Rect2(-h.position,Vector2(h.SCREEN_SIZE.x,border)),h.INK)
+		h.draw_rect(Rect2(-h.position.x,full.end.y-border,h.SCREEN_SIZE.x,border),h.INK)
 	if line < 8:
-		h.draw_rect(Rect2(0,0,640,32),Color("080d20ed"))
-		h.text(h.tr("INT_ORBIT"),23,8,h.GRAY)
-		h.draw_rect(Rect2(0,266,640,94),Color("080d20f7"))
-		h.text(h.tr(SOURCE[line]),320,273,h.TEAL,true)
-		h.text(h.tr(LINES[line]),320,296,h.PAPER,true)
+		h.text(h.tr("INT_ORBIT"),-52,-90,h.GRAY)
+		h.draw_rect(Rect2(-h.position.x,344,h.SCREEN_SIZE.x,86),Color("080d20f7"))
+		h.text(h.tr(SOURCE[line]),320,359,h.TEAL,true)
+		h.text(h.tr(LINES[line]),320,386,h.PAPER,true,16)
 	elif line == 8:
 		h.draw_rect(full,Color("11143344"))
-		h.text(h.tr("INT_TITLE"),444,96,h.INK,true,48,false)
-		h.text(h.tr("INT_TITLE"),442,93,h.PAPER,true,48)
-		h._tag(h.tr("INT_CHAPTER"),Vector2(442,170),h.GOLD)
+		h.text(h.tr("INT_TITLE"),474,80,h.INK,true,48,false)
+		h.text(h.tr("INT_TITLE"),472,77,h.PAPER,true,48)
+		h._tag(h.tr("INT_CHAPTER"),Vector2(472,158),h.GOLD)
 	else:
-		h._tag(h.tr("INT_LAND"),Vector2(320,270),h.PAPER)
-	h.draw_rect(Rect2(0,322,640,38),h.INK)
-	h.draw_rect(Rect2(0,322,640*time/END,2),h.TEAL)
+		h._tag(h.tr("INT_LAND"),Vector2(320,365),h.PAPER)
+	h.draw_rect(Rect2(-h.position.x,430,h.SCREEN_SIZE.x,50),h.INK)
+	h.draw_rect(Rect2(-h.position.x,430,h.SCREEN_SIZE.x*time/END,2),h.TEAL)
 	for r in [LANGUAGE,PAUSE,NEXT,SKIP]:
 		var key := "INT_LANG"
 		if r == PAUSE:
@@ -240,7 +259,7 @@ func draw(h) -> void:
 			key = "INT_NEXT"
 		elif r == SKIP:
 			key = "INT_SKIP"
-		h.text(h.tr(key),r.get_center().x,333,h.TEAL if h.g.mouse_active and r.has_point(h.g.pointer) else h.GRAY,true)
+		h.text(h.tr(key),r.get_center().x,r.get_center().y-8,h.TEAL if h.g.mouse_active and r.has_point(h.pointer) else h.GRAY,true)
 	var fade := 1-smoothstep(0,.65,time)
 	if replay:
 		fade = maxf(fade,smoothstep(41.45,42,time))

@@ -27,7 +27,7 @@ func key(k: Key) -> void:
 
 func click(position: Vector2) -> void:
 	var e := InputEventMouseButton.new()
-	e.position = position
+	e.position = position+g.hud.position
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = true
 	g._input(e)
@@ -46,7 +46,7 @@ func snap(label: String) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var im := root.get_texture().get_image()
-		expect(im.get_size()==Vector2i(640,360) and im.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
+		expect(im.get_size()==Vector2i(800,600) and im.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
 	TranslationServer.set_locale("zh_CN")
 
 func run() -> void:
@@ -94,7 +94,7 @@ func run() -> void:
 	expect(g.rain_foe!=null,"Storm spawns a rainfin")
 	await snap("front")
 	expect(g.panels==1 and g.hud._panel_at(Vector2(570,43))==3,"Only radar visible")
-	click(g.hud._toggle_rect(0).get_center())
+	click(g.hud._toggle_rect(0).get_center()+g.hud.PANELS)
 	expect(g.panels==0 and g.hud._panel_at(Vector2(570,43))==-1,"Hidden map releases aim")
 	key(KEY_U)
 	key(KEY_J)

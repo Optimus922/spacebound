@@ -31,7 +31,7 @@ func snap(name: String) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
-		expect(image.get_size()==Vector2i(640,360),"Expected base viewport")
+		expect(image.get_size()==Vector2i(800,600),"Expected base viewport")
 		expect(image.save_png(out.path_join(name+"-"+locale+".png"))==OK,"Capture failed")
 	TranslationServer.set_locale("zh_CN")
 
@@ -43,7 +43,7 @@ func test_campaign() -> void:
 	root.add_child(first)
 	expect(first.menu=="intro","Blank slot starts the film")
 	expect(first.save_game() and first.storage.read().intro_pending,"Interrupted film stays pending")
-	press_skip(first)
+	click_intro(first,first.intro.SKIP)
 	expect(first.menu=="" and not first.storage.read().intro_pending,"Skip commits first landing")
 	first.guide.toggle(first)
 	var state := first.storage.read()
@@ -64,11 +64,13 @@ func test_campaign() -> void:
 		if FileAccess.file_exists(file+suffix):
 			DirAccess.remove_absolute(file+suffix)
 
-func press_skip(game: Game) -> void:
+func click_intro(game: Game, rect: Rect2) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
-	e.position = game.intro.SKIP.get_center()
+	e.position = game.hud.position+rect.get_center()
 	e.pressed = true
+	game._input(e)
+	e.pressed = false
 	game._input(e)
 
 func run() -> void:
@@ -83,6 +85,18 @@ func run() -> void:
 	g.focused = true
 	await physics_frame
 	expect(g.menu=="intro" and g.intro_pending,"A new game plays the prologue")
+	g.view.snap()
+	var p: Vector2 = g.intro.landing_point(g.hud)
+	var overlay_top: Vector2 = g.hud.position+p-Vector2(68,44)
+	var world_top: Vector2 = Planet.LANDER-g.view.cam-Vector2(68,88)
+	expect(overlay_top==world_top and g.view.LANDER.get_size()==Vector2(136,88),"Prologue landing matches world sprite")
+	click_intro(g,g.intro.LANGUAGE)
+	expect(g.tr("INT_TITLE")=="TIDEWAKE","Scaled language button changes locale")
+	click_intro(g,g.intro.LANGUAGE)
+	click_intro(g,g.intro.PAUSE)
+	expect(g.intro.paused,"Scaled pause button pauses film")
+	click_intro(g,g.intro.PAUSE)
+	expect(not g.intro.paused,"Scaled pause button resumes film")
 	press(KEY_P)
 	var before := g.intro.time
 	press(KEY_E)
@@ -97,9 +111,15 @@ func run() -> void:
 	expect(g.tr("INT_TITLE")=="潮汐信标","Chinese captions selectable")
 	press(KEY_SPACE)
 	expect(g.intro.line==1,"Manual advance")
-	for t in [6.0,11.0,19.0,29.2,32.0,36.0,41.0]:
+	g.intro.advance(g,6.0)
+	await snap("shot06")
+	click_intro(g,g.intro.NEXT)
+	expect(g.intro.line==2,"Scaled next button advances film")
+	for t in [11.0,19.0,29.2,32.0,36.0,41.0]:
 		g.intro.advance(g,t)
 		await snap("shot%02d"%int(t))
+	g.intro.advance(g,g.intro.END-.05)
+	await snap("landing")
 	press(KEY_P)
 	g.intro.advance(g,g.intro.END-.02)
 	for i in 8:
@@ -151,5 +171,8 @@ func run() -> void:
 	await snap("reply")
 	g.guide.tick(g,14)
 	expect(not g.guide.active(),"Guide releases the player")
+	g.intro.begin(g,false)
+	click_intro(g,g.intro.SKIP)
+	expect(g.menu=="" and not g.intro_pending,"Scaled skip button returns to game")
 	print("PROLOGUE: %d/%d checks passed"%[checks-failures,checks])
 	g.finish(int(failures>0))

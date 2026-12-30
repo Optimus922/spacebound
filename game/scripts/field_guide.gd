@@ -84,8 +84,8 @@ func active() -> bool:
 func _mark(h, color: Color) -> void:
 	if not target.is_finite():
 		return
-	var p: Vector2 = (target-h.g.view.cam).round()
-	var at := p.clamp(Vector2(17,92),Vector2(623,299))
+	var p: Vector2 = h.world_point(target).round()
+	var at := p.clamp(Vector2(17,92)-h.INSET,Vector2(623,299)+h.INSET)
 	if p != at:
 		var dir := at.direction_to(p)
 		h.draw_circle(at-dir*5,10,h.INK)
@@ -93,7 +93,7 @@ func _mark(h, color: Color) -> void:
 			h.draw_line(at,at-dir.rotated(.55*s)*10,color,3)
 		return
 	if stage in ["copper","crystal"]:
-		if h.g.mouse_active and p.distance_to(h.g.pointer) < 20:
+		if h.g.mouse_active and p.distance_to(h.pointer) < 20:
 			return
 		var tip := p-Vector2(0,16+roundf(2*sin(h.g.elapsed*5)))
 		for dx in [-1,1]:
@@ -148,12 +148,14 @@ func draw(h) -> void:
 			title = h.tr("GUIDE_AFTER")
 			body = h.tr("GUIDE_ROUTE")
 	_mark(h,color)
+	h.draw_set_transform(h.TOP)
 	h.frame(PANEL,h.EDGE,Color("111931f5"))
 	if item>=0:
 		h.icon(item,181,9)
 	h.text(title,207 if item>=0 else 187,14,color)
-	h.text(h.tr("GUIDE_HIDE"),434,14,h.GOLD if HIDE.has_point(g.pointer) else h.GRAY,true)
+	h.text(h.tr("GUIDE_HIDE"),434,14,h.GOLD if HIDE.has_point(h.pointer-h.TOP) else h.GRAY,true)
 	h.text(body,187,35,h.PAPER)
+	h.draw_set_transform(Vector2.ZERO)
 
 func bag_hint(h) -> void:
 	if not enabled or h.g.repaired or h.g.planet.frost:
