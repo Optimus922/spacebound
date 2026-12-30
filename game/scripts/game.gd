@@ -538,16 +538,17 @@ func _fit_startup_window() -> void:
 	win.move_to_center()
 
 static func _window_size(room: Vector2i) -> Vector2i:
-	# Even 4:3 sizes fit Retina displays. Keep 1:1 whenever the room permits.
+	# Keep integral logical-pixel scaling when possible, then fall back to a
+	# proportional 16:9 window size for displays smaller than the canvas.
 	var base := Vector2i(View.VIEW_SIZE)
 	var scale := minf(float(room.x)/base.x,float(room.y)/base.y)
 	if scale<=0:
 		return Vector2i.ZERO
-	var target := Vector2i(8,6)*floori(scale*90)
 	var pixel_fit := base*floori(scale)
-	if pixel_fit.x>=target.x*.95:
+	if pixel_fit.x>0:
 		return pixel_fit
-	return target
+	var units := floori(scale*80)
+	return Vector2i(16,9)*units
 
 func fullscreen() -> void:
 	var win := get_window()

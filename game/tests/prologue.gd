@@ -31,7 +31,7 @@ func snap(name: String) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
-		expect(image.get_size()==Vector2i(800,600),"Expected base viewport")
+		expect(image.get_size()==Vector2i(1280,720),"Expected base viewport")
 		expect(image.save_png(out.path_join(name+"-"+locale+".png"))==OK,"Capture failed")
 	TranslationServer.set_locale("zh_CN")
 

@@ -153,7 +153,7 @@ func test_air(game: Game, world: Planet, x: int, y: int) -> void:
 	p.oxygen = 23
 	check(world.falling(x,y-3) and not world.submerged(head-Vector2(0,48)),"Falling drops cannot drown the pilot")
 	check(game.view.DROP_SIZE==Vector2.ONE,"A falling drop occupies one logical pixel")
-	check(root.content_scale_size==Vector2i(800,600) and root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_KEEP and root.content_scale_mode==Window.CONTENT_SCALE_MODE_VIEWPORT,"Keep proportional 4:3 pixel viewport")
+	check(root.content_scale_size==Vector2i(1280,720) and root.content_scale_aspect==Window.CONTENT_SCALE_ASPECT_KEEP and root.content_scale_mode==Window.CONTENT_SCALE_MODE_VIEWPORT,"Keep proportional 16:9 pixel viewport")
 	for locale in ["zh_CN","en"]:
 		TranslationServer.set_locale(locale)
 		for key in ["LOW_AIR_POOL","NO_AIR","OXYGEN"]:
@@ -171,7 +171,7 @@ func test_air(game: Game, world: Planet, x: int, y: int) -> void:
 			await RenderingServer.frame_post_draw
 			var image := root.get_texture().get_image()
 			var path := arg.trim_prefix("--out=").path_join("rain-"+locale+".png")
-			check(image.get_size()==Vector2i(800,600) and image.save_png(path)==OK,path)
+			check(image.get_size()==Vector2i(1280,720) and image.save_png(path)==OK,path)
 
 func run() -> void:
 	var fixture := build_rain_test_world()

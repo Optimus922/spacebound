@@ -5,10 +5,10 @@ const Pilot = preload("res://scripts/pilot.gd")
 const Foe = preload("res://scripts/foe.gd")
 const Biomes = preload("res://scripts/biomes.gd")
 const T = Planet.T
-const VIEW_WIDTH := 800
-const VIEW_HEIGHT := 600
+const VIEW_WIDTH := 1280
+const VIEW_HEIGHT := 720
 const VIEW_SIZE := Vector2(VIEW_WIDTH,VIEW_HEIGHT)
-const VIEW_FOCUS := Vector2(400, 360)
+const VIEW_FOCUS := Vector2(640, 360)
 const RIDGE_OFFSET := VIEW_FOCUS.y - 219.0
 const SKY = preload("res://art/sky.png")
 const PLANET = preload("res://art/planet.png")
@@ -38,6 +38,10 @@ const BOT = preload("res://art/drone.png")
 const WALKER = preload("res://art/shell.png")
 const GLIDER = preload("res://art/ray.png")
 const INK = Color("13132a")
+const CAVE_SHADE = Color("767399")
+const CAVE_TOP_SHADOW = Color(0,0,.04,.34)
+const CAVE_SIDE_SHADOW = Color(0,0,.04,.25)
+const TERRAIN_SHADE = Color("666299")
 const CYAN = Color("76fff1")
 const GOLD = Color("ffbf48")
 const POLAR = preload("res://art/polar_sky.png")
@@ -80,8 +84,44 @@ var last_y: int
 var darkness := ShaderMaterial.new()
 var visible_caches: Array[Vector2i] = []
 var lamps := PackedVector2Array()
+var region_source: Planet
+var region_kinds := PackedByteArray()
+var region_layers := PackedByteArray()
+var tile_base := PackedByteArray()
+var tile_step := PackedByteArray()
+var terrain_tints := _build_terrain_tints()
+
+func _build_terrain_tints() -> PackedColorArray:
+	var tints := PackedColorArray()
+	for depth in 12:
+		tints.append(Color.WHITE.lerp(TERRAIN_SHADE,minf(depth*.042,.46)))
+	return tints
+
+# Retain row commands for the flat underground backdrop. The water and
+# all animated layers remain in the foreground, drawn in their usual order.
+class CaveRow:
+	var item := RenderingServer.canvas_item_create()
+	var y := -1
+	var left := 0
+	var right := 0
+	var cells := PackedByteArray()
+	var above := PackedByteArray()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE:
+			RenderingServer.free_rid(item)
+
+var cave_rows: Array[CaveRow] = []
+var deep_back: ColorRect
 
 func _ready() -> void:
+	deep_back = ColorRect.new()
+	deep_back.show_behind_parent = true
+	deep_back.size = VIEW_SIZE
+	deep_back.color = Color("0b0c21")
+	deep_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deep_back.visible = false
+	add_child(deep_back)
 	var veil := ColorRect.new()
 	veil.size = Vector2(VIEW_WIDTH, VIEW_HEIGHT)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -93,8 +133,25 @@ func _ready() -> void:
 func bind(root) -> void:
 	game = root
 	planet = game.planet
+	_cache_regions()
 	pilot = game.pilot
 	snap()
+
+func _cache_regions() -> void:
+	if region_source == planet:
+		return
+	region_source = planet
+	cave_rows.clear()
+	region_kinds.clear()
+	region_layers.clear()
+	for region in planet.biomes.regions:
+		region_kinds.append(region.kind)
+		region_layers.append(region.layer)
+	tile_base.resize(planet.cols+8)
+	tile_step.resize(planet.cols+8)
+	for x in tile_base.size():
+		tile_base[x] = posmod(x*31+x*x,12)
+		tile_step[x] = posmod(13+7*x,12)
 
 func snap() -> void:
 	focus = pilot.position - VIEW_FOCUS
@@ -102,6 +159,8 @@ func snap() -> void:
 	tick(0)
 
 func tick(dt: float) -> void:
+	if region_source != planet:
+		_cache_regions()
 	clock = game.elapsed
 	var target := pilot.position - VIEW_FOCUS
 	focus.x = lerpf(focus.x, target.x, 1 - exp(-10.0 * dt))
@@ -133,10 +192,15 @@ func tick(dt: float) -> void:
 	var cells := planet.cells
 	var stride := planet.cols
 	for y in range(first_y, last_y):
+		var index := y*stride+first_x
 		for x in range(first_x, last_x):
-			if count < 32 and cells[y*stride+x] == Planet.LAMP:
+			var cell_index := index
+			index += 1
+			if count < 32 and cells[cell_index] == Planet.LAMP:
 				lamps[count] = Planet.center(Vector2i(x, y)) - cam
 				count += 1
+		if count >= 32:
+			break
 	visible_caches.clear()
 	for point: Vector2i in planet.caches:
 		var p := Planet.center(point)-cam-Vector2(0,8)
@@ -149,13 +213,17 @@ func tick(dt: float) -> void:
 	var glow_count := 0
 	if planet.generation:
 		for x in range(first_x,last_x):
+			var index := first_y*stride+x
 			for y in range(first_y,last_y):
 				if count >= 32 or glow_count >= 6:
 					break
-				if cells[y*stride+x]==Planet.CRYSTAL and not planet.solid(x,y-1) and y>planet.surface[x]+6:
+				if cells[index]==Planet.CRYSTAL and not planet.solid(x,y-1) and y>planet.surface[x]+6:
 					lamps[count] = Planet.center(Vector2i(x,y))-cam
 					count += 1
 					glow_count += 1
+				index += stride
+			if glow_count >= 6 or count >= 32:
+				break
 	darkness.set_shader_parameter("night", night)
 	darkness.set_shader_parameter("core_light",smoothstep(Planet.CORE_TOP-6,Planet.CORE_TOP+8,pilot.position.y/T))
 	darkness.set_shader_parameter("pilot", pilot.core() - cam)
@@ -229,32 +297,76 @@ func _tile(x: int, y: int, id: int, p: Vector2, tint: Color) -> void:
 		tint *= Planet.BLOCK_COLORS[id-Planet.PACKED_ICE]*1.8
 		tint.a /= 1.8
 		id = Planet.ROCK
-	var k := posmod(x * 31 + y * 13 + x * y * 7 + x * x, 12)
+	var k := posmod(tile_base[x] + y*tile_step[x], 12)
 	draw_texture_rect_region(TILES, Rect2(p, Vector2(16,16)), Rect2(k*T,(id-1)*T,T,T),tint)
 
-func _caves() -> void:
+# A row samples only its cells and the top/left neighbours. Retain world-space
+# commands while those bytes match. Sea and sky use the same drawing path live.
+func _draw_cave_row(item: RID, y: int, left: int, right: int, origin: Vector2) -> void:
 	var cells := planet.cells
 	var solids := Planet.solid_ids
 	var stride := planet.cols
 	var ids := planet.biomes.ids
-	var regions := planet.biomes.regions
-	for x in range(first_x, last_x):
-		for y in range(maxi(first_y, planet.surface[x] + 1), last_y):
-			var index := y*stride+x
-			var id := cells[index]
-			if id != Planet.AIR and id != Planet.LAMP:
-				continue
-			var p := Vector2(x * T, y * T) - cam
-			var shade := Color("767399")
-			if planet.generation:
-				var area := regions[ids[index]]
-				if area.layer >= 2:
-					shade = Biomes.ACCENT[area.kind]*.95
-			_tile(x + 8, y, 6, p, shade)
-			if y>0 and solids[cells[index-stride]]:
-				draw_rect(Rect2(p,Vector2(16,5)), Color(0,0,.04,.34))
-			if x==0 or solids[cells[index-1]]:
-				draw_rect(Rect2(p,Vector2(3,16)), Color(0,0,.04,.25))
+	var texture := TILES.get_rid()
+	for x in range(left,right):
+		var index := y*stride+x
+		var id := cells[index]
+		if (id!=Planet.AIR and id!=Planet.LAMP) or y<=planet.surface[x]:
+			continue
+		var p := Vector2(x*T,y*T)-origin
+		var shade := CAVE_SHADE
+		if planet.generation:
+			var region_id := ids[index]
+			if region_layers[region_id]>=2:
+				shade = Biomes.ACCENT[region_kinds[region_id]]*.95
+		var k := posmod(tile_base[x+8]+y*tile_step[x+8],12)
+		RenderingServer.canvas_item_add_texture_rect_region(item,Rect2(p,Vector2(T,T)),
+				texture,Rect2(k*T,5*T,T,T),shade,false,true)
+		if y>0 and solids[cells[index-stride]]:
+			RenderingServer.canvas_item_add_rect(item,Rect2(p,Vector2(T,5)),CAVE_TOP_SHADOW)
+		if x==0 or solids[cells[index-1]]:
+			RenderingServer.canvas_item_add_rect(item,Rect2(p,Vector2(3,T)),CAVE_SIDE_SHADOW)
+
+func _caves() -> void:
+	if not deep_back.visible:
+		for y in range(first_y,last_y):
+			_draw_cave_row(get_canvas_item(),y,first_x,last_x,cam)
+		return
+	# One fractional row and the two culling margins. A ring bounds memory.
+	var cells := planet.cells
+	var stride := planet.cols
+	var parent := deep_back.get_canvas_item()
+	var offset := Transform2D(0,-cam)
+	const ROWS := ceili(float(VIEW_HEIGHT)/T)+3
+	if cave_rows.is_empty():
+		for i in ROWS:
+			var row := CaveRow.new()
+			RenderingServer.canvas_item_set_parent(row.item,parent)
+			cave_rows.append(row)
+	for y in range(first_y,last_y):
+		var row := cave_rows[y%ROWS]
+		RenderingServer.canvas_item_set_transform(row.item,offset)
+		var moved := row.y!=y or first_x<row.left or last_x>row.right
+		if moved:
+			# Stagger the guard band to avoid rebuilding every row at once.
+			row.y = y
+			row.left = maxi(0,first_x-4-y%8)
+			row.right = mini(stride,last_x+11-y%8)
+		var start := y*stride+row.left
+		var end := y*stride+row.right
+		var current := cells.slice(start-int(row.left>0),end)
+		var above := cells.slice(start-stride,end-stride)
+		if not moved and row.cells==current and row.above==above:
+			continue
+		row.cells = current
+		row.above = above
+		RenderingServer.canvas_item_clear(row.item)
+		_draw_cave_row(row.item,y,row.left,row.right,Vector2.ZERO)
+	for i in range(last_y,first_y+ROWS):
+		var row := cave_rows[i%ROWS]
+		if row.y>=0:
+			RenderingServer.canvas_item_clear(row.item)
+			row.y = -1
 
 func _plants() -> void:
 	if planet.frost:
@@ -305,26 +417,31 @@ func _flora() -> void:
 	var cells := planet.cells
 	var solids := Planet.solid_ids
 	var stride := planet.cols
+	var ids := planet.biomes.ids
 	for x in range(first_x,last_x):
+		var index := first_y*stride+x
 		for y in range(first_y,last_y):
-			var id := cells[y*stride+x]
-			if (id!=Planet.EARTH and id!=Planet.ROCK and id!=Planet.BASALT) or (y>0 and solids[cells[(y-1)*stride+x]]):
+			var cell_index := index
+			index += stride
+			var id := cells[cell_index]
+			if (id!=Planet.EARTH and id!=Planet.ROCK and id!=Planet.BASALT) or (y>0 and solids[cells[cell_index-stride]]):
 				continue
-			var area := planet.biome(x,y)
-			if area.layer==3 or area.kind in [Biomes.SNOW,Biomes.VALE] or planet.trees.has(x) or planet.herbs.has(x):
+			var region_id := ids[cell_index]
+			var area_kind := region_kinds[region_id]
+			if region_layers[region_id]==3 or area_kind==Biomes.SNOW or area_kind==Biomes.VALE or planet.trees.has(x) or planet.herbs.has(x):
 				continue
 			var k := posmod(x*23+y*19+x*y+planet.world_seed,97)
-			if k % (3 if area.layer!=1 else 4) or not planet.clear_above(x,y):
+			if k % (3 if region_layers[region_id]!=1 else 4) or not planet.clear_above(x,y):
 				continue
 			var p := Vector2(x*T+8,y*T)-cam
 			var size := 30 + k%32
-			if area.kind == Biomes.SPINE:
+			if area_kind == Biomes.SPINE:
 				size += 52
-			if area.layer == 2:
+			if region_layers[region_id] == 2:
 				size = mini(size,46)
 			var rect := Rect2(p.x-(size>>1),p.y-size,size,size)
-			_glow(p-Vector2(0,size*.48),size,Biomes.ACCENT[area.kind],.22+.07*sin(clock*2+x))
-			draw_texture_rect_region(FLORA,rect,Rect2(((k>>2)%3)*64,area.kind*64,64,64))
+			_glow(p-Vector2(0,size*.48),size,Biomes.ACCENT[area_kind],.22+.07*sin(clock*2+x))
+			draw_texture_rect_region(FLORA,rect,Rect2(((k>>2)%3)*64,area_kind*64,64,64))
 
 func _walls() -> void:
 	var walls := planet.walls
@@ -479,17 +596,18 @@ func _terrain() -> void:
 	var solids := Planet.solid_ids
 	var stride := planet.cols
 	var ids := planet.biomes.ids
-	var regions := planet.biomes.regions
 	var forge := planet.forge
 	var ocean := planet.ocean
 	for y in range(first_y, last_y):
+		var index := y*stride+first_x
 		for x in range(first_x, last_x):
-			var index := y*stride+x
-			var id := cells[index]
+			var cell_index := index
+			index += 1
+			var id := cells[cell_index]
 			if id == Planet.AIR:
 				continue
 			var p := Vector2(x*T,y*T) - cam
-			if Planet.LIQUIDS.has(id):
+			if (id>=Planet.MAGMA and id<=Planet.WATER_LIQUID) or id==Planet.LIQUID_HYDROGEN or id==Planet.PETROLEUM:
 				_liquid(x,y,p)
 				continue
 			if id>=Planet.IRON and id<=Planet.RIME:
@@ -504,12 +622,12 @@ func _terrain() -> void:
 			if id == Planet.PAD:
 				draw_texture_rect_region(ITEMS,Rect2(p.x-2,p.y-10,20,29),Rect2(168,0,24,24))
 				continue
-			var depth := clampf((y - planet.surface[x]) * .042, 0, .46)
-			var tint := Color.WHITE.lerp(Color("666299"),depth)
-			if id in [Planet.COPPER,Planet.CRYSTAL] or id >= Planet.ALLOY:
+			var depth := clampi(y-planet.surface[x],0,11)
+			var tint := terrain_tints[depth]
+			if id == Planet.COPPER or id == Planet.CRYSTAL or id >= Planet.ALLOY:
 				tint = Color.WHITE
-			var kind := regions[ids[index]].kind
-			var local := planet.generation and kind not in [Biomes.SNOW,Biomes.VALE]
+			var kind := region_kinds[ids[cell_index]]
+			var local := planet.generation and kind!=Biomes.SNOW and kind!=Biomes.VALE
 			var natural := id==Planet.EARTH or id==Planet.ROCK or id==Planet.BASALT
 			if forge and natural:
 				var rail: Color = Biomes.ACCENT[kind]
@@ -529,8 +647,9 @@ func _terrain() -> void:
 				_tile(x,y,id,p,tint)
 			if id == Planet.CRYSTAL:
 				_glow(p + Vector2(8,8), 22, CYAN, .26 + sin(clock * 3 + x) * .09)
-			if y==0 or cells[index-stride] in [Planet.AIR,Planet.LAMP]:
-				if planet.frontier and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+			var above := Planet.AIR if y==0 else cells[cell_index-stride]
+			if above==Planet.AIR or above==Planet.LAMP:
+				if planet.frontier and (id == Planet.EARTH or id == Planet.ROCK or id == Planet.BASALT):
 					var rim: Color = Biomes.ACCENT[kind]
 					draw_rect(Rect2(p,Vector2(16,3)),rim)
 					if planet.forge:
@@ -539,7 +658,7 @@ func _terrain() -> void:
 						draw_rect(Rect2(p+Vector2(2,3),Vector2(2,2+x%5)),rim)
 				elif planet.ocean and id==Planet.EARTH:
 					draw_rect(Rect2(p,Vector2(16,2)),Color("ffdc9d"))
-				elif local and id in [Planet.EARTH,Planet.ROCK,Planet.BASALT]:
+				elif local and (id == Planet.EARTH or id == Planet.ROCK or id == Planet.BASALT):
 					draw_texture_rect_region(LIPS,Rect2(p,Vector2(16,16)),Rect2((x*7%8)*16,(kind if kind<16 else 11 if planet.frost else 6)*16,16,16))
 				elif id == Planet.PACKED_ICE:
 					draw_texture_rect_region(RIME,Rect2(p,Vector2(16,16)),Rect2((x*7%12)*16,0,16,16))
@@ -547,9 +666,9 @@ func _terrain() -> void:
 					draw_texture_rect_region(GRASS,Rect2(p.x,p.y-8,16,24),Rect2((x*7%16)*16,0,16,24))
 				else:
 					draw_rect(Rect2(p.x,p.y,16,1), Color("bbaaac",.47))
-			if x>0 and not solids[cells[index-1]]:
+			if x>0 and not solids[cells[cell_index-1]]:
 				draw_rect(Rect2(p.x,p.y,2,16),Color(.14,.1,.21,.55))
-			if y+1<planet.rows and not solids[cells[index+stride]]:
+			if y+1<planet.rows and not solids[cells[cell_index+stride]]:
 				draw_rect(Rect2(p.x,p.y+14,16,2),Color(.04,.03,.12,.62))
 
 const WARDEN = preload("res://art/warden.png")
@@ -783,12 +902,11 @@ func _weather() -> void:
 func _draw() -> void:
 	if not planet:
 		return
+	deep_back.visible = not planet.ocean and horizon<=-92
 	if planet.ocean:
 		_sea()
 	elif horizon > -92:
 		_sky()
-	else:
-		draw_rect(Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color("0b0c21"))
 	var cover: float = smoothstep(-90,30,horizon)*game.storm()
 	if cover>0:
 		draw_rect(Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color("a7edf6" if planet.frost else "203663",cover*(.09 if planet.frost else .26)))

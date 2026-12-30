@@ -46,7 +46,7 @@ func snap(label: String) -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var im := root.get_texture().get_image()
-		expect(im.get_size()==Vector2i(800,600) and im.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
+		expect(im.get_size()==Vector2i(1280,720) and im.save_png(out.path_join(label+"-"+locale+".png"))==OK,label)
 	TranslationServer.set_locale("zh_CN")
 
 func check_planet(p: Planet) -> void:

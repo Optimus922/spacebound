@@ -50,7 +50,7 @@ func capture(label: String) -> void:
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
 		var path := out.path_join(label+"-"+TranslationServer.get_locale()+".png")
-		check(image.get_size()==Vector2i(800,600) and image.save_png(path)==OK,label)
+		check(image.get_size()==Vector2i(1280,720) and image.save_png(path)==OK,label)
 		key(KEY_L)
 
 func go(i: int) -> void:

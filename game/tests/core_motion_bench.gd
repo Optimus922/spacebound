@@ -134,6 +134,7 @@ func run() -> void:
 	var samples := {}
 	var count := 0
 	var frames := v.frames
+	var benchmark_start := Time.get_ticks_usec()
 	# Repeat a fixed sweep across the sanctuary at 120 px/s. Drive position
 	# directly so collisions, recoil and AI cannot change the timed route.
 	for i in range(-60,600):
@@ -157,7 +158,9 @@ func run() -> void:
 			if not samples.has(key):
 				samples[key] = []
 			samples[key].append(results[key])
+	var benchmark_elapsed := Time.get_ticks_usec()-benchmark_start
 	print("draws=",v.frames-frames," liquid tiles=",count," seed=",w.world_seed)
+	print("elapsed_ms=%.3f total_frames=%d" % [benchmark_elapsed*.001,v.frames-frames])
 	var ok: bool = v.frames-frames==600 and count>0 and samples.get("simulation",[]).size()==200
 	ok = refill_probe(w,samples) and ok
 	for key in samples:

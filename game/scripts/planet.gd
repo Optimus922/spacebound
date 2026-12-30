@@ -163,9 +163,18 @@ func liquid_height(x: int, y: int) -> int:
 	return ceili(liquid_amount[y*cols+x]*float(T)/255)
 
 func falling(x: int, y: int) -> bool:
-	if at(x,y+1)==AIR or (liquid_at(x,y+1)!=AIR and liquid_amount[(y+1)*cols+x]<255):
+	# The renderer asks once per visible liquid cell. Read the two IDs
+	# once, retaining at() for out-of-bounds queries at world edges.
+	var index := y*cols+x
+	var inside_pair := x>=0 and x<cols and y>=0 and y+1<rows
+	var below := cells[index+cols] if inside_pair else at(x,y+1)
+	if below==AIR:
 		return true
-	return _outlet(x,y,at(x,y))!=0
+	if LIQUIDS.has(below):
+		var amount := liquid_amount[index+cols]
+		if amount>0 and amount<255:
+			return true
+	return _outlet(x,y,cells[index] if inside_pair else at(x,y))!=0
 
 # A floor alone cannot hold liquid. Follow the actual terrain to a bank
 # or a lower outlet. Protected air (e.g. the lander) is never a bank.

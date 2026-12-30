@@ -4,10 +4,17 @@ const Game = preload("res://scripts/game.gd")
 const Planet = preload("res://scripts/planet.gd")
 const Deck = preload("res://scripts/deck.gd")
 const Prologue = preload("res://scripts/prologue.gd")
-const SIZE := Vector2(800,600)
+const SIZE := Vector2(1280,720)
 var game: Game
 var checks := 0
 var failures := 0
+
+class CaveProbe extends Game.View:
+	var rebuilt: Array[int] = []
+
+	func _draw_cave_row(item: RID, y: int, left: int, right: int, origin: Vector2) -> void:
+		rebuilt.append(y)
+		super(item,y,left,right,origin)
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -26,6 +33,32 @@ func click(at: Vector2) -> void:
 	game._input(event)
 	event.pressed = false
 	game._input(event)
+
+func check_cave_cache() -> void:
+	var view: CaveProbe = game.view
+	var world := game.planet
+	var x := Planet.HOME
+	var y := Planet.POOL-4
+	game.pilot.position = Planet.center(Planet.HEART)
+	world.write(x,y,Planet.AIR)
+	view.snap()
+	await physics_frame
+	check(view.deep_back.visible and view.rebuilt.has(y),"Cave backing at core")
+	view.rebuilt.clear()
+	game.pilot.position.x += 2
+	view.snap()
+	await physics_frame
+	check(view.rebuilt.is_empty(),"Pixel movement reuses underground rows")
+	for id in [Planet.ROCK,Planet.LAMP,Planet.MAGMA,Planet.AIR]:
+		world.write(x,y,id)
+		view.rebuilt.clear()
+		view.snap()
+		await physics_frame
+		check(view.rebuilt==[y,y+1],"Cell and shadow below refreshed for tile %d"%id)
+	game.pilot.position = Planet.ORIGIN
+	view.snap()
+	await physics_frame
+	check(not view.deep_back.visible,"Cached backing hidden above ground")
 
 func check_core_rows() -> void:
 	# Exercise the packed cell scans after camera and collision-window moves.
@@ -54,13 +87,15 @@ func check_core_rows() -> void:
 
 func run() -> void:
 	var settings := "display/window/size/viewport_"
-	check(Vector2(ProjectSettings.get_setting(settings+"width"),ProjectSettings.get_setting(settings+"height"))==SIZE,"Project viewport is 800x600")
-	check(Game._window_size(Vector2i(800,600))==Vector2i(800,600),"1:1 fit")
-	check(Game._window_size(Vector2i(1800,1200))==Vector2i(1600,1200),"2:1 fit")
-	for room in [Vector2i(600,400),Vector2i(800,600),Vector2i(1366,704),Vector2i(1920,1080),Vector2i(1512,930),Vector2i(3840,2080)]:
+	check(Vector2(ProjectSettings.get_setting(settings+"width"),ProjectSettings.get_setting(settings+"height"))==SIZE,"Project viewport is 1280x720")
+	check(Game._window_size(Vector2i(1280,720))==Vector2i(1280,720),"1280x720 fit")
+	check(Game._window_size(Vector2i(1800,1200))==Vector2i(1280,720),"Integral scale fit")
+	for room in [Vector2i(600,400),Vector2i(1280,720),Vector2i(1366,704),Vector2i(1920,1080),Vector2i(1512,930),Vector2i(3840,2080)]:
 		var size := Game._window_size(room)
-		check(size.x<=room.x and size.y<=room.y and size.x*3==size.y*4 and size.y>0,"Window fits "+str(room))
+		check(size.x<=room.x and size.y<=room.y and size.x*9==size.y*16 and size.y>0,"Window fits "+str(room))
 	game = Game.new()
+	game.view.free()
+	game.view = CaveProbe.new()
 	game.isolated = true
 	root.add_child(game)
 	await physics_frame
@@ -68,20 +103,20 @@ func run() -> void:
 	game.set_physics_process(false)
 	var hud := game.hud
 	var view := game.view
-	check((hud.position+hud.SCENE*Vector2.ZERO)==Vector2(0,75),"Scene transform starts below the screen edge")
-	check((hud.position+hud.SCENE*Vector2(640,300))==Vector2(800,450),"Scene transform fills 800x450")
+	check((hud.position+hud.SCENE*Vector2.ZERO)==Vector2.ZERO,"Scene transform starts below the screen edge")
+	check((hud.position+hud.SCENE*Vector2(640,360))==Vector2(1280,720),"Scene transform fills 1280x720")
 	var covered := false
 	for child in view.get_children():
 		if child is ColorRect and child.material==view.darkness:
 			covered = child.size==SIZE
-	check(hud.position==Vector2(80,120) and hud.SCREEN_SIZE==SIZE and covered,"Centered menu and full darkness pass")
+	check(hud.position==Vector2(320,180) and hud.SCREEN_SIZE==SIZE and covered,"Centered menu and full darkness pass")
 	var far := Vector2(Planet.W,Planet.H)*Planet.T
 	for point in [Vector2(8,12),Planet.ORIGIN,far-Vector2(8,8)]:
 		game.pilot.position = point
 		view.snap()
-		check(view.cam==(point-Vector2(400,360)).clamp(Vector2.ZERO,far-SIZE),"Camera at "+str(point))
-		check(view.first_x>=0 and view.first_y>=0 and view.last_x<=Planet.W and view.last_y<=Planet.H and view.last_x*Planet.T>=view.cam.x+800 and view.last_y*Planet.T>=view.cam.y+600,"Visible tiles cover the view")
-		for pixel in [Vector2(0,0),Vector2(799,599),Vector2(443,366)]:
+		check(view.cam==(point-Vector2(640,360)).clamp(Vector2.ZERO,far-SIZE),"Camera at "+str(point))
+		check(view.first_x>=0 and view.first_y>=0 and view.last_x<=Planet.W and view.last_y<=Planet.H and view.last_x*Planet.T>=view.cam.x+1280 and view.last_y*Planet.T>=view.cam.y+720,"Visible tiles cover the view")
+		for pixel in [Vector2(0,0),Vector2(1279,719),Vector2(443,366)]:
 			var mouse := InputEventMouseMotion.new()
 			mouse.position = pixel
 			game._input(mouse)
@@ -90,14 +125,14 @@ func run() -> void:
 	game.pilot.position = Planet.ORIGIN
 	view.snap()
 	for slot in 10:
-		click(Vector2(247+34*slot,572))
+		click(Vector2(487+34*slot,692))
 		check(game.slot==slot and not game.click_left,"Hotbar slot %d"%slot)
-	click(Vector2(691,573))
+	click(Vector2(931,693))
 	check(game.menu=="map","Map button at lower right")
 	check(hud.chart_tile(hud.chart_point(Planet.cell(Planet.ORIGIN)))==Planet.cell(Planet.ORIGIN),"Map coordinates round-trip")
-	click(Vector2(646,166))
+	click(Vector2(886,226))
 	check(game.menu=="","Close centered map")
-	click(Vector2(653,573))
+	click(Vector2(893,693))
 	check(game.menu=="bag","Bag button at lower right")
 	var items := Game.Inventory.LIQUID_BLOCKS.keys()
 	for i in items.size():
@@ -107,16 +142,16 @@ func run() -> void:
 		game.bag.counts[item] = 1
 		click(hud.position+hud._liquid_cargo(i).get_center())
 		check(game.menu=="" and game.slot==item and not game.click_left,"Select liquid %d"%item)
-		click(Vector2(653,573))
-	click(Vector2(646,166))
+		click(Vector2(893,693))
+	click(Vector2(886,226))
 	game.panels = 0
-	click(Vector2(684,17))
+	click(Vector2(1164,17))
 	check(game.panels==1 and not game.click_left,"Radar toggle at upper right")
-	click(Vector2(726,88))
+	click(Vector2(1206,88))
 	check(game.panels==3,"Toggle follows radar")
 	game.guide.enabled = true
 	game.guide.stage = "copper"
-	click(Vector2(513,21))
+	click(Vector2(753,21))
 	check(not game.guide.enabled and not game.click_left,"Guide dismiss at upper center")
 	for locale in ["zh_CN","en"]:
 		TranslationServer.set_locale(locale)
@@ -163,6 +198,7 @@ func run() -> void:
 				check(hud.FONT.get_string_size(action,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=200,locale+" district action "+place_key)
 			for voice_key in Deck.VOICES[planet_id]:
 				check(hud.FONT.get_string_size(game.tr(voice_key),HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=760,locale+" district dialogue "+voice_key)
+	await check_cave_cache()
 	await check_core_rows()
 	print("CANVAS: %d/%d checks passed"%[checks-failures,checks])
 	game.finish(int(failures>0))

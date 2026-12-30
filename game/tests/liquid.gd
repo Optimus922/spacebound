@@ -463,6 +463,28 @@ func test_save(game: Game, worlds: Array[Planet]) -> void:
 		if FileAccess.file_exists(store.file+suffix):
 			DirAccess.remove_absolute(store.file+suffix)
 
+func test_falling(world: Planet) -> void:
+	# Compare the packed pair read to the bounds-checked rule, including
+	# partially filled neighbours, infinite sources and the bottom edge.
+	var x := Planet.HOME+11
+	for y in [100,Planet.POOL,world.rows-1]:
+		for id in Planet.LIQUIDS:
+			world.write(x,y,id)
+			for below in [Planet.AIR,Planet.ROCK,Planet.LAMP,Planet.WATER_LIQUID,id]:
+				for amount in [0,1,254,255]:
+					if y+1<world.rows:
+						world.write(x,y+1,below)
+						if Planet.LIQUIDS.has(below):
+							world.liquid_amount[(y+1)*world.cols+x] = amount
+					var expected := world.at(x,y+1)==Planet.AIR or (
+						world.liquid_at(x,y+1)!=Planet.AIR and world.liquid_amount[(y+1)*world.cols+x]<255
+					) or world._outlet(x,y,world.at(x,y))!=0
+					check(world.falling(x,y)==expected,"Falling id=%d row=%d below=%d amount=%d"%[id,y,below,amount])
+					if y+1==world.rows or not Planet.LIQUIDS.has(below):
+						break
+				if y+1==world.rows:
+					break
+
 func run() -> void:
 	var samples := {}
 	var worlds: Array[Planet] = []
@@ -503,5 +525,6 @@ func run() -> void:
 	test_infinite_sources(worlds)
 	test_collection_footprints(game,worlds[Planet.FOREST])
 	test_save(game,worlds)
+	test_falling(worlds[Planet.FOREST])
 	print("LIQUID: %d/%d checks passed"%[checks-failures,checks])
 	game.finish(int(failures>0))

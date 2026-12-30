@@ -34,9 +34,9 @@ Press `X` to cycle through unlocked pickaxe sizes. With the collector installed,
 
 Liquid hydrogen lifts you and drains energy. Hold S to dive. Petroleum slows swimming. Press B and select a liquid, then use either mouse button to pour it into an empty foreground cell next to a block or liquid.
 
-画布为 800 × 600，流动的水滴最小为一个逻辑像素。雨水会在有底、两侧有堤岸的低洼处积聚。普通池塘和地下积水可以采完。澜汐星海洋和五颗星球的星核液池会从原来的水域持续补液，用方块堵住的格子会停止补液，挖开后恢复。
+主线逻辑画布为 1280 × 720，流动的水滴最小为一个逻辑像素。雨水会在有底、两侧有堤岸的低洼处积聚。普通池塘和地下积水可以采完。澜汐星海洋和五颗星球的星核液池会从原来的水域持续补液，用方块堵住的格子会停止补液，挖开后恢复。
 
-Moving drops can be as small as one logical pixel on the 800 × 600 canvas. Rain collects in low ground with a floor and banks on both sides. Ordinary ponds and underground pools can run dry. Thalune’s ocean and all five core pools refill continuously within their original boundaries. A solid block stops the supply at that cell until you mine it again.
+Moving drops can be as small as one logical pixel on the 1280 × 720 canvas. Rain collects in low ground with a floor and banks on both sides. Ordinary ponds and underground pools can run dry. Thalune’s ocean and all five core pools refill continuously within their original boundaries. A solid block stops the supply at that cell until you mine it again.
 
 头部没入液体后约 50 秒耗尽氧气，潜潮全套延长至约 100 秒。氧气耗尽后会持续受伤。按 `W` 或空格上浮补氧，三站循环供氧只在澜汐星生效。
 
@@ -179,7 +179,7 @@ For a fresh, temporary playthrough open `Tidewake-Prologue.app`. `Tidewake.app` 
 - `build/Tidewake/Voyage.cmd`：试航模式，已修复信标、装备背包并在艇旁出生，不读取或覆盖正式存档和音量。构建目录和压缩包由打包脚本在本地生成。
 - `试玩说明.txt`：按键、任务、备份路径与操作提示。
 - `preview/`：Godot 截图与演示。`Glass-Orbit.mp4` 使用游戏实际混音和脚本输入，预置共振芯和天气时间；`Tidewake-Gameplay.mp4` 是第一阶段的无声录像。图集部分场景预置时间、物资和位置。
-- `game/project.godot` 使用 Godot 4.6.3 和 Compatibility 渲染器，逻辑分辨率为 800 × 600，窗口按 4∶3 等比缩放。
+- `game/project.godot` 使用 Godot 4.6.3 和 Compatibility 渲染器，逻辑分辨率为 1280 × 720（16:9），窗口按 16:9 等比缩放。
 - `tools/`：像素画和声音的生成脚本。PNG、OGG 和 WAV 已随工程提供，运行游戏不依赖 Python。
 - `notices/`：引擎与字体许可、音频来源，发布时一起保留。
 - `PROJECT_CHATLOG.md`：项目需求、阶段成果和后续开发上下文，便于在其他机器继续工作。
@@ -218,6 +218,28 @@ godot --headless --path game --fixed-fps 60 --script res://tests/core_motion_ben
 `canvas.gd` 检查视口、相机边界、星核方块碰撞、鼠标命中和双语提示。`autosave.gd` 使用独立测试档检查后台写入、切星、手动保存和损坏恢复。`liquid_bench.gd -- --five` 在五颗星球都已生成的场景下测量星核采集、流体模拟和存档耗时，并读档核对数量。默认测 30 次单格采集，在 `--five` 后追加 `--held2` 或 `--held3` 可检查 2×2 或 3×3 长按采集时的自然补液和每轮入包量。
 
 `core_motion_bench.gd` 使用独立新世界，让角色在霁潮星星核平台高度以每秒 120 像素往返。预热 60 帧后记录 600 帧，期间不采集、不写盘。另测连续两次模拟在液池静置和挖空 3×3 后的耗时，核对自然补满。绘制耗时包含地形，地形包含液体，各项不可直接相加。无窗口结果包含计时代码的开销，不能代表实际 GPU 帧率。
+
+### 1280 × 720 画布与 headless 移动基准
+
+主线逻辑画布为 1280 × 720（16:9），窗口按 16:9 等比缩放。800 × 600 对照在 `.cache/bench-current-800` 临时副本运行，与主线使用相同脚本、资源、星球种子和引擎，只把逻辑画布及视图焦点恢复为 800 × 600。两种画布的像素面积分别为 480,000 和 921,600，后者是前者的 1.92 倍。
+
+2026-12-30 在 Windows 10 22H2、Intel Core i5-7400 @ 3.00 GHz、Godot 4.6.3 stable console 下，以 `--headless --fixed-fps 60` 执行 `core_motion_bench.gd`。星核附近固定往返，seed 73109，每次预热 60 帧并采样 600 帧，共重复两次。表内总耗时含预热。均值、P95 是两次各自样本统计值的算术平均。整帧含脚本计时和 physics-frame 等待。绘制准备是 `_draw()` 的 CPU 侧工作，地形含液体绘制，各列计时有嵌套，不可相加。液体模拟每轮 200 次。
+
+| 画布 | 帧 / 总耗时 | 整帧均值 / P95 | 绘制准备均值 / P95 | 地形均值 / P95 | 液体绘制均值 / P95 | 洞穴均值 / P95 | 液体模拟均值 / P95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 800 × 600 | 两次各 600 / 6.10、6.09 s | 9.210 / 11.484 ms | 4.375 / 4.856 ms | 3.122 / 3.471 ms | 1.633 / 1.914 ms | 0.096 / 0.260 ms | 0.835 / 0.938 ms |
+| 1280 × 720 | 两次各 600 / 8.25、8.17 s | 12.420 / 14.895 ms | 7.188 / 7.983 ms | 5.397 / 5.907 ms | 2.384 / 2.720 ms | 0.123 / 0.397 ms | 0.846 / 0.964 ms |
+| 640 × 360 内部、1280 × 720 输出 | 两次各 600 / 4.92、4.76 s | 7.327 / 9.783 ms | 2.572 / 3.010 ms | 1.576 / 1.902 ms | 0.772 / 0.964 ms | 0.067 / 0.166 ms | 0.856 / 0.934 ms |
+
+1280 × 720 的整帧 P95 两次为 14.987 和 14.803 ms，分别比 16.67 ms 参考帧预算低 1.683 和 1.867 ms，均值为 12.420 ms。headless 计时存在 CPU 和脚本波动，且不含 GPU、窗口合成、呈现等待或垂直同步时间。这只能说明当前固定场景的 CPU 侧有可见余量，不能保证实机稳定 60 FPS。与 800 × 600 比，1280 × 720 逻辑像素面积增加 1.92 倍，基准整帧均值约增 3.21 ms，P95 约增 3.41 ms。绘制主要热点仍是地形约 5.40 ms 和其中的液体约 2.38 ms，洞穴行复用后平均约 0.12 ms。液体模拟平均约 0.85 ms，未降低频率、液量、星核闪烁或波纹。
+
+剖析脚本在未缓存版记录到约 3901 个可见格 / 帧，83 × 47 扫描范围、约 2232 个洞穴贴图项、531 个液体格项和约 5259 次 Canvas 绘制 API 提交；下落检查约 531 次。无窗口的 RenderingServer draw-call 指标始终为 0，不能据此推算 GPU 批次。已采用有界地下洞穴行 CanvasItem 缓存，按相机窗口和当前行及阴影邻格的实际字节内容刷新，液体和其他动态绘制继续每帧执行。另优化液体下落检查为一次读取底格并复用 ID，同时保留边界和 `_outlet()` 判定。额外画布测试验证移动复用，以及挖掘、放置固体、灯和液体时同步刷新当前行与下方阴影；液体回归对照旧判定覆盖边缘、部分填充和无限源，结果一致。
+
+640 × 360 内部画布样本扫描约 1118 格 / 帧，约为 1280 × 720 的 29%，世界可见宽高均近乎减半，视野面积约四分之一。临时副本保留 1280 × 720 输出，并把 HUD 逻辑尺寸调为 640 × 360；nearest 放大会令同一像素和文字更大、细节更粗。headless 可检查内部尺寸和逻辑命中，不能检查实际窗口图像、鼠标 DPI 映射、字体清晰度或玩家对视野缩小的接受度。因此保留 1280 × 720 主方案，不把低分辨率试验并入项目。
+
+这些是本机 Windows CPU / headless 测量。GPU 绘制负担、真实显示器帧时、nearest 缩放的实际视觉和 macOS 实机性能仍需主人在 Mac 上检查。
+
+本轮 Godot 4.6.3 headless 20 组回归全部通过，共 19,865 项。通过的项目包括 `canvas` 379、`liquid` 1216、`smoke` 43、`voyage` 36、`trial` 45、`arsenal` 70、`frontier` 122、`biomes` 17232、`depths` 46、`routes` 302、`field_input` 4、`rain` 40、`liquid_module` 15、`ocean` 29、`autosave` 23、`cabin` 169、`cabin_campaign` 16、`prologue` 28、`mining` 31 和 `gear` 19。五星采集基准的 1×1、2×2、3×3 操作分别写入并读回 30、120、270 单位，均各执行一次存档。headless 不测 GPU 呈现、真实显示器帧率或 Mac 实机表现。
 
 先看导入日志是否有 `SCRIPT ERROR` 或资源缺失，再看各组测试是否全过。`rain.gd` 检查积水条件、液滴、浸没、氧气和翻译宽度；去掉 `--headless` 并追加 `-- --out=<已有目录>` 可保存中英文低氧画面。`frontier.gd` 检查新星球任务、实际射击击杀、逐星开箱、五世界读档及跨星武器。`routes.gd` 验证航图与目标定位，去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出八张双语检查图。改动枪械或旧存档后再跑 `arsenal.gd`，改动首领或掉落后再跑 `trial.gd`。
 
@@ -259,7 +281,7 @@ $godot = 'C:\Tools\Godot\Godot_v4.6.3-stable_win64_console.exe' # 换成当前�
 
 `--prologue` 临时体验剧情和引导；`--isolated` 直接从地面开始，`--voyage` 直接试航。三者都不写入正常存档。`smoke.gd` 验证基础玩法、存读档和损坏恢复。`voyage.gd` 验证双星往返、地貌和任务持久化、旧档迁移、天气和音频切换、音叉及奖励。提供 `--out` 时还会录制七张截图，需启用渲染。`reel.gd` 以键鼠事件走完采集、制作、修复、下矿、解码首个信号舱及召回。
 
-`tests/prologue.gd` 使用独立测试档检查序章、跳过、重看、旧档兼容和任务进度。去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出两种语言的 800 × 600 检查图。`tests/reel.gd` 用 `--fixed-fps 30 --write-movie <路径>.avi` 并在脚本参数后追加 `-- --prologue` 可录制从轨道到修复信标的连续演示。序章图层由 `tools/prologue.py` 生成，动态镜头、表情与照片见 `game/scripts/prologue.gd`。翻译源在 `game/i18n/tide.csv`，修改后使用 Godot 重新导入。
+`tests/prologue.gd` 使用独立测试档检查序章、跳过、重看、旧档兼容和任务进度。去掉 `--headless` 并追加 `-- --out=<已有目录>` 可输出两种语言的 1280 × 720 检查图。`tests/reel.gd` 用 `--fixed-fps 30 --write-movie <路径>.avi` 并在脚本参数后追加 `-- --prologue` 可录制从轨道到修复信标的连续演示。序章图层由 `tools/prologue.py` 生成，动态镜头、表情与照片见 `game/scripts/prologue.gd`。翻译源在 `game/i18n/tide.csv`，修改后使用 Godot 重新导入。
 
 `tests/depths.gd` 验证矿镐用时、矿物掉落、地下敌人、地图缩放、星核交互、危险环境及旧版存档迁移。带渲染并追加 `-- --out=<已有目录>` 可采集双语画面。深层矿物、工具与星核像素图源文件为 `tools/depths.py`。
 

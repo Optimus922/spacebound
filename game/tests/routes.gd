@@ -34,7 +34,7 @@ func capture(label: String) -> void:
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
 		var path := out.path_join(label+"-"+TranslationServer.get_locale()+".png")
-		check(image.get_size()==Vector2i(800,600) and image.save_png(path)==OK,path)
+		check(image.get_size()==Vector2i(1280,720) and image.save_png(path)==OK,path)
 		key(KEY_L)
 
 func locate(tile: Vector2i) -> void:

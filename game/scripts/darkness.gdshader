@@ -1,4 +1,4 @@
-shader_type canvas_item;
+﻿shader_type canvas_item;
 render_mode unshaded;
 
 uniform float night;
@@ -10,7 +10,7 @@ uniform int lamp_count;
 uniform int glow_count;
 
 void fragment() {
-	vec2 p = floor(UV * vec2(800.0, 600.0));
+	vec2 p = floor(UV * vec2(1280.0, 720.0));
 	float depth = smoothstep(horizon + 2.0, horizon + 143.0, p.y);
 	float shadow = mix(night * 0.33, 0.70 - 0.40 * core_light, depth);
 	float hole = 1.0 - smoothstep(79.0, 205.0, length(p - pilot));
