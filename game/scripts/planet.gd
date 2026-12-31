@@ -174,6 +174,11 @@ func falling(x: int, y: int) -> bool:
 		var amount := liquid_amount[index+cols]
 		if amount>0 and amount<255:
 			return true
+		# A matching core source cannot drain sideways (_outlet). Only
+		# fast-path the interior after testing the actual tile below.
+		if inside_pair and y>=POOL and x>0 and x<cols-1 and not _core_sources.is_empty() \
+				and below==cells[index] and below==_core_sources[(y-POOL)*cols+x]:
+			return false
 	return _outlet(x,y,cells[index] if inside_pair else at(x,y))!=0
 
 # A floor alone cannot hold liquid. Follow the actual terrain to a bank

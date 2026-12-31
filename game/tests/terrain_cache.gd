@@ -91,12 +91,15 @@ func check_radar(center: Vector2i) -> void:
 	var hud := g.hud
 	var w := g.planet
 	var bounds := Game.Hud._marker_bounds(center)
+	var bodies := Game.Hud._foe_bounds(center)
 	var valid := true
 	for dx in [-30,-29,0,29,30]:
 		for dy in [-16,-15,0,15,16]:
 			for fraction: float in [0.0,15.75]:
 				var p := Vector2(center+Vector2i(dx,dy))*Planet.T+Vector2.ONE*fraction
 				valid = valid and bounds.has_point(p)==(absi(dx)<=29 and absi(dy)<=15)
+				if bounds.has_point(p):
+					valid = valid and bodies.has_point(p+Vector2(0,11))
 	check(valid,"Radar marker limits at "+str(center))
 	var reference := Image.create(61,33,false,Image.FORMAT_RGB8)
 	for y in 33:
@@ -112,6 +115,40 @@ func check_radar(center: Vector2i) -> void:
 			reference.set_pixel(x,y,color)
 	hud._update_radar(center)
 	check(reference.get_data()==hud.radar_image.get_data(),"Radar RGB at "+str(center))
+
+func check_foe_bounds() -> void:
+	var valid := true
+	for center in [Vector2.ZERO,Planet.ORIGIN,Vector2(Planet.W,Planet.H)*Planet.T]:
+		var bounds := Game.Foe.step_bounds(center)
+		for dir in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN,Vector2(.6,.8)]:
+			for distance in [0,509.99,510,510.01,512,1000]:
+				var body: Vector2 = center+dir*distance+Vector2(0,11)
+				if center.distance_to(body-Vector2(0,11))<=510:
+					valid = valid and bounds.has_point(body)
+				elif distance>=1000:
+					valid = valid and not bounds.has_point(body)
+	check(valid,"Keep exact-radius foes and reject distant bodies")
+
+func check_radar_motion() -> void:
+	var hud := g.hud
+	var center := Planet.cell(Planet.ORIGIN)
+	var bounded := true
+	for i in range(-38,39):
+		check_radar(center+Vector2i(i,absi(i)))
+		bounded = bounded and hud.radar_rows.size()==33 and hud.radar_strip.get_size()==Vector2i(93,33)
+		for ids in hud.radar_rows:
+			bounded = bounded and ids.size()<=93
+	check(bounded,"Bound radar memory while crossing both ring and horizontal edges")
+	check_radar(center)
+	var index := center.y*g.planet.cols+center.x+40
+	var old := g.planet.cells[index]
+	g.planet.cells[index] = Planet.WATER_LIQUID if old==Planet.AIR else Planet.AIR
+	check_radar(center+Vector2i(12,0))
+	g.planet.cells[index] = old
+	check_radar(center+Vector2i(12,0))
+	hud.bind(g)
+	check(hud.radar_rows.is_empty() and not hud.radar_texture,"Rebinding clears radar snapshots")
+	check_radar(center)
 
 func frame(at: Vector2) -> void:
 	g.pilot.position = at
@@ -208,6 +245,8 @@ func run() -> void:
 	g.set_physics_process(false)
 	var w := g.planet
 	check_atlas()
+	check_foe_bounds()
+	check_radar_motion()
 	for point in [Vector2i.ZERO,Vector2i(w.cols-1,0),Vector2i(0,w.rows-1),Vector2i(w.cols-1,w.rows-1),
 			Planet.HEART,Planet.cell(Planet.ORIGIN)]:
 		check_radar(point)

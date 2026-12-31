@@ -72,13 +72,22 @@ func start(i: int, spawn: Vector3i, level: int) -> void:
 	collider.position.y = -11
 	add_child(collider)
 
+const CORE_OFFSET := Vector2(0,11)
+const STEP_RADIUS := 510
+
 func core() -> Vector2:
-	return position - Vector2(0, 11)
+	return position-CORE_OFFSET
+
+# The broad phase uses body positions. Pad the exclusive edge and leave
+# the exact core distance check in step(), including the radius itself.
+static func step_bounds(center: Vector2) -> Rect2:
+	var extent := Vector2.ONE*(STEP_RADIUS+1)
+	return Rect2(center+CORE_OFFSET-extent,extent*2)
 
 func step(dt: float, pilot: Pilot, sound, world: Planet) -> bool:
 	var offset := pilot.core() - core()
 	var dist := offset.length()
-	if dist > 510:
+	if dist > STEP_RADIUS:
 		return false
 	elapsed += dt
 	cooldown -= dt

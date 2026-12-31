@@ -96,6 +96,7 @@ func bind(game) -> void:
 	pilot = g.pilot
 	bag = g.bag
 	radar_texture = null
+	radar_rows.clear()
 
 func reset_focus() -> void:
 	choice = 0
@@ -138,9 +139,14 @@ func flat(box: Rect2, c: Color, cut := 2) -> void:
 	draw_rect(Rect2(box.end.x-cut,box.position.y+cut,cut,box.size.y-cut*2),c)
 	if cut > 1:
 		for i in range(1,cut):
-			for dx in [box.position.x+i,box.end.x-1-i]:
-				draw_rect(Rect2(dx,box.position.y+cut-i,1,i),c)
-				draw_rect(Rect2(dx,box.end.y-cut,1,i),c)
+			var left := box.position.x+i
+			var right := box.end.x-1-i
+			var top := box.position.y+cut-i
+			var bottom := box.end.y-cut
+			draw_rect(Rect2(left,top,1,i),c)
+			draw_rect(Rect2(left,bottom,1,i),c)
+			draw_rect(Rect2(right,top,1,i),c)
+			draw_rect(Rect2(right,bottom,1,i),c)
 
 func frame(box: Rect2, edge := EDGE, bg := BODY) -> void:
 	flat(Rect2(box.position+Vector2(0,1),box.size),INK,3)
@@ -267,6 +273,13 @@ func _panel_at(p: Vector2) -> int:
 static func _marker_bounds(center: Vector2i) -> Rect2:
 	return Rect2(Vector2(center-MARKER_LIMIT)*Planet.T,Vector2(MARKER_LIMIT*2+Vector2i.ONE)*Planet.T)
 
+# Body coordinates can be tested without calling core() on distant foes.
+# Leave a margin at the edges. _marker still checks the exact cell.
+static func _foe_bounds(center: Vector2i) -> Rect2:
+	var bounds := _marker_bounds(center).grow(1)
+	bounds.position += Foe.CORE_OFFSET
+	return bounds
+
 func _marker(pos: Vector2, color: Color, radius := 2, ally := false) -> void:
 	var offset := Planet.cell(pos)-radar_center
 	if absi(offset.x)>MARKER_LIMIT.x or absi(offset.y)>MARKER_LIMIT.y:
@@ -279,37 +292,60 @@ func _marker(pos: Vector2, color: Color, radius := 2, ally := false) -> void:
 	else:
 		draw_circle(p,radius,color)
 
-# Keep the original refresh cadence and colour rules. Clip once per row
-# and read the same bytes as Planet.at without thousands of script calls.
+# The surface and biome map are fixed between world binds. Keep one
+# window of coloured rows, with a margin for horizontal motion. Compare
+# actual cell bytes on every refresh, including direct liquid writes.
+const RADAR_MARGIN := 16
+const ROW_WIDTH := RADAR_SIZE.x+2*RADAR_MARGIN
+var radar_strip := Image.create(ROW_WIDTH,RADAR_SIZE.y,false,Image.FORMAT_RGB8)
+var radar_rows: Array[PackedByteArray] = []
+var radar_left := 0
+var radar_top := 0
+
 func _update_radar(center: Vector2i) -> void:
+	var left := center.x-30
+	var top := center.y-16
+	var reset := radar_rows.is_empty() or left<radar_left or left+RADAR_SIZE.x>radar_left+ROW_WIDTH
+	if reset:
+		radar_rows.resize(RADAR_SIZE.y)
+		radar_left = left-RADAR_MARGIN
+	var cells := planet.cells
+	var stride := planet.cols
+	var first := clampi(-radar_left,0,ROW_WIDTH)
+	var last := clampi(stride-radar_left,0,ROW_WIDTH)
+	for row in RADAR_SIZE.y:
+		var y := top+row
+		var slot := posmod(y,RADAR_SIZE.y)
+		var start := y*stride+radar_left
+		var ids := PackedByteArray()
+		if y>=0 and y<planet.rows and first<last:
+			ids = cells.slice(start+first,start+last)
+		if reset or y<radar_top or y>=radar_top+RADAR_SIZE.y or radar_rows[slot]!=ids:
+			radar_rows[slot] = ids
+			_paint_radar_row(y,slot,first,last,ids)
+		radar_image.blit_rect(radar_strip,Rect2i(left-radar_left,slot,RADAR_SIZE.x,1),Vector2i(0,row))
+	radar_top = top
+
+func _paint_radar_row(y: int, slot: int, first: int, last: int, ids: PackedByteArray) -> void:
 	const SKY := Color("25415e")
 	const SEA := Color("194663")
-	var cells := planet.cells
+	var water := planet.ocean and y>=Planet.WATER
 	var surface := planet.surface
-	var stride := planet.cols
-	var left := center.x-30
-	var first := clampi(-left,0,RADAR_SIZE.x)
-	var last := clampi(stride-left,0,RADAR_SIZE.x)
-	var bedrock := radar_colors[Planet.BEDROCK]
-	for row in RADAR_SIZE.y:
-		var y := center.y+row-16
-		var water := planet.ocean and y>=Planet.WATER
-		var start := y*stride+left
-		for col in RADAR_SIZE.x:
-			var x := col+left
-			var color := bedrock
-			if col>=first and col<last and y<planet.rows:
-				if y<0:
-					color = radar_colors[Planet.AIR]
-				else:
-					var id := cells[start+col]
-					if id==Planet.AIR:
-						color = SEA if water else SKY if y<surface[x] else INK
-					elif y==surface[x]:
-						color = Biomes.ACCENT[planet.biome(x,y).kind]
-					else:
-						color = radar_colors[id]
-			radar_image.set_pixel(col,row,color)
+	radar_strip.fill_rect(Rect2i(0,slot,ROW_WIDTH,1),radar_colors[Planet.BEDROCK])
+	if y>=planet.rows or first>=last:
+		return
+	if y<0:
+		radar_strip.fill_rect(Rect2i(first,slot,last-first,1),radar_colors[Planet.AIR])
+		return
+	for col in range(first,last):
+		var x := col+radar_left
+		var id := ids[col-first]
+		var color := radar_colors[id]
+		if id==Planet.AIR:
+			color = SEA if water else SKY if y<surface[x] else INK
+		elif y==surface[x]:
+			color = Biomes.ACCENT[planet.biome(x,y).kind]
+		radar_strip.set_pixel(col,slot,color)
 
 func _radar() -> void:
 	var center := Planet.cell(pilot.core())
@@ -323,12 +359,12 @@ func _radar() -> void:
 			radar_texture = ImageTexture.create_from_image(radar_image)
 	frame(RADAR,EDGE,INK)
 	draw_texture_rect(radar_texture,RADAR.grow(-2),false,Color(1,1,1,.92))
-	# Reject distant cores before the per-marker cell conversion and styling.
-	var bounds := _marker_bounds(center)
-	for foe: Foe in g.foes:
-		var pos := foe.core()
-		if not bounds.has_point(pos) or foe.hp<=0 or foe.species==Foe.SCHOOL:
+	var bounds := _foe_bounds(center)
+	var foes: Array[Foe] = g.foes
+	for foe in foes:
+		if not bounds.has_point(foe.position) or foe.hp<=0 or foe.species==Foe.SCHOOL:
 			continue
+		var pos := foe.core()
 		if foe.warden:
 			_marker(pos,GOLD,4)
 		elif foe.species==Foe.JELLY:

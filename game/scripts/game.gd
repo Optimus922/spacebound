@@ -981,8 +981,9 @@ func _physics_process(dt: float) -> void:
 		planet.simulate_liquids(liquid_tick,liquid_center.x,liquid_center.y)
 		ground.follow(pilot.position)
 	work.bullets(dt)
+	var bounds := Foe.step_bounds(pilot.core())
 	for foe in foes:
-		if foe.step(dt,pilot,sound,planet):
+		if bounds.has_point(foe.position) and foe.step(dt,pilot,sound,planet):
 			sound.play("hurt")
 			view.shake = 4.3
 			burst(pilot.core(),Color("ff625d"),14,80)

@@ -969,9 +969,11 @@ func _actors() -> void:
 			foreground.draw_line(pos2-bolt.v*.1,pos2,Color("e33c57"),6)
 			foreground.draw_circle(pos2,6,Color("ff8548"))
 			foreground.draw_circle(pos2,3,Color("fffbb6"))
-	for foe: Foe in game.foes:
-		var p := foe.position - cam
-		if not Rect2(-36,-36,VIEW_WIDTH+72,VIEW_HEIGHT+80).has_point(p):
+	var bounds := Rect2(-36,-36,VIEW_WIDTH+72,VIEW_HEIGHT+80)
+	var foes: Array[Foe] = game.foes
+	for foe in foes:
+		var p := foe.position-cam
+		if not bounds.has_point(p):
 			continue
 		var tint := Color(2.9, 2.9, 2.9) if foe.flash > 0 else Color.WHITE
 		if foe.warden:
@@ -1397,7 +1399,7 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 	var liquid := planet.cells[index]
 	var amount := planet.liquid_amount[index]
 	# The ocean backdrop already draws the open sea and its animated surface.
-	if planet.ocean and liquid==Planet.WATER_LIQUID and amount==255 and planet.infinite_source_id(x,y)==liquid:
+	if liquid==Planet.WATER_LIQUID and amount==255 and planet.ocean and planet.infinite_source_id(x,y)==liquid:
 		return
 	if planet.falling(x,y):
 		_stream(p,x,amount,Planet.LIQUIDS[liquid].tint)
