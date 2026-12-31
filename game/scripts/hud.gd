@@ -4,6 +4,7 @@ const Planet = preload("res://scripts/planet.gd")
 const Biomes = preload("res://scripts/biomes.gd")
 const Inventory = preload("res://scripts/inventory.gd")
 const Pilot = preload("res://scripts/pilot.gd")
+const Foe = preload("res://scripts/foe.gd")
 const PrizeView = preload("res://scripts/view.gd")
 const FONT = preload("res://fonts/fusion-pixel-12px-monospaced-zh_hans.ttf")
 const ITEMS = preload("res://art/items.png")
@@ -234,6 +235,7 @@ func _dive_info() -> void:
 
 const RADAR = Rect2(503,9,126,70)
 const RADAR_SIZE = Vector2i(61,33)
+const MARKER_LIMIT = Vector2i(29,15)
 const TOGGLES = ["HUD_MAP","HUD_AREA","HUD_JOB"]
 var radar_image := Image.create(61,33,false,Image.FORMAT_RGB8)
 var radar_texture: ImageTexture
@@ -260,9 +262,14 @@ func _panel_at(p: Vector2) -> int:
 		return 4
 	return -1
 
+# Planet.cell floors each coordinate. The last visible cell includes its
+# entire width, up to the exclusive right and bottom edges of this box.
+static func _marker_bounds(center: Vector2i) -> Rect2:
+	return Rect2(Vector2(center-MARKER_LIMIT)*Planet.T,Vector2(MARKER_LIMIT*2+Vector2i.ONE)*Planet.T)
+
 func _marker(pos: Vector2, color: Color, radius := 2, ally := false) -> void:
 	var offset := Planet.cell(pos)-radar_center
-	if absi(offset.x)>29 or absi(offset.y)>15:
+	if absi(offset.x)>MARKER_LIMIT.x or absi(offset.y)>MARKER_LIMIT.y:
 		return
 	var p := RADAR.get_center()+Vector2(offset)*2
 	draw_circle(p,radius+1,INK)
@@ -272,37 +279,62 @@ func _marker(pos: Vector2, color: Color, radius := 2, ally := false) -> void:
 	else:
 		draw_circle(p,radius,color)
 
+# Keep the original refresh cadence and colour rules. Clip once per row
+# and read the same bytes as Planet.at without thousands of script calls.
+func _update_radar(center: Vector2i) -> void:
+	const SKY := Color("25415e")
+	const SEA := Color("194663")
+	var cells := planet.cells
+	var surface := planet.surface
+	var stride := planet.cols
+	var left := center.x-30
+	var first := clampi(-left,0,RADAR_SIZE.x)
+	var last := clampi(stride-left,0,RADAR_SIZE.x)
+	var bedrock := radar_colors[Planet.BEDROCK]
+	for row in RADAR_SIZE.y:
+		var y := center.y+row-16
+		var water := planet.ocean and y>=Planet.WATER
+		var start := y*stride+left
+		for col in RADAR_SIZE.x:
+			var x := col+left
+			var color := bedrock
+			if col>=first and col<last and y<planet.rows:
+				if y<0:
+					color = radar_colors[Planet.AIR]
+				else:
+					var id := cells[start+col]
+					if id==Planet.AIR:
+						color = SEA if water else SKY if y<surface[x] else INK
+					elif y==surface[x]:
+						color = Biomes.ACCENT[planet.biome(x,y).kind]
+					else:
+						color = radar_colors[id]
+			radar_image.set_pixel(col,row,color)
+
 func _radar() -> void:
 	var center := Planet.cell(pilot.core())
 	if not radar_texture or center!=radar_center or g.ticks-radar_tick>=8:
 		radar_center = center
 		radar_tick = g.ticks
-		for y in RADAR_SIZE.y:
-			for x in RADAR_SIZE.x:
-				var tile := center+Vector2i(x-30,y-16)
-				var id := planet.at(tile.x,tile.y)
-				var col: Color = radar_colors[id]
-				if Planet.inside(tile.x,tile.y):
-					if id==Planet.AIR:
-						col = Color("194663") if planet.ocean and tile.y>=Planet.WATER else Color("25415e") if tile.y<planet.surface[tile.x] else INK
-					elif tile.y==planet.surface[tile.x]:
-						col = Biomes.ACCENT[planet.biome(tile.x,tile.y).kind]
-				radar_image.set_pixel(x,y,col)
+		_update_radar(center)
 		if radar_texture:
 			radar_texture.update(radar_image)
 		else:
 			radar_texture = ImageTexture.create_from_image(radar_image)
 	frame(RADAR,EDGE,INK)
 	draw_texture_rect(radar_texture,RADAR.grow(-2),false,Color(1,1,1,.92))
-	for foe in g.foes:
-		if foe.hp<=0 or foe.species==g.Foe.SCHOOL:
+	# Reject distant cores before the per-marker cell conversion and styling.
+	var bounds := _marker_bounds(center)
+	for foe: Foe in g.foes:
+		var pos := foe.core()
+		if not bounds.has_point(pos) or foe.hp<=0 or foe.species==Foe.SCHOOL:
 			continue
 		if foe.warden:
-			_marker(foe.core(),GOLD,4)
-		elif foe.species==g.Foe.JELLY:
-			_marker(foe.core(),TEAL,2,true)
+			_marker(pos,GOLD,4)
+		elif foe.species==Foe.JELLY:
+			_marker(pos,TEAL,2,true)
 		else:
-			_marker(foe.core(),RED)
+			_marker(pos,RED)
 	_marker(g.view.drone,TEAL,2,true)
 	if g.repaired:
 		_marker(g.deck.post-Vector2(0,16),TEAL,2,true)

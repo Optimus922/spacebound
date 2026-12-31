@@ -115,7 +115,39 @@ class CaveRow:
 var cave_rows: Array[CaveRow] = []
 var deep_back: ColorRect
 
+# One nearest-filtered texture for retained and live terrain commands. Copy
+# imported pixels once, including alpha. Keep each source's clamped edge
+# around it so scaling never samples a neighbouring sprite sheet.
+const TILE_ORIGIN := Vector2(2,2)
+const ATLAS_OFFSETS: Dictionary[Texture2D,Vector2] = {
+	TILES: TILE_ORIGIN, MINERALS: Vector2(202,2), LIPS: Vector2(410,2),
+	LIGHT: Vector2(552,2), RIME: Vector2(2,156), GRASS: Vector2(2,182),
+	ITEMS: Vector2(2,264),
+}
+const WHITE_REGION := Rect2(705,10,8,8)
+var terrain_atlas: ImageTexture
+var atlas_rid: RID
+
+func _build_atlas() -> ImageTexture:
+	var page := Image.create(1024,512,false,Image.FORMAT_RGBA8)
+	page.fill_rect(Rect2i(WHITE_REGION.grow(2)), Color.WHITE)
+	for texture: Texture2D in ATLAS_OFFSETS:
+		var src := texture.get_image()
+		if src.get_format()!=Image.FORMAT_RGBA8:
+			src.convert(Image.FORMAT_RGBA8)
+		var size := src.get_size()
+		var corner := Vector2i(ATLAS_OFFSETS[texture])
+		for dx in [-1,0,1]:
+			for dy in [-1,0,1]:
+				var start := Vector2i(size.x-1 if dx>0 else 0,size.y-1 if dy>0 else 0)
+				var extent := Vector2i(1 if dx else size.x,1 if dy else size.y)
+				var to := corner+Vector2i(size.x if dx>0 else dx,size.y if dy>0 else dy)
+				page.blit_rect(src,Rect2i(start,extent),to)
+	return ImageTexture.create_from_image(page)
+
 func _ready() -> void:
+	terrain_atlas = _build_atlas()
+	atlas_rid = terrain_atlas.get_rid()
 	deep_back = ColorRect.new()
 	deep_back.show_behind_parent = true
 	deep_back.size = VIEW_SIZE
@@ -319,7 +351,8 @@ func _tile(x: int, y: int, id: int, p: Vector2, tint: Color) -> void:
 		tint.a /= 1.8
 		id = Planet.ROCK
 	var k := posmod(tile_base[x] + y*tile_step[x], 12)
-	_region(TILES, Rect2(p, Vector2(16,16)), Rect2(k*T,(id-1)*T,T,T),tint)
+	RenderingServer.canvas_item_add_texture_rect_region(terrain_item,Rect2(p,Vector2(T,T)),
+			atlas_rid,Rect2(TILE_ORIGIN+Vector2(k*T,(id-1)*T),Vector2(T,T)),tint,false,true)
 
 # A row samples only its cells and the top/left neighbours. Retain world-space
 # commands while those bytes match. Sea and sky use the same drawing path live.
@@ -328,7 +361,6 @@ func _draw_cave_row(item: RID, y: int, left: int, right: int, origin: Vector2) -
 	var solids := Planet.solid_ids
 	var stride := planet.cols
 	var ids := planet.biomes.ids
-	var texture := TILES.get_rid()
 	for x in range(left,right):
 		var index := y*stride+x
 		var id := cells[index]
@@ -342,11 +374,11 @@ func _draw_cave_row(item: RID, y: int, left: int, right: int, origin: Vector2) -
 				shade = Biomes.ACCENT[region_kinds[region_id]]*.95
 		var k := posmod(tile_base[x+8]+y*tile_step[x+8],12)
 		RenderingServer.canvas_item_add_texture_rect_region(item,Rect2(p,Vector2(T,T)),
-				texture,Rect2(k*T,5*T,T,T),shade,false,true)
+				atlas_rid,Rect2(TILE_ORIGIN+Vector2(k*T,5*T),Vector2(T,T)),shade,false,true)
 		if y>0 and solids[cells[index-stride]]:
-			RenderingServer.canvas_item_add_rect(item,Rect2(p,Vector2(T,5)),CAVE_TOP_SHADOW)
+			_flat_region(item,Rect2(p,Vector2(T,5)),CAVE_TOP_SHADOW)
 		if x==0 or solids[cells[index-1]]:
-			RenderingServer.canvas_item_add_rect(item,Rect2(p,Vector2(3,T)),CAVE_SIDE_SHADOW)
+			_flat_region(item,Rect2(p,Vector2(3,T)),CAVE_SIDE_SHADOW)
 
 func _caves() -> void:
 	if not deep_back.visible:
@@ -478,7 +510,7 @@ func _walls() -> void:
 			var p := Vector2(x*T,y*T) - cam
 			_tile(x,y,id,p,Color("99a6ba",.58) if id==Planet.GLASS else Color("858496"))
 			if planet.solid(x,y-1):
-				draw_rect(Rect2(p,Vector2(16,5)),Color(INK,.4))
+				_flat_region(terrain_item,Rect2(p,Vector2(16,5)),Color(INK,.4))
 
 # Original basalt coffer; the same seal opens in the reward panel.
 static func coffer(canvas: CanvasItem, p: Vector2, opened: bool, kind: int) -> void:
@@ -723,10 +755,14 @@ func _rebuild_row(row: TerrainRow) -> void:
 	_draw_span(row.y,left,row.right)
 
 func _terrain_glow(p: Vector2, radius: float, color: Color, alpha: float) -> void:
-	RenderingServer.canvas_item_add_texture_rect(terrain_item,Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),LIGHT.get_rid(),false,Color(color,alpha))
+	_region(LIGHT,Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),Rect2(Vector2.ZERO,LIGHT.get_size()),Color(color,alpha))
+
+func _flat_region(item: RID, dest: Rect2, tint: Color) -> void:
+	RenderingServer.canvas_item_add_texture_rect_region(item,dest,atlas_rid,WHITE_REGION,tint,false,true)
 
 func _region(texture: Texture2D, dest: Rect2, source: Rect2, tint := Color.WHITE) -> void:
-	RenderingServer.canvas_item_add_texture_rect_region(terrain_item,dest,texture.get_rid(),source,tint,false,true)
+	source.position += ATLAS_OFFSETS[texture]
+	RenderingServer.canvas_item_add_texture_rect_region(terrain_item,dest,atlas_rid,source,tint,false,true)
 
 func _draw_span(y: int, left: int, right: int) -> void:
 	var cells := planet.cells
@@ -769,8 +805,8 @@ func _draw_span(y: int, left: int, right: int) -> void:
 			var rail: Color = Biomes.ACCENT[kind]
 			_tile(x,y,Planet.ALLOY if id==Planet.EARTH else Planet.BASALT,p,tint*Color(.8,.87,1))
 			if x%6==0 or y%7==0:
-				RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p+Vector2(0,5),Vector2(16,4)),INK)
-				RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p+Vector2(0,6),Vector2(16,1)),rail)
+				_flat_region(terrain_item,Rect2(p+Vector2(0,5),Vector2(16,4)),INK)
+				_flat_region(terrain_item,Rect2(p+Vector2(0,6),Vector2(16,1)),rail)
 		elif ocean and id==Planet.EARTH:
 			_tile(x,y,id,p,Color(1.75,2.15,1.95)*tint)
 		elif local and natural:
@@ -787,13 +823,13 @@ func _draw_span(y: int, left: int, right: int) -> void:
 		if above==Planet.AIR or above==Planet.LAMP:
 			if planet.frontier and (id == Planet.EARTH or id == Planet.ROCK or id == Planet.BASALT):
 				var rim: Color = Biomes.ACCENT[kind]
-				RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p,Vector2(16,3)),rim)
+				_flat_region(terrain_item,Rect2(p,Vector2(16,3)),rim)
 				if planet.forge:
 					RenderingServer.canvas_item_add_line(terrain_item,p+Vector2(3,0),p+Vector2(6,3),INK,3)
 				else:
-					RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p+Vector2(2,3),Vector2(2,2+x%5)),rim)
+					_flat_region(terrain_item,Rect2(p+Vector2(2,3),Vector2(2,2+x%5)),rim)
 			elif planet.ocean and id==Planet.EARTH:
-				RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p,Vector2(16,2)),Color("ffdc9d"))
+				_flat_region(terrain_item,Rect2(p,Vector2(16,2)),Color("ffdc9d"))
 			elif local and (id == Planet.EARTH or id == Planet.ROCK or id == Planet.BASALT):
 				_region(LIPS,Rect2(p,Vector2(16,16)),Rect2((x*7%8)*16,(kind if kind<16 else 11 if planet.frost else 6)*16,16,16))
 			elif id == Planet.PACKED_ICE:
@@ -801,11 +837,11 @@ func _draw_span(y: int, left: int, right: int) -> void:
 			elif id == Planet.EARTH and y <= planet.surface[x]+1:
 				_region(GRASS,Rect2(p.x,p.y-8,16,24),Rect2((x*7%16)*16,0,16,24))
 			else:
-				RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p.x,p.y,16,1), Color("bbaaac",.47))
+				_flat_region(terrain_item,Rect2(p.x,p.y,16,1), Color("bbaaac",.47))
 		if x>0 and not solids[cells[cell_index-1]]:
-			RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p.x,p.y,2,16),Color(.14,.1,.21,.55))
+			_flat_region(terrain_item,Rect2(p.x,p.y,2,16),Color(.14,.1,.21,.55))
 		if y+1<planet.rows and not solids[cells[cell_index+stride]]:
-			RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p.x,p.y+14,16,2),Color(.04,.03,.12,.62))
+			_flat_region(terrain_item,Rect2(p.x,p.y+14,16,2),Color(.04,.03,.12,.62))
 
 const WARDEN = preload("res://art/warden.png")
 const SENTINELS = preload("res://art/sentinels.png")
@@ -1236,7 +1272,7 @@ func _stream(p: Vector2, column: int, amount: int, tint: Color) -> void:
 	for i in count:
 		var dx := 8 if i==0 else 6+posmod(column*5+i*7,5)
 		var dy := posmod(phase+i*11,T)
-		RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p+Vector2(dx,dy),DROP_SIZE),tint.lightened(.55) if i%3==0 else tint)
+		_flat_region(terrain_item,Rect2(p+Vector2(dx,dy),DROP_SIZE),tint.lightened(.55) if i%3==0 else tint)
 
 func _waterline(top: Vector2, x: int, height: int, tint: Color) -> void:
 	var bright := tint.lightened(.56)
@@ -1251,7 +1287,7 @@ func _waterline(top: Vector2, x: int, height: int, tint: Color) -> void:
 			glints.append(top+Vector2(i,3))
 	RenderingServer.canvas_item_add_polyline(terrain_item,points,PackedColorArray([bright]),WATERLINE_PIXEL_SIZE.x,false)
 	for glint in glints:
-		RenderingServer.canvas_item_add_rect(terrain_item,Rect2(glint,WATERLINE_PIXEL_SIZE),Color(bright,.45))
+		_flat_region(terrain_item,Rect2(glint,WATERLINE_PIXEL_SIZE),Color(bright,.45))
 
 # Surface highlight, body and deep shade. Parse the colours once, even
 # when the camera shows hundreds of animated cells of the same liquid.
@@ -1281,11 +1317,11 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 		var top := p+Vector2(0,16-height)
 		var tint: Color = Planet.LIQUIDS[liquid].tint
 		var depth := clampf((y-Planet.SEA)*.015,0,.5) if liquid==Planet.WATER_LIQUID else 0.0
-		RenderingServer.canvas_item_add_rect(terrain_item,Rect2(top,Vector2(16,height)),tint.darkened(depth))
+		_flat_region(terrain_item,Rect2(top,Vector2(16,height)),tint.darkened(depth))
 		if exposed and liquid==Planet.WATER_LIQUID:
 			_waterline(top,x,height,tint)
 		elif exposed:
-			RenderingServer.canvas_item_add_rect(terrain_item,Rect2(top,Vector2(16,1)),tint.lightened(.55))
+			_flat_region(terrain_item,Rect2(top,Vector2(16,1)),tint.lightened(.55))
 		return
 	var colors: Array = CORE_COLORS[liquid]
 	var bright: Color = colors[0]
@@ -1294,14 +1330,14 @@ func _liquid(x: int, y: int, p: Vector2) -> void:
 
 	var depth := y-Planet.POOL
 	var wave := sin(x*.77+clock*3)
-	RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p,Vector2(16,16)),mid.lerp(dark,clampf(.16*depth+.08*wave,0,1)))
+	_flat_region(terrain_item,Rect2(p,Vector2(16,16)),mid.lerp(dark,clampf(.16*depth+.08*wave,0,1)))
 	if depth==0:
 		for j in 4:
 			var h := roundf(3+sin(x*.77+j*.19+clock*3)*2)
-			RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p.x+4*j,p.y-h,4,h+2),bright)
+			_flat_region(terrain_item,Rect2(p.x+4*j,p.y-h,4,h+2),bright)
 		_terrain_glow(p,59,bright,.28)
 	var shimmer := roundf(4+3*sin(clock*3+x*7+y*11))
-	RenderingServer.canvas_item_add_rect(terrain_item,Rect2(p.x+shimmer,p.y+9+roundf(wave*4),8,2),Color(bright,.44))
+	_flat_region(terrain_item,Rect2(p.x+shimmer,p.y+9+roundf(wave*4),8,2),Color(bright,.44))
 
 func _frontier_ruins() -> void:
 	for x in range(first_x,last_x):

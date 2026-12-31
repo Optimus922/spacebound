@@ -46,6 +46,63 @@ func check(ok: bool, label: String) -> void:
 		failures += 1
 		push_error(label)
 
+func check_atlas() -> void:
+	var atlas := v.terrain_atlas.get_image()
+	var white := Rect2i(View.WHITE_REGION.grow(2))
+	var occupied: Array[Rect2i] = [white]
+	check(v.atlas_rid==v.terrain_atlas.get_rid() and not atlas.has_mipmaps(),"One unmipped terrain page")
+	var flat := atlas.get_region(white)
+	var pixels := flat.get_data()
+	flat.fill(Color.WHITE)
+	check(pixels==flat.get_data(),"White tint region including padding")
+	for texture: Texture2D in View.ATLAS_OFFSETS:
+		var original := texture.get_image()
+		var size := original.get_size()
+		var region := Rect2i(Vector2i(View.ATLAS_OFFSETS[texture]),size)
+		var padded := region.grow(1)
+		var fits := Rect2i(Vector2i.ZERO,atlas.get_size()).encloses(padded)
+		for other in occupied:
+			fits = fits and not padded.intersects(other)
+		occupied.append(padded)
+		check(fits and atlas.get_region(region).get_data()==original.get_data(),"RGBA and placement "+texture.resource_path)
+		var clamped := true
+		for x in range(-1,size.x+1):
+			for y in [-1,size.y]:
+				var edge := Vector2i(clampi(x,0,size.x-1),clampi(y,0,size.y-1))
+				clamped = clamped and atlas.get_pixelv(region.position+Vector2i(x,y))==original.get_pixelv(edge)
+		for y in size.y:
+			for x in [-1,size.x]:
+				var edge := Vector2i(clampi(x,0,size.x-1),y)
+				clamped = clamped and atlas.get_pixelv(region.position+Vector2i(x,y))==original.get_pixelv(edge)
+		check(clamped,"Clamped gutters and corners "+texture.resource_path)
+
+# Independent reference using the original per-cell queries and palette.
+func check_radar(center: Vector2i) -> void:
+	var hud := g.hud
+	var w := g.planet
+	var bounds := Game.Hud._marker_bounds(center)
+	var valid := true
+	for dx in [-30,-29,0,29,30]:
+		for dy in [-16,-15,0,15,16]:
+			for fraction: float in [0.0,15.75]:
+				var p := Vector2(center+Vector2i(dx,dy))*Planet.T+Vector2.ONE*fraction
+				valid = valid and bounds.has_point(p)==(absi(dx)<=29 and absi(dy)<=15)
+	check(valid,"Radar marker limits at "+str(center))
+	var reference := Image.create(61,33,false,Image.FORMAT_RGB8)
+	for y in 33:
+		for x in 61:
+			var tile := center+Vector2i(x-30,y-16)
+			var id := w.at(tile.x,tile.y)
+			var color := hud.radar_colors[id]
+			if Planet.inside(tile.x,tile.y):
+				if id==Planet.AIR:
+					color = Color("194663") if w.ocean and tile.y>=Planet.WATER else Color("25415e") if tile.y<w.surface[tile.x] else Game.Hud.INK
+				elif tile.y==w.surface[tile.x]:
+					color = Game.Hud.Biomes.ACCENT[w.biome(tile.x,tile.y).kind]
+			reference.set_pixel(x,y,color)
+	hud._update_radar(center)
+	check(reference.get_data()==hud.radar_image.get_data(),"Radar RGB at "+str(center))
+
 func frame(at: Vector2) -> void:
 	g.pilot.position = at
 	g.elapsed += .1
@@ -91,6 +148,10 @@ func run() -> void:
 	await physics_frame
 	g.set_physics_process(false)
 	var w := g.planet
+	check_atlas()
+	for point in [Vector2i.ZERO,Vector2i(w.cols-1,0),Vector2i(0,w.rows-1),Vector2i(w.cols-1,w.rows-1),
+			Planet.HEART,Planet.cell(Planet.ORIGIN)]:
+		check_radar(point)
 	var x := Planet.HOME+11
 	var y := Planet.POOL
 	var core := Planet.center(Planet.HEART)
@@ -106,6 +167,7 @@ func run() -> void:
 	check(v.rebuilt_rows==0 and v.liquids.has(Vector2i(x,y)),"Amount-only change needs no structural rebuild")
 	for id in [Planet.ROCK,Planet.AIR,Planet.LAMP,Planet.CRYSTAL,Planet.EMBER,Planet.MAGMA]:
 		w.write(x,y,id)
+		check_radar(Vector2i(x,y))
 		await frame(core)
 		check(v.rebuilt==[y-1,y,y+1],"Vertical neighbours across a 32-tile boundary "+str(id))
 		if id==Planet.LAMP:
@@ -134,6 +196,7 @@ func run() -> void:
 	check(v.rebuilt_rows==v.last_y-v.first_y,"Same-world rebind clears retained state")
 	g._prepare(Planet.OCEAN)
 	g._arrive()
+	check_radar(Vector2i(Planet.HOME,Planet.WATER))
 	await frame(core)
 	check(v.region_source!=w and v.region_source.ocean,"New world replaces retained state")
 	g._prepare(Planet.FOREST)
@@ -145,6 +208,7 @@ func run() -> void:
 	w.walls[y*w.cols+x] = 0
 	g.storage.restore(g,state)
 	g._bind_world()
+	check_radar(Vector2i(x,y))
 	await frame(core)
 	check(v.region_source==g.planet and g.planet!=w and g.planet.at(x,y)==Planet.LAMP
 		and v.wall_count>0 and v.rebuilt_rows==v.last_y-v.first_y,"Restore world, walls and light after mutation")
