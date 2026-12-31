@@ -66,3 +66,50 @@ $godot = ".\.cache\godot-4.6.3\Godot_v4.6.3-stable_win64_console.exe"
 
 E0 environment_grid 617/617（8,847,360 格），terrain_cache 412/412。完整相关回归通过。五星液体 1×1、2×2、3×3 分别读回 30、120、270 单位。30 步 listening 通过，reel --prologue 完成照片发送 2043 帧。
 
+## 2026-12-31 交付核验与重建候选结论
+
+本轮在 Windows 10 Pro 22H2、Godot 4.6.3.stable.official.7d41c59c4、同一台 Intel Core i5-7400、种子 73109 上完成。主工作树保持在 0f5cb2505eeeffdffd1d0f946dd6740aed863ec6，未启动图形窗口，未读取或修改正式存档。文档中的诊断数字来自隔离副本的单轮 600 步样本，正式基准仍以每尺寸每路线两轮、每轮 600 步的表格为准。
+
+### 6f1be9d 与 0f5cb25 正式两轮同脚本对照
+
+下面均为两轮合并的 1,200 个 frame 样本，顺序为 mean / P95 / P99 / max / 超过 16.67 ms。6f1be9d 和 0f5cb25 使用同一个 core_motion_bench.gd 与 terrain_bench.ps1，固定种子、预热、600 步路线和统计秩相同。
+
+| 视野与路线 | 6f1be9d | 0f5cb25 |
+| --- | --- | --- |
+| 1280 core 星核移动 | 13.352 / 15.835 / 17.044 / 19.006 / 2.17% | 9.378 / 11.824 / 13.348 / 19.235 / 0.08% |
+| 1280 cross 跨界 | 14.355 / 17.231 / 19.149 / 22.124 / 8.00% | 8.044 / 10.686 / 11.921 / 13.360 / 0.00% |
+| 1280 surface 地表 | 16.700 / 19.313 / 20.508 / 36.787 / 33.92% | 9.768 / 13.937 / 16.125 / 28.056 / 0.67% |
+| 1280 edit 挖放 | 17.013 / 19.896 / 34.758 / 55.002 / 33.00% | 9.919 / 14.086 / 16.333 / 55.563 / 0.83% |
+| 1920 core 星核移动 | 21.968 / 24.905 / 27.008 / 45.553 / 100.00% | 10.689 / 13.185 / 14.302 / 22.450 / 0.33% |
+| 1920 cross 跨界 | 23.453 / 26.864 / 28.612 / 32.533 / 100.00% | 10.239 / 13.204 / 14.714 / 23.334 / 0.33% |
+| 2560 core 星核移动 | 33.397 / 36.770 / 41.609 / 68.849 / 100.00% | 12.264 / 14.777 / 16.124 / 21.360 / 0.50% |
+| 2560 cross 跨界 | 36.593 / 41.178 / 46.349 / 61.448 / 100.00% | 12.373 / 15.856 / 17.347 / 20.448 / 2.50% |
+
+表中基线数据来自本次生成的 base-report.log，工作版本数据来自 working-report.log。
+
+### 重建诊断与候选取舍
+
+原版隔离诊断在 2560 core/cross 记录了 448/1,234 行重建，正式 600 步路线中分别出现 246/646 个带重建样本，单帧峰值 4/5 行。所有重建都伴随保护带移动，诊断没有观察到仅动态 ID 变化而独立触发的重建。重建后动态跨度形状保持约 238/448 与 579/1,234，说明以旧跨度直接复用动态层缺少稳定不变量。
+
+因此没有提交增量补画或固定分段实现。固定分段候选曾改变液体绘制计数和指令轨迹，且 2560 cross P99 约 19.09 ms，高于 0f5cb25。按行相位重排的隔离实验把 2560 cross P99 提高到 20.631 ms、同帧峰值提高到 20 行。两项实验只在诊断副本运行，未改变正式基准或主工作树。增量补画还需要能证明新增列的左右邻接、上下边缘、动态跨度和 RID 绘制层序同时保持正确，本轮没有这个证据。
+
+### 从干净目录复验与 Windows 实机入口
+
+以下命令使用本机已核对的绝对路径。前三条保持无窗口并可从干净用户数据目录导入、运行 E0、缓存和 interval-check。最后一条是用户手动进行的真实窗口复验入口，刻意没有 --headless 或 --fixed-fps，本轮未自动执行。
+
+PowerShell 命令
+
+    $console = 'G:\spacebound\.cache\terrain1231\Godot_v4.6.3-stable_win64_console.exe'
+    $window = 'G:\spacebound\.cache\terrain1231\Godot_v4.6.3-stable_win64.exe'
+    if (!(Test-Path -LiteralPath $console) -or !(Test-Path -LiteralPath $window)) { throw 'Godot 4.6.3 binaries are missing' }
+    & $console --headless --path G:\spacebound\game --import --quiet
+    & $console --headless --path G:\spacebound\game --fixed-fps 60 --script res://tests/environment_grid.gd
+    & $console --headless --path G:\spacebound\game --fixed-fps 60 --script res://tests/terrain_cache.gd
+    & $console --headless --path G:\spacebound\game --script res://tests/core_motion_bench.gd -- --interval-check
+
+仅由用户手动运行的真实窗口命令
+
+    & $window --path G:\spacebound\game --resolution 1920x1080 --script res://tests/core_motion_bench.gd -- --window-bench
+
+本轮实际执行了 console 版本检查、headless import、environment_grid.gd 617/617、terrain_cache.gd 412/412 和 --interval-check 的 MOTION PASS。现有二十组相关回归、液体基准、30 步交互、原版绘制指令对照日志均保持已通过状态。interval-check 只能核对无窗口的逻辑、参数和退出路径，不能代替真实窗口的呈现时间、GPU 完工时间或刷新率测量。真实窗口结果受 VSync、显示器刷新率、驱动和桌面合成影响，需记录窗口客户区、逻辑 viewport、vsync、refresh_hz、process_fps、P95、P99 与慢帧比例。
+
