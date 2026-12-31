@@ -222,8 +222,11 @@ func shelter(p: Vector2) -> int:
 	return -1
 
 func roof(x: int, end_y: int) -> int:
+	# Weather asks for every visible column each frame.
+	if x<0 or x>=cols:
+		return 1 if end_y>=1 else -1
 	for y in range(1,mini(end_y+1,H)):
-		if solid(x,y):
+		if y>=rows or solid_ids[cells[y*cols+x]]:
 			return y
 	return -1
 
@@ -1059,7 +1062,7 @@ func clear_above(x: int, y: int) -> bool:
 			var id := at(x+dx,y+dy)
 			if ocean and id==WATER_LIQUID and y+dy>=WATER and y+dy<surface[x+dx]:
 				continue
-			if solid(x+dx,y+dy) or id>=MAGMA:
+			if solid_ids[id] or id>=MAGMA:
 				return false
 	return true
 
