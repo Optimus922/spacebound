@@ -5,6 +5,7 @@ extends SceneTree
 const Game = preload("res://scripts/game.gd")
 const Planet = preload("res://scripts/planet.gd")
 const View = preload("res://scripts/view.gd")
+const INTERVAL_BUDGET_US := 16670
 
 class Cycle:
 	var steps := 0
@@ -224,7 +225,21 @@ func refill_probe(w: TimedPlanet, samples: Dictionary) -> bool:
 # process signal separately and never infer FPS from fixed simulation steps.
 var realtime := false
 var headless := false
-var missed_budget := false
+var budget := ProcessBudget.new()
+
+class ProcessBudget:
+	var rate_missed := false
+	var interval_missed := false
+
+	# Judge each route independently, before rounding process_fps for display.
+	func record(n: int, elapsed_us: int, peak_us: int) -> void:
+		rate_missed = rate_missed or n*1000000 < elapsed_us*60
+		interval_missed = interval_missed or peak_us>INTERVAL_BUDGET_US
+
+	func summary(headless_check: bool) -> String:
+		var rate := "NOT_MEASURED" if headless_check else ("MISSED" if rate_missed else "PASS")
+		var interval := "NOT_MEASURED" if headless_check else ("MISSED" if interval_missed else "WITHIN")
+		return "process_rate=%s process_interval_budget=%s display_fps=UNVERIFIED" % [rate,interval]
 
 func empty_window() -> void:
 	# Same viewport and swap settings, before constructing the game.
@@ -287,9 +302,7 @@ func run() -> void:
 	if not ok:
 		push_error("Seed, draw, crossing, edit, simulation or refill mismatch")
 	elif realtime:
-		print("MOTION COMPLETE routes=",routes.size()," process_60_budget=",
-			"UNMEASURED" if headless else ("MISSED" if missed_budget else "WITHIN"),
-			" display_fps=UNVERIFIED")
+		print("MOTION COMPLETE routes=",routes.size()," ",budget.summary(headless))
 	else:
 		print("MOTION PASS")
 	g.finish(int(not ok))
@@ -409,7 +422,7 @@ func report_intervals(stats: RunStats) -> int:
 	if stats.frame_ids.size()!=stats.intervals.size() or stats.frame_prev_ids.size()!=stats.intervals.size():
 		push_error("Process interval and frame-cycle trace lengths differ")
 		return elapsed_us
-	var over_15 := 0
+	var over_16_67 := 0
 	var over_25 := 0
 	var over_33 := 0
 	var adjacent_25 := 0
@@ -422,7 +435,7 @@ func report_intervals(stats: RunStats) -> int:
 	var catchups: Array[Dictionary] = []
 	for i in stats.intervals.size():
 		var us := stats.intervals[i]
-		over_15 += int(us>16670)
+		over_16_67 += int(us>INTERVAL_BUDGET_US)
 		over_25 += int(us>25000)
 		over_33 += int(us>33334)
 		run_25 = run_25+1 if us>25000 else 0
@@ -447,7 +460,7 @@ func report_intervals(stats: RunStats) -> int:
 			catchups.append(sample)
 	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.interval_ms>b.interval_ms)
 	catchups.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.interval_ms>b.interval_ms)
-	print("timing_counts=",{"over_16_67":over_15,"over_25":over_25,"over_33_33":over_33,
+	print("timing_counts=",{"over_16_67":over_16_67,"over_25":over_25,"over_33_33":over_33,
 		"adjacent_over_25":adjacent_25,"longest_over_25_run":peak_run_25,
 		"zero_step_intervals":zero_step_intervals,"single_step_intervals":single_step_intervals,
 		"multi_step_intervals":multi_step_intervals},
@@ -496,14 +509,13 @@ func report_live(route: String, world_seed: int, stats: RunStats) -> bool:
 	print("active_cycles=",active_cycles," catchup_cycles=",catchups," peak_steps=",peak_steps,
 		" peak_draws=",peak_draws," peak_hud=",peak_hud," mismatches=",mismatches)
 	var elapsed := report_intervals(stats)
-	if not stats.intervals.is_empty() and stats.intervals.max()>16670:
-		missed_budget = true
 	report({"physics_tick":stats.physics_ticks,"physics_cycle":physics,"world_cycle":world,
 		"hud_cycle":hud,"simulation":stats.simulation})
 	# The engine consumes --fixed-fps before OS.get_cmdline_args().
 	if elapsed<9500000:
 		push_error("Invalid real-time sample. Run without --fixed-fps at 60 physics ticks/s.")
 		return false
+	budget.record(stats.intervals.size(),elapsed,stats.intervals.max())
 	return ticks==600 and stats.simulation.size()==200 and mismatches==0 and draws>0 \
 		and stats.edits==(100 if route=="edit" else 0)
 
@@ -517,7 +529,7 @@ func report(samples: Dictionary) -> void:
 		var over := 0
 		for us in times:
 			total += us
-			over += int(us>16670)
+			over += int(us>INTERVAL_BUDGET_US)
 		var n := times.size()
 		print("%s n=%d mean=%.3f p95=%.3f p99=%.3f max=%.3f over=%d (%.2f%%) ms" % [
 			key,n,total*.001/n,times[ceili(.95*n)-1]*.001,times[ceili(.99*n)-1]*.001,

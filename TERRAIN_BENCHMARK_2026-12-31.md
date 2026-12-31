@@ -343,4 +343,53 @@ core_motion_bench.gd 仍保留原入口、600 步负载、指标和 MISSED 判�
 
 交付时 origin/main 将包含本轮诊断脚本和文档，窗口版仍未在本轮自动运行。无窗口测量不换算成实机 FPS，且绘制调用监视器不代表 GPU 完工时间。
 
-在最终隔离版 interval-check 中，route core/cross/surface/edit 的进程区间中，零步/单步/多步计数分别为 848/599/0、847/599/0、843/597/1、843/595/2。多步样例带物理 tick 首末值，且与前一个渲染周期分开。surface 的一次 39.737 ms 间隔关联 2 个物理步、34.592 ms terrain callback、0.726 ms weather callback 和 1.245 ms HUD callback；另一次 27.486 ms 间隔有 4 行重建。以上是头显 headless 场景的脚本数据，存在约 144 Hz process 回调与 60 Hz physics 的调度，不用于预测窗口时序，也不把 callbacks 解释为 GPU 时间。\n
+在最终隔离版 interval-check 中，route core/cross/surface/edit 的进程区间中，零步/单步/多步计数分别为 848/599/0、847/599/0、843/597/1、843/595/2。多步样例带物理 tick 首末值，且与前一个渲染周期分开。surface 的一次 39.737 ms 间隔关联 2 个物理步、34.592 ms terrain callback、0.726 ms weather callback 和 1.245 ms HUD callback；另一次 27.486 ms 间隔有 4 行重建。以上是头显 headless 场景的脚本数据，存在约 144 Hz process 回调与 60 Hz physics 的调度，不用于预测窗口时序，也不把 callbacks 解释为 GPU 时间。
+
+## af1ed9a 第六轮窗口复测与预算判定
+
+用户在 Windows 上手动运行原命令。Godot 4.6.3，Intel HD Graphics 630，ANGLE D3D11，60 Hz、VSync 1，请求 1920 × 1080，实际窗口 1920 × 1061，逻辑画布 1280 × 720。seed 73109，四条路线各预热 60 步、测 600 步。
+
+**四路平均进程率都达到 60，四路也都有单次间隔超过 16.67 ms。** 旧摘要的 `process_60_budget=MISSED` 只检查后者。四路 2400 个间隔中有 1188 个超过 16.67 ms，最长 22.466 ms。空场 120 个间隔中也有 62 个超过 16.67 ms，平均仍有 60.04 FPS。较短间隔能抵消较长间隔对均值的影响。超预算次数不能换算成显示丢帧数。
+
+| 场景 | 间隔数 | 累计 ms | process FPS | mean / P95 / P99 / max（ms） | >16.67 ms | draw calls 均值 |
+|---|---:|---:|---:|---|---:|---:|
+| 空场 | 120 | — | 60.04 | 16.656 / 17.789 / 18.691 / 22.518 | 62 | — |
+| core | 600 | 9999.108 | 60.01 | 16.665 / 18.164 / 18.839 / 21.526 | 299 | 89.29 |
+| cross | 600 | 9998.887 | 60.01 | 16.665 / 18.830 / 20.482 / 22.234 | 300 | 120.53 |
+| surface | 600 | 9998.526 | 60.01 | 16.664 / 18.105 / 20.155 / 22.466 | 292 | 161.66 |
+| edit | 600 | 9999.715 | 60.00 | 16.666 / 18.107 / 19.139 / 22.154 | 297 | 161.41 |
+
+| 路线 | world_cycle 均值 ms | hud_cycle 均值 ms | physics_cycle 均值 ms | simulation 均值 ms |
+|---|---:|---:|---:|---:|
+| core | 4.891 | 2.343 | 1.140 | 0.933 |
+| cross | 2.963 | 2.580 | 1.068 | 0.450 |
+| surface | 3.530 | 2.701 | 0.991 | 0.455 |
+| edit | 3.633 | 2.695 | 0.978 | 0.447 |
+
+各路线 600 次世界绘制、600 个引擎渲染帧、200 次液体模拟，追赶和错配均为 0，edit 挖放 100 次。模拟计时包含在物理计时中。空场有 120 个引擎渲染帧。第五轮到第六轮之间增加了计时诊断，未合入地表绘制候选，不能将两轮窗口差异解释为该候选的收益。
+
+### 怎样读时序和摘要
+
+- `game/tests/core_motion_bench.gd` 的 `RunStats.sample_process()` 在相邻 `process_frame` 信号间计时。首次信号建立起点，此前已完成的物理步计入路线总步数。每段间隔关联起点周期的绘制与终点周期已完成的物理步，最后一次绘制后再采一次信号，此时游戏物理已停。因此四路的终点零步 / 单步 / 多步计数都是 1 / 599 / 0，空场为 120 / 0 / 0。
+- `report_intervals()` 在排序前按原顺序生成 `timing_counts`。三个计数 `over_16_67`、`over_25`、`over_33_33` 分别严格比较 **>16670、>25000、>33334 微秒**。后两项对应 60 Hz 下的 1.5 周期和约 2 周期，第三项沿用原整数门槛，恰好 33334 微秒不计入。连续 k 个超过 25 ms 的间隔贡献 k−1 对相邻超限，最长连续长度取各段最大值。四路和空场的后两项、相邻对数和最长连续长度均为 0。
+- `report_live()` 只汇总游戏路线，空场不参与。每路按 `n × 1000000 / elapsed_us` 算进程率，n 取间隔数，累计时间取间隔之和。每路都满足 `n × 1000000 >= elapsed_us × 60` 才给 `process_rate=PASS`，不混合各路线或依赖显示舍入。edit 实际约 60.00171。原有严格预算改名为 `process_interval_budget`，任一路峰值 >16670 微秒就给 `MISSED`，否则为 `WITHIN`。仅在负载与时长校验通过后输出完成摘要。
+- `render_frames` 来自 `Engine.get_frames_drawn()` 的差值，`draws` 记录世界回调次数。两者都无法核验显示器实际呈现时间或唯一画面数，也无法确定抖动来自哪个阶段。
+
+按第六轮样本对照摘要，第一行为用户原始结果，第二行为新规则复算，未重新开窗口。
+
+```text
+MOTION COMPLETE routes=4 process_60_budget=MISSED display_fps=UNVERIFIED
+MOTION COMPLETE routes=4 process_rate=PASS process_interval_budget=MISSED display_fps=UNVERIFIED
+```
+
+### 隔离回归与复验
+
+2026-12-31 16:47–16:50（UTC+8）同版 Godot 无窗口隔离副本，应用数据目录独立。新增 `res://tests/motion_budget.gd` 用上述四组累计时间和峰值核对摘要，覆盖 600 个间隔累计 10 秒和多 1 微秒、峰值 16670 和 16671 微秒、快路线不能掩盖慢路线，以及无窗口状态。结果 `MOTION BUDGET PASS`。
+
+`--interval-check` 完成四路，错配均为 0，每路物理 600 步、液体 200 次，挖放 100 次。星核原始三档超限 9 / 2 / 1，追赶 4 次，其他三路三档超限与追赶均为 0。无窗口只验证采样，摘要为 `process_rate=NOT_MEASURED process_interval_budget=NOT_MEASURED display_fps=UNVERIFIED`。固定 `--headless --fixed-fps 60` 另跑完整四路和回填检查，各 600 次绘制，`MOTION PASS`。日志无错误或警告。本轮只改测试与记录，游戏、VSync、路线、原始计数和阈值保持不变。
+
+Windows 用户手动复测仍用原命令。
+
+```powershell
+& 'G:\spacebound\.cache\terrain1231\Godot_v4.6.3-stable_win64_console.exe' --path G:/spacebound/game --resolution 1920x1080 --script res://tests/core_motion_bench.gd -- --window-bench
+```

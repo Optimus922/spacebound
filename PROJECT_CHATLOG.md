@@ -376,4 +376,10 @@ foreach ($name in 'import','environment_grid','liquid','rain','liquid_module','o
 
 - 用户第五轮窗口复测 a4ef000 在 surface/edit 录得 58.91/59.12 process FPS，P99 25.638/25.626 ms，门槛仍 MISSED；空场本身有 58/120 个间隔超过 16.67 ms，不能把阈值比例当作掉帧率。[窗口结果、重建/天气调查和复测命令](TERRAIN_BENCHMARK_2026-12-31.md#a4ef000-用户第五轮复测与帧间隔关联诊断)。
 - 隔离固定负载记录发现 surface/edit 每 600 步重建 2023/2324 行，局部邻近数据变化多是空气/水互换。筛选相邻行真实绘制依赖的候选减少约三成行，但多轮整帧 mean/P95/P99 没有稳定改善，因此未改正式绘制路径。天气遮挡约 0.77 ms mean，测量未显示它与地形重建同步成为确定主因。
-- 基准新增低扰动逐周期汇总。每条慢样本把间隔分成前一绘制周期与当前已完成物理周期，给出 draw callbacks、世界/HUD/地形/天气及重建行、当前物理步和模拟值，并单列 catch-up。只在测量结束打印，不把 residual 或 callback 计时当 GPU 完工。诊断在隔离 interval-check 和固定负载下验证，窗口呈现仍待用户复测。\n
+- 基准新增低扰动逐周期汇总。每条慢样本把间隔分成前一绘制周期与当前已完成物理周期，给出 draw callbacks、世界/HUD/地形/天气及重建行、当前物理步和模拟值，并单列 catch-up。只在测量结束打印，不把 residual 或 callback 计时当 GPU 完工。诊断在隔离 interval-check 和固定负载下验证，窗口呈现仍待用户复测。
+
+## 2026-12-31｜第六轮窗口平均进程率与单间隔预算
+
+- 用户在 Windows 60 Hz VSync 1、1920 × 1061 窗口复测 `af1ed9a`。星核 / 跨区 / 地表 / 挖放平均进程率 60.01 / 60.01 / 60.01 / 60.00，各 600 个引擎渲染帧，无追赶、无错配。四路 1188/2400 个间隔超过 16.67 ms，空场 62/120，均无超过 25 ms 的间隔。实际显示呈现仍未验证。[第六轮数据与判定](TERRAIN_BENCHMARK_2026-12-31.md#af1ed9a-第六轮窗口复测与预算判定)。
+- 旧 `process_60_budget=MISSED` 由任一路任一间隔 >16670 微秒触发。新摘要按同一批样本复算为 `process_rate=PASS process_interval_budget=MISSED display_fps=UNVERIFIED`。每路累计进程率按未舍入值判断，单间隔阈值与原始计数照旧。只改基准摘要和测试文档，未调整游戏负载或 VSync。隔离无窗口预算边界、四路间隔检查和固定步回归均通过，未另开图形窗口。
+- Mac 接续时在本地仓库的 `main` 分支运行 `git pull --ff-only origin main`。窗口数据来自 Windows，未验证 Mac 呈现。
