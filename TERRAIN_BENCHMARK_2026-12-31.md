@@ -1,6 +1,6 @@
 # 分块地形与移动帧时复验 · 2026-12-31
 
-Windows 10 Pro 22H2（19045），Intel Core i5-7400 @ 3.00 GHz，Godot 4.6.3.stable.official.7d41c59c4 标准版 console。主项目仍用 1280 × 720 逻辑画布、16 像素格、Compatibility、nearest 与等比缩放。下表只测无窗口 CPU 时间，尚未测 Windows 图形窗口、GPU、最终显示帧率或 macOS。
+Windows 10 Pro 22H2（19045），Intel Core i5-7400 @ 3.00 GHz，Godot 4.6.3.stable.official.7d41c59c4 标准版 console。主项目仍用 1280 × 720 逻辑画布、16 像素格、Compatibility、nearest 与等比缩放。下方记录了玩家在旧版的窗口实测。修复后只做了隔离无窗口验证，实机帧率待复测。
 
 ## 如何复验
 
@@ -17,14 +17,35 @@ $godot = ".\.cache\godot-4.6.3\Godot_v4.6.3-stable_win64_console.exe"
 ### Windows 图形窗口，仅由玩家手动启动
 
 ```powershell
-& $godot --path game --resolution 1920x1080 --script res://tests/core_motion_bench.gd -- --window-bench
+& 'G:\spacebound\.cache\godot-4.6.3\Godot_v4.6.3-stable_win64_console.exe' --path G:/spacebound/game --resolution 1920x1080 --script res://tests/core_motion_bench.gd -- --window-bench
 ```
 
 可把参数换成 `2560x1440`。执行测试时游戏在加入场景树前已设置 `isolated`，不读写正式进度。保持窗口前台，期间不输入、不拖动，完成四段后自动退出。请记录每段的 `window` 实际客户区、`viewport` 逻辑区域、`draws`、`ticks`、`edits`、`vsync`、`refresh_hz`、`process_fps` 和 `process_interval`。如系统调整了窗口，以日志为准。普通开游戏无需加载测试脚本。
 
 `process_fps` 用相邻 `process_frame` 信号的样本数除以实逝秒数，另列 P95、P99、最大间隔以及超过 16.67 ms 的数量和比例。它衡量主循环，物理更新可能合并或一帧内没有更新。比较 `draws` 与 `ticks` 可发现合帧。默认 VSync=1（启用），刷新率、驱动、合成器、限帧和排队会影响结果，-1 表示未取得刷新率。60 Hz 附近的微小抖动也可能计入慢帧。主循环间隔不能直接测量 GPU 完工、帧实际显示的时间或重复画面。不要传固定帧率参数，Godot 会消费部分命令行参数，脚本只能额外识别明显快进的样本。
 
-仅检查统计和退出逻辑时，改用 `--headless --path game --script res://tests/core_motion_bench.gd -- --interval-check`，这条路径已在无窗口下通过四段并输出 `MOTION PASS`。无窗口误传 `--window-bench` 已确认返回 1。未自动启动任何图形窗口。
+### 追赶物理步时重复绘制的证据
+
+玩家在 `ce1a2b8` 对应版本用上述参数运行。Intel HD Graphics 630，驱动 27.20.100.8280，Godot 4.6.3 提示原生 OpenGL 支持差并切到 ANGLE D3D11。实际客户区 1920 × 1061，逻辑区域 1280 × 720，VSync 1、刷新率 60 Hz、物理 60 Hz、max_fps 0。种子 73109，每段预热 60 步，再跑 600 步。每段均有 600 次世界回调，全部间隔超过 16.67 ms，edit 修改 100 次。
+
+| 旧版窗口 | elapsed_ms | 间隔数 | 平均 ms | P99 ms | process_fps |
+|---|---:|---:|---:|---:|---:|
+| core | 9975.918 | 229 | 43.563 | 53.136 | 22.96 |
+| cross | 9908.673 | 159 | 62.319 | 79.014 | 16.05 |
+| surface | 9924.295 | 157 | 63.212 | 88.357 | 15.82 |
+| edit | 9944.620 | 164 | 60.638 | 78.256 | 16.49 |
+
+旧版 `game/tests/core_motion_bench.gd:54–60` 在引擎调用 `_draw` 时计数，未从物理循环手调绘制。第 183–186 行只在离线模式运行补液压力测试。旧版结束的 `MOTION PASS` 只检查部分功能。正式游戏的 `game.gd:909,919,996` 每步更新 HUD 与活动世界，`view.gd:169–247,1028–1032` 每步准备灯光、请求世界重绘，再请求前景重绘。
+
+Godot 4.6.3-stable 的 `main/main.cpp` 物理循环与 `scene/main/scene_tree.cpp::physics_process` 会刷新消息队列。`scene/main/canvas_item.cpp::queue_redraw` 在请求待处理期间去重，`_redraw_callback` 清除已有绘制指令，回调结束后解除去重。地形自建 RID 也会清掉动态段再提交，静态段按变化刷新。隔离固定 15 Hz 探针按 `Engine.get_process_frames()` 分组，同一完整周期 4 步原本触发世界、前景和 HUD 各 4 次，改后各 1 次。可以确认重复构建命令，不能由此推断同帧叠画 4 层、提交 4 个 GPU 帧或判断驱动耗时。
+
+### 新版如何读数
+
+- `view.tick` 仍逐步积分相机、震动和无人机，保留瞄准坐标与裁剪范围。`view._process` 合并请求，`_draw` 从最终状态准备灯光、地形和前景。`game._process` 合并 HUD 更新，保留鼠标、语言和菜单触发。物理、攻击、编辑、液体和碰撞频率不变。离线 `--fixed-fps 60` 仍输出 `MOTION PASS` 和原轨迹字段。原 `lights` 计时改名 `view_tick`，灯光扫描已从 physics 移到 draw，跨版本比较优先看整帧。
+- 窗口先空场预热 15 个进程周期并采 120 个间隔，随后加载游戏。空场也慢时需要先看窗口与呈现链。空场快且场景慢时，结合 CPU 分项、批次和引擎帧继续排查。差值包含场景提交、驱动、同步和调度等影响，无法直接当作 GPU 时间。
+- 每段测量在第 600 步后暂停测试角色所在的游戏节点物理更新，等末次绘制完成后再切换路线。`process_interval` 从第一组采样步之后的进程信号量到末次绘制后的下一信号。首组物理耗时单列在 CPU 样本内，首尾与 10 秒模拟时间可能相差一个周期左右。高刷新率时无物理步的周期也计进程间隔。以 `active_cycles`、`catchup_cycles`、`peak_steps` 检查追赶，世界、前景与 HUD 每个活动周期应各一次，`mismatches=0` 同时检查绘制时读到该周期最后一个物理步。
+- `physics_tick` 量单步游戏脚本，`physics_cycle` 汇总同周期的这些步，已包含 `simulation`。每段液体模拟 200 次。`world_cycle` 含世界和前景脚本，`hud_cycle` 量 HUD 脚本。它们不含全部引擎、测试驱动、编辑准备和呈现成本。`render_frames` 是引擎绘制帧增量，`draw_calls_mean` 采样上次引擎绘制的批次数并按进程间隔平均，无窗口时不可用。
+- 实时模式成功完成输出 `MOTION COMPLETE`。任一游戏路线有进程间隔超过 16.67 ms 就标记 `process_60_budget=MISSED`，其余为 `WITHIN`。这是严格的主循环预算检查，轻微抖动也计入。无窗口为 `UNMEASURED`。实际屏幕呈现始终标 `display_fps=UNVERIFIED`。无窗口检查可用 `--headless --max-fps 15 --path game --script res://tests/core_motion_bench.gd -- --interval-check`，去掉限速可检查空闲周期。
 
 ### 手动检查画面与交互
 

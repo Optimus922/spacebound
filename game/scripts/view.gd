@@ -77,6 +77,7 @@ var shake := 0.0
 var clock := 0.0
 var night := 0.0
 var horizon := 0.0
+var redraw_pending := false
 var first_x: int
 var first_y: int
 var last_x: int
@@ -186,6 +187,16 @@ func tick(dt: float) -> void:
 	var hour: float = game.hour()
 	night = 1.0 - smoothstep(4.0, 6.5, hour) + smoothstep(17.0, 20.5, hour)
 	horizon = Planet.SEA * T - cam.y
+	redraw_pending = true
+
+func _process(_dt: float) -> void:
+	# Godot can flush queue_redraw after EACH catch-up tick. Keep camera
+	# integration and aiming on physics time, submit only the final state.
+	if redraw_pending:
+		redraw_pending = false
+		queue_redraw()
+
+func _prepare_lights() -> void:
 	var count := 0
 	for p in [Planet.LANDER - Vector2(0, 35), Planet.BEACON - Vector2(0, 50)]:
 		lamps[count] = p - cam
@@ -244,7 +255,6 @@ func tick(dt: float) -> void:
 	darkness.set_shader_parameter("glow_count", glow_count)
 	darkness.set_shader_parameter("lamps", lamps)
 	terrain_layer.position = -cam
-	queue_redraw()
 
 func _glow(p: Vector2, radius: float, color: Color, alpha: float) -> void:
 	painter.draw_texture_rect(LIGHT, Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),false,Color(color, alpha))
@@ -1028,6 +1038,7 @@ func _weather() -> void:
 func _draw() -> void:
 	if not planet:
 		return
+	_prepare_lights()
 	# Also refresh actors on redraws outside tick (e.g. leaving the intro).
 	foreground.queue_redraw()
 	painter = self

@@ -87,6 +87,7 @@ var respawn_time := 0.0
 var mouse_active := false
 var focused := true
 var closing := false
+var hud_dirty := false
 
 func _ready() -> void:
 	var demo := false
@@ -220,7 +221,7 @@ func cycle_language() -> void:
 	TranslationServer.set_locale(locale)
 	get_window().title = tr("TITLE")
 	toast_time = 0
-	hud.queue_redraw()
+	hud_dirty = true
 	if not isolated:
 		var cfg := ConfigFile.new()
 		cfg.set_value("display","language",locale)
@@ -517,7 +518,7 @@ func show_menu(id: String) -> void:
 	recall = 0
 	jump_tap = false
 	hud.reset_focus()
-	hud.queue_redraw()
+	hud_dirty = true
 
 func _fit_startup_window() -> void:
 	if not OS.has_feature("pc") or DisplayServer.get_name() == "headless" or Engine.is_embedded_in_editor():
@@ -808,7 +809,7 @@ func _input(event: InputEvent) -> void:
 		mouse_active = true
 		if event is InputEventMouseMotion and menu == "audio" and hud.dragging >= 0:
 			hud.slide()
-		hud.queue_redraw()
+		hud_dirty = true
 	if event is InputEventMouseButton:
 		if menu in Deck.PANELS or (menu=="" and (cabin.inside or deck.street)):
 			if event.pressed:
@@ -900,13 +901,19 @@ func _input(event: InputEvent) -> void:
 	elif key==KEY_MINUS or key==KEY_EQUAL:
 		work.cycle(-1 if key==KEY_MINUS else 1)
 
+func _process(_dt: float) -> void:
+	# Coalesce mouse, menu and physics updates, including input-only frames.
+	if hud_dirty:
+		hud_dirty = false
+		hud.queue_redraw()
+
 func _physics_process(dt: float) -> void:
 	ticks += 1
+	hud_dirty = true
 	_tick_autosave(dt)
 	if menu == "intro":
 		intro.tick(self,dt)
 		sound.tick(dt)
-		hud.queue_redraw()
 		if capture != "" and ticks == 360:
 			_capture()
 		return
@@ -916,7 +923,6 @@ func _physics_process(dt: float) -> void:
 	saving_time -= dt
 	label_time -= dt
 	sound.tick(dt)
-	hud.queue_redraw()
 	if menu == "flight":
 		flight += dt
 		if flight >= TRANSIT:

@@ -1,10 +1,46 @@
 extends SceneTree
 
-# Run headless at --fixed-fps 60. The intervals include instrumentation and
-# overlap (e.g. tick is part of physics). No GPU or present time is measured.
+# Offline: --headless --fixed-fps 60. Live: -- --window-bench, or headless
+# -- --interval-check. CPU timings overlap and don't measure GPU completion.
 const Game = preload("res://scripts/game.gd")
 const Planet = preload("res://scripts/planet.gd")
 const View = preload("res://scripts/view.gd")
+
+class Cycle:
+	var steps := 0
+	var physics_us := 0
+	var draws := 0
+	var foregrounds := 0
+	var hud_draws := 0
+	var world_us := 0
+	var hud_us := 0
+	var last_tick := -1
+	var drawn_tick := -1
+
+class RunStats:
+	var cycles: Dictionary[int,Cycle] = {}
+	var intervals: Array[int] = []
+	var physics_ticks: Array[int] = []
+	var simulation: Array[int] = []
+	var last_process := 0
+	var render_start := 0
+	var calls := 0
+	var edits := 0
+
+	func cycle() -> Cycle:
+		var id := Engine.get_process_frames()
+		if not cycles.has(id):
+			cycles[id] = Cycle.new()
+		return cycles[id]
+
+	func sample_process() -> void:
+		var now := Time.get_ticks_usec()
+		if last_process:
+			intervals.append(now-last_process)
+			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		else:
+			render_start = Engine.get_frames_drawn()
+		last_process = now
 
 class TimedPlanet extends Planet:
 	var simulation := 0
@@ -20,12 +56,13 @@ class TimedSave extends Game.SaveData:
 		return w
 
 class TimedView extends View:
+	var stats: RunStats
 	var draw_us := 0
 	var terrain := 0
 	var caves := 0
 	var flora := 0
 	var walls := 0
-	var lights := 0
+	var tick_us := 0
 	var liquid_count := 0
 	var frames := 0
 	var post_frames := 0
@@ -40,6 +77,10 @@ class TimedView extends View:
 		super()
 		post = Time.get_ticks_usec()-post
 		post_frames += 1
+		if stats:
+			var cycle := stats.cycle()
+			cycle.foregrounds += 1
+			cycle.world_us += post
 
 	func _weather() -> void:
 		var start := Time.get_ticks_usec()
@@ -49,7 +90,7 @@ class TimedView extends View:
 	func tick(dt: float) -> void:
 		var start := Time.get_ticks_usec()
 		super(dt)
-		lights = Time.get_ticks_usec()-start
+		tick_us = Time.get_ticks_usec()-start
 
 	func _draw() -> void:
 		var start := Time.get_ticks_usec()
@@ -58,6 +99,11 @@ class TimedView extends View:
 		super()
 		draw_us = Time.get_ticks_usec()-start
 		frames += 1
+		if stats:
+			var cycle := stats.cycle()
+			cycle.draws += 1
+			cycle.drawn_tick = game.ticks
+			cycle.world_us += draw_us
 
 	func _terrain() -> void:
 		var start := Time.get_ticks_usec()
@@ -79,9 +125,20 @@ class TimedView extends View:
 		super()
 		walls = Time.get_ticks_usec()-start
 
+class OfflineView extends TimedView:
 	func _liquid(x: int, y: int, p: Vector2) -> void:
 		super(x,y,p)
 		liquid_count += 1
+
+class TimedHud extends Game.Hud:
+	var stats: RunStats
+	func _draw() -> void:
+		var start := Time.get_ticks_usec()
+		super()
+		if stats:
+			var cycle := stats.cycle()
+			cycle.hud_draws += 1
+			cycle.hud_us += Time.get_ticks_usec()-start
 
 class TimedGround extends Game.Ground:
 	var follow_us := 0
@@ -93,10 +150,23 @@ class TimedGround extends Game.Ground:
 class TimedGame extends Game:
 	var physics := 0
 	var save_us := 0
+	var stats: RunStats
+	var stop_tick := -1
 	func _physics_process(dt: float) -> void:
 		var start := Time.get_ticks_usec()
 		super(dt)
 		physics = Time.get_ticks_usec()-start
+		if stats:
+			stats.physics_ticks.append(physics)
+			var cycle := stats.cycle()
+			cycle.steps += 1
+			cycle.last_tick = ticks
+			cycle.physics_us += physics
+			var world: TimedPlanet = planet
+			if world.simulation:
+				stats.simulation.append(world.simulation)
+			if ticks == stop_tick:
+				set_physics_process(false)
 
 	func _tick_autosave(dt: float) -> void:
 		var start := Time.get_ticks_usec()
@@ -132,20 +202,23 @@ func refill_probe(w: TimedPlanet, samples: Dictionary) -> bool:
 # Render-loop intervals can span zero or several physics ticks. Sample the
 # process signal separately and never infer FPS from fixed simulation steps.
 var realtime := false
-var measuring := false
-var last_process := 0
-var intervals: Array[int] = []
+var headless := false
+var missed_budget := false
 
-func sample_process() -> void:
-	if not measuring:
-		return
-	var now := Time.get_ticks_usec()
-	if last_process:
-		intervals.append(now-last_process)
-	last_process = now
+func empty_window() -> void:
+	# Same viewport and swap settings, before constructing the game.
+	for i in 15:
+		await process_frame
+	var stats := RunStats.new()
+	stats.sample_process()
+	for i in 120:
+		await process_frame
+		stats.sample_process()
+	print("control=empty window=",root.size," viewport=",root.get_visible_rect().size)
+	report_intervals(stats)
 
 func run() -> void:
-	var headless := DisplayServer.get_name()=="headless"
+	headless = DisplayServer.get_name()=="headless"
 	var args := OS.get_cmdline_user_args()
 	realtime = "--window-bench" in args or "--interval-check" in args
 	if realtime:
@@ -153,10 +226,11 @@ func run() -> void:
 			push_error("Use --window-bench with a window or --interval-check headless, without --fixed-fps")
 			quit(1)
 			return
-		process_frame.connect(sample_process)
 		print("mode=", "HEADLESS INTERVAL CHECK ONLY" if headless else "WINDOW PROCESS INTERVALS",
 			" display=",DisplayServer.get_name()," logical=",View.VIEW_SIZE,
 			" physics_hz=",Engine.physics_ticks_per_second," max_fps=",Engine.max_fps)
+		if not headless:
+			await empty_window()
 	elif not headless:
 		push_error("Use --window-bench for real-time measurements")
 		quit(1)
@@ -164,7 +238,10 @@ func run() -> void:
 	seed(73109)
 	var g := TimedGame.new()
 	g.isolated = true
-	var v := TimedView.new()
+	var v := TimedView.new() if realtime else OfflineView.new()
+	if realtime:
+		g.hud.free()
+		g.hud = TimedHud.new()
 	g.storage = TimedSave.new()
 	var ground := TimedGround.new()
 	g.view.free()
@@ -175,17 +252,23 @@ func run() -> void:
 	await physics_frame
 	var w: TimedPlanet = g.planet
 	var ok := w.world_seed == 73109
-	var routes := ["core","cross","surface","edit"] if View.VIEW_WIDTH == 1280 else ["core","cross"]
+	var routes := ["core","cross","surface","edit"] if realtime or View.VIEW_WIDTH == 1280 else ["core","cross"]
 	for route in routes:
+		if realtime and not g.is_physics_processing():
+			await physics_frame
+			g.set_physics_process(true)
 		if not await sweep(g,v,w,ground,route):
 			ok = false
-			break
 	if not realtime:
 		var probe := {}
 		ok = refill_probe(w,probe) and ok
 		report(probe)
 	if not ok:
 		push_error("Seed, draw, crossing, edit, simulation or refill mismatch")
+	elif realtime:
+		print("MOTION COMPLETE routes=",routes.size()," process_60_budget=",
+			"UNMEASURED" if headless else ("MISSED" if missed_budget else "WITHIN"),
+			" display_fps=UNVERIFIED")
 	else:
 		print("MOTION PASS")
 	g.finish(int(not ok))
@@ -208,11 +291,16 @@ func sweep(g: TimedGame, v: TimedView, w: TimedPlanet, ground: TimedGround, rout
 	var rebuilds := 0
 	var peak := 0
 	var trace := 0
-	intervals.clear()
-	last_process = 0
+	var stats := RunStats.new()
+	var initial_ticks := g.ticks
+	var initial_liquid := g.liquid_tick
 	for i in range(-60,600):
 		if realtime and i==0:
-			measuring = true
+			g.stats = stats
+			g.stop_tick = g.ticks+600
+			v.stats = stats
+			(g.hud as TimedHud).stats = stats
+			process_frame.connect(stats.sample_process)
 		var start := Time.get_ticks_usec()
 		w.simulation = 0
 		ground.follow_us = 0
@@ -225,6 +313,7 @@ func sweep(g: TimedGame, v: TimedView, w: TimedPlanet, ground: TimedGround, rout
 			v.snap()
 		var changed := route=="edit" and i>=0 and i%6==0
 		if changed:
+			stats.edits += 1
 			# Exercise the same packed world and collision refresh as local building,
 			# independent of inventory, reach and input timing.
 			var x := Planet.HOME
@@ -232,12 +321,15 @@ func sweep(g: TimedGame, v: TimedView, w: TimedPlanet, ground: TimedGround, rout
 			w.write(x,y,Planet.CRYSTAL if i%12==0 else Planet.AIR)
 			w.walls[y*w.cols+x] = Planet.GLASS if i%12==0 else 0
 			ground.refresh(y)
-		await physics_frame
+		if realtime and i==599:
+			# Finish this physics step, its idle redraw and the engine frame.
+			# Don't advance game simulation or change routes mid-catch-up.
+			await process_frame
+			await process_frame
+		else:
+			await physics_frame
 		var elapsed := Time.get_ticks_usec()-start
 		if realtime:
-			if i<0:
-				frames = v.frames
-				posts = v.post_frames
 			continue
 		var block := Vector2i(v.cam/512.0)
 		if i==-60:
@@ -251,7 +343,7 @@ func sweep(g: TimedGame, v: TimedView, w: TimedPlanet, ground: TimedGround, rout
 		coverage += (v.last_x-v.first_x)*(v.last_y-v.first_y)
 		trace = hash([trace,v.cam,v.liquid_count])
 		var results := {"frame":elapsed,"physics":g.physics,"save":g.save_us,"ground":ground.follow_us,
-			"lights":v.lights,"draw":v.draw_us+(v.post if separate else 0),"post":v.post,"weather":v.live,"terrain":v.terrain,
+			"view_tick":v.tick_us,"draw":v.draw_us+(v.post if separate else 0),"post":v.post,"weather":v.live,"terrain":v.terrain,
 			"caves":v.caves,"walls":v.walls,"flora":v.flora}
 		if block!=previous:
 			results.boundary = elapsed
@@ -270,23 +362,11 @@ func sweep(g: TimedGame, v: TimedView, w: TimedPlanet, ground: TimedGround, rout
 				samples[key] = []
 			samples[key].append(results[key])
 	if realtime:
-		measuring = false
-		if intervals.is_empty():
-			return false
-		var elapsed_us := 0
-		for us in intervals:
-			elapsed_us += us
-		# The engine consumes --fixed-fps before OS.get_cmdline_args().
-		# Reject runs where simulated time overtakes the wall clock.
-		if elapsed_us < 9500000:
-			push_error("Invalid real-time sample. Run without --fixed-fps at 60 physics ticks/s.")
-			return false
-		print("route=",route," seed=",w.world_seed," warmup_ticks=60 ticks=600 draws=",v.frames-frames,
-			" edits=",100 if route=="edit" else 0," window=",root.size," viewport=",root.get_visible_rect().size,
-			" vsync=",DisplayServer.window_get_vsync_mode()," refresh_hz=",DisplayServer.screen_get_refresh_rate(root.current_screen),
-			" elapsed_ms=%.3f process_fps=%.2f"%[elapsed_us*.001,intervals.size()*1e6/elapsed_us])
-		report({"process_interval":intervals})
-		return v.frames>frames and v.post_frames-posts==v.frames-frames
+		process_frame.disconnect(stats.sample_process)
+		g.stats = null
+		v.stats = null
+		(g.hud as TimedHud).stats = null
+		return report_live(route,w.world_seed,stats) and g.ticks-initial_ticks==660 and g.liquid_tick-initial_liquid==660
 	print("route=",route," width=",View.VIEW_WIDTH," seed=",w.world_seed," draws=",v.frames-frames,
 		" liquid=",count," coverage=",coverage," trace=",trace," rows=",rebuilds," peak=",peak)
 	report(samples)
@@ -294,9 +374,76 @@ func sweep(g: TimedGame, v: TimedView, w: TimedPlanet, ground: TimedGround, rout
 		and (route!="core" or count>0) and (route!="cross" or samples.has("boundary")) \
 		and (route!="edit" or samples.get("edit",[]).size()==100)
 
+func report_intervals(stats: RunStats) -> int:
+	var elapsed_us := 0
+	for us in stats.intervals:
+		elapsed_us += us
+	if elapsed_us == 0:
+		return 0
+	var n := stats.intervals.size()
+	var rendered := Engine.get_frames_drawn()-stats.render_start
+	print("elapsed_ms=%.3f process_fps=%.2f"%[elapsed_us*.001,n*1e6/elapsed_us],
+		" render_frames=",rendered,
+		" draw_calls_mean=","N/A" if headless or rendered==0 else "%.2f"%(float(stats.calls)/n))
+	report({"process_interval":stats.intervals})
+	return elapsed_us
+
+func report_live(route: String, world_seed: int, stats: RunStats) -> bool:
+	var physics := []
+	var world := []
+	var hud := []
+	var ticks := 0
+	var draws := 0
+	var posts := 0
+	var hud_draws := 0
+	var catchups := 0
+	var peak_steps := 0
+	var peak_draws := 0
+	var peak_hud := 0
+	var active_cycles := 0
+	var mismatches := 0
+	for cycle: Cycle in stats.cycles.values():
+		ticks += cycle.steps
+		draws += cycle.draws
+		posts += cycle.foregrounds
+		hud_draws += cycle.hud_draws
+		catchups += int(cycle.steps>1)
+		peak_steps = maxi(peak_steps,cycle.steps)
+		peak_draws = maxi(peak_draws,cycle.draws)
+		peak_hud = maxi(peak_hud,cycle.hud_draws)
+		# Mouse input can update the HUD even on a zero-step cycle.
+		if cycle.hud_draws:
+			hud.append(cycle.hud_us)
+		if cycle.steps==0 and cycle.draws==0 and cycle.foregrounds==0:
+			continue
+		active_cycles += 1
+		if cycle.draws!=1 or cycle.foregrounds!=1 or cycle.drawn_tick!=cycle.last_tick or cycle.hud_draws!=1:
+			mismatches += 1
+		physics.append(cycle.physics_us)
+		world.append(cycle.world_us)
+	print("route=",route," seed=",world_seed," warmup_ticks=60 ticks=",ticks," draws=",draws,
+		" foregrounds=",posts," hud_draws=",hud_draws," edits=",stats.edits,
+		" window=",root.size," viewport=",root.get_visible_rect().size,
+		" vsync=",DisplayServer.window_get_vsync_mode()," refresh_hz=",DisplayServer.screen_get_refresh_rate(root.current_screen))
+	print("active_cycles=",active_cycles," catchup_cycles=",catchups," peak_steps=",peak_steps,
+		" peak_draws=",peak_draws," peak_hud=",peak_hud," mismatches=",mismatches)
+	var elapsed := report_intervals(stats)
+	if not stats.intervals.is_empty() and stats.intervals.max()>16670:
+		missed_budget = true
+	report({"physics_tick":stats.physics_ticks,"physics_cycle":physics,"world_cycle":world,
+		"hud_cycle":hud,"simulation":stats.simulation})
+	# The engine consumes --fixed-fps before OS.get_cmdline_args().
+	if elapsed<9500000:
+		push_error("Invalid real-time sample. Run without --fixed-fps at 60 physics ticks/s.")
+		return false
+	return ticks==600 and stats.simulation.size()==200 and mismatches==0 and draws>0 \
+		and stats.edits==(100 if route=="edit" else 0)
+
 func report(samples: Dictionary) -> void:
 	for key in samples:
 		var times: Array = samples[key]
+		if times.is_empty():
+			continue
 		times.sort()
 		var total := 0
 		var over := 0
