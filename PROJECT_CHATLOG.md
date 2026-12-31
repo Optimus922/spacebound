@@ -302,3 +302,41 @@
 - Godot 4.6.3 的 20 组完整回归共 19,864 项通过；像素绘制调整后，再运行八组相关回归共 1,797 项通过：canvas 379、field_input 4、arsenal 70、smoke 43、liquid 1,216、liquid_module 15、ocean 29、rain 41。图形渲染的降雨截图测试 43/43，保存中英文 1280 × 720 图像到临时目录。
 - 本机 `core_motion_bench.gd` 固定 seed 73109、预热 60 帧并采样 600 帧，最终两次整帧均值 13.933 / 13.896 ms，P95 16.694 / 16.693 ms；绘制准备均值 7.843 / 7.797 ms，液体绘制均值 2.359 / 2.425 ms。CPU/headless 的 P95 接近并略高于 16.67 ms 参考预算，含计时与帧调度波动，不代表 GPU 帧率。此前相同本机脚本、恢复原生画布但尚未细化液面时的一次样本为 12.895 / 15.468 ms，单次与两次平均不足以证明细化产生确定的性能回退。README 中 1280 × 720 对 640 × 360 的 Windows CPU 基准分别为 12.420 / 14.895 ms 与 7.327 / 9.783 ms，但低分辨率版本的扫描范围仅约四分之一，且硬件与本机不同。
 - `tools/package_macos.py` 重新导出九个应用；签名逐个通过 `codesign --verify --deep --strict`，应用主二进制均含 arm64 与 x86_64。Biomes 包无窗口启动 120 帧通过，绝对路径为 `/Users/huoqing/projects/godotprojects/spacebound/build/Tidewake-Biomes.app`。实际 1920 × 1080 屏幕缩放观感、长时间活动液体的清晰度和 Intel Iris Plus 655 的真实帧率仍需人工试玩确认。
+
+## 2026-12-31：E0a 只读环境网格（Windows，UTC+8）
+
+- 10:45 在 main `d57852b` 核对[用户提供的环境系统架构文档](StarExplorer_Godot_Technical_Architecture_v0.2_EnvironmentSystem.md)。第 19 章在第 1153–1838 行，文件名为 v0.2，原文仍写 v0.1。保留原文的换行、行尾空格和末尾空行，SHA-256 为 `33CDB2D9F00439D2296313A3A344CFD2C373537F575E3BFF2B9FFD0BC5CE3E60`。移除当前版本的旧文件，未发现需迁移的旧链接。
+- `scripts/world/chunk_layout.gd` 双轴向下取整，默认边长 32 可调。测试含负整倍数、逆变换、边长 7、4096 × 432 末块 16 行和 512 × 144 末块 1 × 4。`scripts/environment/core/environment_grid.gd` 从 Planet 读取标量并返回只读字典。墙按实际列数寻址，旧版 `Planet.wall()` 的固定行宽不适合小图。区分域外、未加载和已加载空格。当前整图常驻，测试用外部回调模拟区块可用性。未增加写入口、第二份世界数据或主循环调用，未改生成、渲染、物理、液体模拟或存档。
+- 10:48:59–10:49:17 隔离导入耗时 17.993 秒。首轮发现测试中的字典方法引用报错而进程仍返回 0，改为显式回调并检查各组是否执行完毕。重新导入后，10:52:18–10:56:34 的复测日志显示 617/617 通过，未见脚本错误。以 73109 异或各星种子掩码，按 Planet 原始行列顺序遍历全部 8,847,360 格，逐格比较前景、液种、液量、墙、固体、保护区、天然源。共覆盖 71,646 个星核源格、222,956 个海洋源格和 58,540 个保护格，含边界及每星地表和地下池的八种液体。另在测试世界覆盖天然源、添加墙和设置非满液量，检查新读数及查询前后世界数据的独立序列化快照一致。
+- 五星对照循环分别用时 37.011、37.393、64.653、43.444、48.881 秒，包含旧接口、网格查询和比较，部分时段与其他测试重叠。只在 Windows Godot 4.6.3.stable.official.7d41c59c4 无窗口验证，未测 GPU、帧率、真实分块流送或正式存档。此次止于 E0a。
+- 10:56:20–11:03:59 串行运行九组已有回归，共 19,024/19,024 通过。各组通过数和进程耗时为 liquid 1,216（124.528 秒）、rain 41（17.690 秒）、liquid_module 15（6.450 秒）、ocean 29（42.564 秒）、autosave 23（19.894 秒）、smoke 43（20.088 秒）、canvas 379（6.748 秒）、biomes 17,232（199.852 秒）、depths 46（20.380 秒），覆盖临时槽位自动保存、旧版双星和扩图前存档恢复。未启动游戏窗口或写入正式存档。
+
+在仓库根目录用独立 Windows PowerShell 进程复验。将项目副本和 Godot 的用户、编辑器数据都放在本次新建的 `.cache` 子目录，用测试脚本的临时槽位。完成后核对各日志末尾通过数，再关闭该 PowerShell 进程。
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$root = Join-Path (Get-Location) ('.cache/e0a-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+$proj = Join-Path $root 'game'
+$env:APPDATA = Join-Path $root 'roaming'
+$env:LOCALAPPDATA = Join-Path $root 'local'
+New-Item -ItemType Directory -Path $root,$proj,$env:APPDATA,$env:LOCALAPPDATA | Out-Null
+New-Item -ItemType File -Path (Join-Path $root '_sc_') | Out-Null
+Copy-Item '.cache/godot-4.6.3/Godot_v4.6.3-stable_win64*.exe' -Destination $root
+Get-ChildItem -LiteralPath game | Where-Object Name -ne '.godot' | Copy-Item -Destination $proj -Recurse
+$engine = Join-Path $root 'Godot_v4.6.3-stable_win64_console.exe'
+& $engine --headless --version
+foreach ($name in 'import','environment_grid','liquid','rain','liquid_module','ocean','autosave','smoke','canvas','biomes','depths') {
+    $log = Join-Path $root "$name.log"
+    $begin = Get-Date
+    if ($name -eq 'import') {
+        & $engine --headless --path $proj --import --quiet *> $log
+    } else {
+        & $engine --headless --path $proj --fixed-fps 60 --script "res://tests/$name.gd" *> $log
+    }
+    if ($LASTEXITCODE -ne 0 -or (Select-String -Quiet -Path $log -Pattern 'ERROR:|SCRIPT ERROR|Failed to load')) {
+        throw "Failed $name ($log)"
+    }
+    "$name $(((Get-Date) - $begin).TotalSeconds) s"
+    Get-Content $log -Tail 1
+}
+```
