@@ -15,11 +15,19 @@ class Cycle:
 	var world_us := 0
 	var hud_us := 0
 	var last_tick := -1
+	var first_tick := -1
 	var drawn_tick := -1
+	var terrain_us := 0
+	var weather_us := 0
+	var simulation_us := 0
+	var rebuilt_rows := 0
 
 class RunStats:
 	var cycles: Dictionary[int,Cycle] = {}
 	var intervals: Array[int] = []
+	var frame_ids: Array[int] = []
+	var frame_prev_ids: Array[int] = []
+	var previous_frame_id := -1
 	var physics_ticks: Array[int] = []
 	var simulation: Array[int] = []
 	var last_process := 0
@@ -34,12 +42,18 @@ class RunStats:
 		return cycles[id]
 
 	func sample_process() -> void:
+		# An interval ends before this process cycle draws. Link its start cycle
+		# to rendering and its end cycle to the physics already completed.
 		var now := Time.get_ticks_usec()
+		var frame_id := Engine.get_process_frames()
 		if last_process:
 			intervals.append(now-last_process)
 			calls += int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			frame_ids.append(frame_id)
+			frame_prev_ids.append(previous_frame_id)
 		else:
 			render_start = Engine.get_frames_drawn()
+		previous_frame_id = frame_id
 		last_process = now
 
 class TimedPlanet extends Planet:
@@ -86,6 +100,8 @@ class TimedView extends View:
 		var start := Time.get_ticks_usec()
 		super()
 		live = Time.get_ticks_usec()-start
+		if stats:
+			stats.cycle().weather_us += live
 
 	func tick(dt: float) -> void:
 		var start := Time.get_ticks_usec()
@@ -104,6 +120,8 @@ class TimedView extends View:
 			cycle.draws += 1
 			cycle.drawn_tick = game.ticks
 			cycle.world_us += draw_us
+			cycle.terrain_us = terrain
+			cycle.rebuilt_rows = rebuilt_rows
 
 	func _terrain() -> void:
 		var start := Time.get_ticks_usec()
@@ -160,11 +178,14 @@ class TimedGame extends Game:
 			stats.physics_ticks.append(physics)
 			var cycle := stats.cycle()
 			cycle.steps += 1
+			if cycle.first_tick<0:
+				cycle.first_tick = ticks
 			cycle.last_tick = ticks
 			cycle.physics_us += physics
 			var world: TimedPlanet = planet
 			if world.simulation:
 				stats.simulation.append(world.simulation)
+				cycle.simulation_us += world.simulation
 			if ticks == stop_tick:
 				set_physics_process(false)
 
@@ -385,6 +406,53 @@ func report_intervals(stats: RunStats) -> int:
 	print("elapsed_ms=%.3f process_fps=%.2f"%[elapsed_us*.001,n*1e6/elapsed_us],
 		" render_frames=",rendered,
 		" draw_calls_mean=","N/A" if headless or rendered==0 else "%.2f"%(float(stats.calls)/n))
+	if stats.frame_ids.size()!=stats.intervals.size() or stats.frame_prev_ids.size()!=stats.intervals.size():
+		push_error("Process interval and frame-cycle trace lengths differ")
+		return elapsed_us
+	var over_15 := 0
+	var over_25 := 0
+	var over_33 := 0
+	var adjacent_25 := 0
+	var run_25 := 0
+	var peak_run_25 := 0
+	var zero_step_intervals := 0
+	var single_step_intervals := 0
+	var multi_step_intervals := 0
+	var candidates: Array[Dictionary] = []
+	var catchups: Array[Dictionary] = []
+	for i in stats.intervals.size():
+		var us := stats.intervals[i]
+		over_15 += int(us>16670)
+		over_25 += int(us>25000)
+		over_33 += int(us>33334)
+		run_25 = run_25+1 if us>25000 else 0
+		peak_run_25 = maxi(peak_run_25,run_25)
+		if i>0 and stats.intervals[i-1]>25000 and us>25000:
+			adjacent_25 += 1
+		var from: Cycle = stats.cycles.get(stats.frame_prev_ids[i],Cycle.new())
+		var to: Cycle = stats.cycles.get(stats.frame_ids[i],Cycle.new())
+		zero_step_intervals += int(to.steps==0)
+		single_step_intervals += int(to.steps==1)
+		multi_step_intervals += int(to.steps>1)
+		var sample := {"render_cycle":stats.frame_prev_ids[i],"physics_cycle":stats.frame_ids[i],
+			"interval_ms":us*.001,"physics_steps":to.steps,"physics_ms":to.physics_us*.001,
+			"simulation_ms":to.simulation_us*.001,"world_ms":from.world_us*.001,
+			"terrain_ms":from.terrain_us*.001,"weather_ms":from.weather_us*.001,
+			"rebuild_rows":from.rebuilt_rows,"hud_ms":from.hud_us*.001,
+			"render_delta":from.draws,"foreground_delta":from.foregrounds,"hud_draw_delta":from.hud_draws,
+			"physics_first_tick":to.first_tick,"physics_last_tick":to.last_tick}
+		if us>25000:
+			candidates.append(sample)
+		if to.steps>1:
+			catchups.append(sample)
+	candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.interval_ms>b.interval_ms)
+	catchups.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return a.interval_ms>b.interval_ms)
+	print("timing_counts=",{"over_16_67":over_15,"over_25":over_25,"over_33_33":over_33,
+		"adjacent_over_25":adjacent_25,"longest_over_25_run":peak_run_25,
+		"zero_step_intervals":zero_step_intervals,"single_step_intervals":single_step_intervals,
+		"multi_step_intervals":multi_step_intervals},
+		" slow_samples=",JSON.stringify(candidates.slice(0,mini(3,candidates.size()))),
+		" catchup_samples=",JSON.stringify(catchups.slice(0,mini(2,catchups.size()))))
 	report({"process_interval":stats.intervals})
 	return elapsed_us
 

@@ -370,3 +370,10 @@ foreach ($name in 'import','environment_grid','liquid','rain','liquid_module','o
     Get-Content $log -Tail 1
 }
 ```
+
+
+## 2026-12-31｜地表重建热点复核与逐周期帧间隔诊断
+
+- 用户第五轮窗口复测 a4ef000 在 surface/edit 录得 58.91/59.12 process FPS，P99 25.638/25.626 ms，门槛仍 MISSED；空场本身有 58/120 个间隔超过 16.67 ms，不能把阈值比例当作掉帧率。[窗口结果、重建/天气调查和复测命令](TERRAIN_BENCHMARK_2026-12-31.md#a4ef000-用户第五轮复测与帧间隔关联诊断)。
+- 隔离固定负载记录发现 surface/edit 每 600 步重建 2023/2324 行，局部邻近数据变化多是空气/水互换。筛选相邻行真实绘制依赖的候选减少约三成行，但多轮整帧 mean/P95/P99 没有稳定改善，因此未改正式绘制路径。天气遮挡约 0.77 ms mean，测量未显示它与地形重建同步成为确定主因。
+- 基准新增低扰动逐周期汇总。每条慢样本把间隔分成前一绘制周期与当前已完成物理周期，给出 draw callbacks、世界/HUD/地形/天气及重建行、当前物理步和模拟值，并单列 catch-up。只在测量结束打印，不把 residual 或 callback 计时当 GPU 完工。诊断在隔离 interval-check 和固定负载下验证，窗口呈现仍待用户复测。\n
