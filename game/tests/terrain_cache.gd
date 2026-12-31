@@ -10,6 +10,16 @@ class Probe extends View:
 	var rebuilt: Array[int] = []
 	var wall_count := 0
 	var posts := 0
+	var strips: Array[Vector3i] = []
+	var caves: Array[int] = []
+
+	func _draw_span(y: int, left: int, right: int) -> void:
+		strips.append(Vector3i(y,left,right))
+		super(y,left,right)
+
+	func _draw_cave_row(item: RID, y: int, left: int, right: int, origin: Vector2) -> void:
+		caves.append(y)
+		super(item,y,left,right,origin)
 
 	func _rebuild_row(row: TerrainRow) -> void:
 		rebuilt.append(row.y)
@@ -106,6 +116,8 @@ func check_radar(center: Vector2i) -> void:
 func frame(at: Vector2) -> void:
 	g.pilot.position = at
 	g.elapsed += .1
+	v.strips.clear()
+	v.caves.clear()
 	v.rebuilt.clear()
 	v.glows.clear()
 	v.liquids.clear()
@@ -122,6 +134,18 @@ func frame(at: Vector2) -> void:
 		var row := v.terrain_rows[y%View.ROW_COUNT]
 		valid = valid and row.y==y and row.left<=v.first_x and row.right>=v.last_x
 		valid = valid and row.right-row.left<=v.last_x-v.first_x+28 and row.items.size()<=View.ITEMS_PER_ROW
+		var cursor := row.left
+		var animated := 0
+		for item in row.items:
+			if animated<row.live.size() and row.live_items[animated]==item:
+				valid = valid and row.live[animated].x==cursor
+				cursor = row.live[animated].y
+				animated += 1
+			elif cursor<row.right:
+				var span: Vector2i = row.retained.find_key(item)
+				valid = valid and span.x==cursor and span.y>cursor
+				cursor = span.y
+		valid = valid and cursor==row.right and animated==row.live.size()
 		var index := y*w.cols
 		for x in range(v.first_x,v.last_x):
 			var id := w.cells[index+x]
@@ -138,6 +162,41 @@ func frame(at: Vector2) -> void:
 	check(valid,"Bounded coverage and live spans at "+str(at))
 	check(expected==v.liquids,"Every liquid in row order, no guard-band leaks")
 	check(wall_count==v.wall_count,"Background walls stay live")
+
+func check_surface() -> void:
+	var w := g.planet
+	await frame(Planet.ORIGIN)
+	await frame(Planet.ORIGIN+Vector2(1,0))
+	check(not v.deep_back.visible and v.caves.is_empty(),"Surface pan retains backing behind plants")
+	var y := Planet.SEA+6
+	var row := v.terrain_rows[y%View.ROW_COUNT]
+	var edge := row.left+View.BLOCK*3
+	# Make the three test rows static, then move a drop across a strip edge.
+	for line in range(y-1,y+2):
+		for x in range(row.left,row.right):
+			w.write(x,line,Planet.ROCK)
+	await frame(Planet.ORIGIN)
+	var left := edge-View.BLOCK
+	var right := edge+View.BLOCK
+	for id in [Planet.AIR,Planet.WATER_LIQUID,Planet.LAMP,Planet.ROCK]:
+		w.write(edge-1,y,id)
+		await frame(Planet.ORIGIN)
+		check(v.caves==[y,y+1],"Refresh surface cave and shadow below %d"%id)
+		check(v.strips.has(Vector3i(y,edge,right)),"Refresh left shadow across strip boundary %d"%id)
+		var local := true
+		for span in v.strips:
+			if span.x==y:
+				local = local and left<=span.y and span.z<=right
+		check(local,"Keep distant static strips %d"%id)
+	w.write(edge-1,y,Planet.WATER_LIQUID)
+	await frame(Planet.ORIGIN)
+	w.write(edge-1,y,Planet.AIR)
+	w.write(edge,y,Planet.WATER_LIQUID)
+	await frame(Planet.ORIGIN)
+	check(v.liquids.has(Vector2i(edge,y)) and not v.liquids.has(Vector2i(edge-1,y)),"Moving water crosses the strip edge")
+	w.liquid_amount[y*w.cols+edge] = 47
+	await frame(Planet.ORIGIN)
+	check(v.caves.is_empty() and v.rebuilt_rows==0 and v.liquids.has(Vector2i(edge,y)),"Amount changes remain live on the surface")
 
 func run() -> void:
 	seed(73109)
@@ -191,6 +250,7 @@ func run() -> void:
 		await frame(core+Vector2(dx,0))
 	for point in [Vector2.ZERO,Vector2(Planet.W*16,0),Vector2(0,Planet.H*16),Vector2(Planet.W,Planet.H)*16,Planet.ORIGIN]:
 		await frame(point)
+	await check_surface()
 	v.bind(g)
 	await frame(Planet.ORIGIN)
 	check(v.rebuilt_rows==v.last_y-v.first_y,"Same-world rebind clears retained state")

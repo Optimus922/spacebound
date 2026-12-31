@@ -114,6 +114,13 @@ class CaveRow:
 
 var cave_rows: Array[CaveRow] = []
 var deep_back: ColorRect
+# An independent item keeps sky commands out of the parent redraw and
+# lets the cached cave rows sit between the sky and plants.
+var sky_item := RenderingServer.canvas_item_create()
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_PREDELETE:
+		RenderingServer.free_rid(sky_item)
 
 # One nearest-filtered texture for retained and live terrain commands. Copy
 # imported pixels once, including alpha. Keep each source's clamped edge
@@ -155,6 +162,8 @@ func _ready() -> void:
 	deep_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	deep_back.visible = false
 	add_child(deep_back)
+	RenderingServer.canvas_item_set_parent(sky_item,get_canvas_item())
+	RenderingServer.canvas_item_set_draw_behind_parent(sky_item,true)
 	terrain_layer = Node2D.new()
 	foreground = Node2D.new()
 	add_child(terrain_layer)
@@ -166,6 +175,7 @@ func _ready() -> void:
 	darkness.shader = preload("res://scripts/darkness.gdshader")
 	veil.material = darkness
 	add_child(veil)
+	RenderingServer.canvas_item_set_draw_index(sky_item,get_child_count()) # after deep_back, still behind self
 	lamps.resize(32)
 
 func bind(root) -> void:
@@ -300,12 +310,13 @@ func _sprite(tex: Texture2D, p: Vector2, size: Vector2, index: int, dir := 1, ti
 func _tiled(tex: Texture2D, shift: float, y: float, color: Color, extend_ground := false) -> void:
 	var width := tex.get_width()
 	var bottom := y+tex.get_height()
+	var item := get_canvas_item() if planet.ocean else sky_item
 	var x := -posmod(roundi(shift), width)
 	while x<VIEW_WIDTH:
-		draw_texture(tex, Vector2(x, y), color)
+		tex.draw(item,Vector2(x,y),color)
 		if extend_ground and bottom<VIEW_HEIGHT:
 			# Continue the painted base without stretching the skyline.
-			draw_texture_rect_region(tex,Rect2(x,bottom,width,VIEW_HEIGHT-bottom),Rect2(0,tex.get_height()-1,width,1),color)
+			tex.draw_rect_region(item,Rect2(x,bottom,width,VIEW_HEIGHT-bottom),Rect2(0,tex.get_height()-1,width,1),color)
 		x += width
 
 func _sky() -> void:
@@ -314,27 +325,27 @@ func _sky() -> void:
 	var tint := Color.WHITE.lerp(Color("374589"), night)
 	if planet.frontier:
 		var id := int(planet.arcane)
-		draw_texture_rect(FRONTIER_SKIES[id],Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,tint)
+		FRONTIER_SKIES[id].draw_rect(sky_item,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,tint)
 		_tiled(FRONTIER_RANGES[id],travel*.32,RIDGE_OFFSET+roundf(dy*.23),tint,true)
 		return
 	if planet.frost:
-		draw_texture_rect(POLAR,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,Color.WHITE.lerp(Color("adb4ed"),night))
-		draw_texture(RINGS,Vector2(roundf(210-travel*.036),-20+roundf(dy*.038)))
+		POLAR.draw_rect(sky_item,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,Color.WHITE.lerp(Color("adb4ed"),night))
+		RINGS.draw(sky_item,Vector2(roundf(210-travel*.036),-20+roundf(dy*.038)))
 		for i in 3:
 			var parallax: float = [.14,.28,.55][i]
 			_tiled(ICE[i],travel*parallax + 157*i,RIDGE_OFFSET+roundf(dy*parallax-7*i),Color.WHITE.lerp(Color("939bee"),night),true)
 		return
-	draw_texture_rect(SKY,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,tint)
-	draw_texture(PLANET, Vector2(roundf(125 - travel * .025), -12 + roundf(dy * .04)),
+	SKY.draw_rect(sky_item,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),false,tint)
+	PLANET.draw(sky_item, Vector2(roundf(125 - travel * .025), -12 + roundf(dy * .04)),
 			Color.WHITE.lerp(Color("86bafa"), night))
-	draw_texture(MOON, Vector2(roundf(421 - travel * .045), 60 + roundf(dy * .07)), tint)
+	MOON.draw(sky_item, Vector2(roundf(421 - travel * .045), 60 + roundf(dy * .07)), tint)
 	_tiled(CLOUDS, travel * .105 + clock * 1.7, roundf(dy * .15), tint)
 	for i in 4:
 		var depth: float = [.18, .29, .46, .68][i]
 		if i == 1:
 			var px := posmod(374 - roundi(travel * .21), VIEW_WIDTH+150) - 12
-			draw_texture(ISLAND, Vector2(px, roundf(88 + dy * .19 + sin(clock * .55) * 2)), tint)
-			draw_texture_rect(ISLAND, Rect2(posmod(px + 281, VIEW_WIDTH+150) - 76, 92 + roundf(dy * .19), 43, 40), false, tint)
+			ISLAND.draw(sky_item, Vector2(px, roundf(88 + dy * .19 + sin(clock * .55) * 2)), tint)
+			ISLAND.draw_rect(sky_item, Rect2(posmod(px + 281, VIEW_WIDTH+150) - 76, 92 + roundf(dy * .19), 43, 40), false, tint)
 		_tiled(RIDGES[i], travel * depth + i * 80, RIDGE_OFFSET+roundf(dy * depth), tint,true)
 	if horizon > 0:
 		for i in 7:
@@ -342,8 +353,8 @@ func _sky() -> void:
 			var v := roundf(90 + sin(i * 23) * 6 + sin(clock + i) * 2 + dy * .19)
 			var wing := 1 if sin(clock * 6 + i * 4) > 0 else -1
 			var p := Vector2(roundf(u), v)
-			draw_line(p, p + Vector2(-2, wing), Color("514b81"))
-			draw_line(p, p + Vector2(2, wing), Color("514b81"))
+			RenderingServer.canvas_item_add_line(sky_item,p, p + Vector2(-2, wing), Color("514b81"),-1,false)
+			RenderingServer.canvas_item_add_line(sky_item,p, p + Vector2(2, wing), Color("514b81"),-1,false)
 
 func _tile(x: int, y: int, id: int, p: Vector2, tint: Color) -> void:
 	if id>=Planet.PACKED_ICE:
@@ -355,7 +366,7 @@ func _tile(x: int, y: int, id: int, p: Vector2, tint: Color) -> void:
 			atlas_rid,Rect2(TILE_ORIGIN+Vector2(k*T,(id-1)*T),Vector2(T,T)),tint,false,true)
 
 # A row samples only its cells and the top/left neighbours. Retain world-space
-# commands while those bytes match. Sea and sky use the same drawing path live.
+# commands while those bytes match. Ocean layers still draw directly on the world item.
 func _draw_cave_row(item: RID, y: int, left: int, right: int, origin: Vector2) -> void:
 	var cells := planet.cells
 	var solids := Planet.solid_ids
@@ -381,20 +392,19 @@ func _draw_cave_row(item: RID, y: int, left: int, right: int, origin: Vector2) -
 			_flat_region(item,Rect2(p,Vector2(3,T)),CAVE_SIDE_SHADOW)
 
 func _caves() -> void:
-	if not deep_back.visible:
+	if planet.ocean:
 		for y in range(first_y,last_y):
 			_draw_cave_row(get_canvas_item(),y,first_x,last_x,cam)
 		return
 	# One fractional row and the two culling margins. A ring bounds memory.
 	var cells := planet.cells
 	var stride := planet.cols
-	var parent := deep_back.get_canvas_item()
 	var offset := Transform2D(0,-cam)
 	const ROWS := ceili(float(VIEW_HEIGHT)/T)+3
 	if cave_rows.is_empty():
 		for i in ROWS:
 			var row := CaveRow.new()
-			RenderingServer.canvas_item_set_parent(row.item,parent)
+			RenderingServer.canvas_item_set_parent(row.item,sky_item)
 			cave_rows.append(row)
 	for y in range(first_y,last_y):
 		var row := cave_rows[y%ROWS]
@@ -408,7 +418,7 @@ func _caves() -> void:
 		var start := y*stride+row.left
 		var end := y*stride+row.right
 		var current := cells.slice(start-int(row.left>0),end)
-		var above := cells.slice(start-stride,end-stride)
+		var above := cells.slice(start-stride,end-stride) if y>0 else PackedByteArray()
 		if not moved and row.cells==current and row.above==above:
 			continue
 		row.cells = current
@@ -446,9 +456,15 @@ func _plants() -> void:
 		if x < Planet.HOME:
 			size = -size
 		draw_texture_rect(TREES[idx], Rect2(p.x-absf(size)*.5,p.y-absf(size),size,absf(size)), false)
+	var cells := planet.cells
+	var stride := planet.cols
+	var solids := Planet.solid_ids
+	var ids := planet.biomes.ids
+	var generation := planet.generation
 	for x in range(first_x, last_x):
 		var y := planet.surface[x]
-		if planet.at(x, y) == Planet.AIR or planet.solid(x, y-1):
+		var cell := y*stride+x
+		if cells[cell]==Planet.AIR or (y>0 and solids[cells[cell-stride]]):
 			continue
 		var p := Vector2(x*T+8, y*T) - cam
 		var index := posmod(x*7 + x*x*5 + 1, 12)
@@ -456,14 +472,14 @@ func _plants() -> void:
 			index = 12 + x % 4
 		elif abs(x-Planet.HOME) < 3 or (x % 4 == 0 and not planet.trees.has(x)):
 			index = x % 4
-		var kind := planet.biome(x,y).kind
+		var kind := region_kinds[ids[cell]]
 		var tint := Color.WHITE
-		if planet.generation and not planet.herbs.has(x):
+		if generation and not planet.herbs.has(x):
 			if kind == Biomes.HILL:
 				tint = Color(1.6,.6,1.43)
 			if kind == Biomes.TIDEWOOD:
 				tint = Color(.7,1,1.5)
-		_sprite(TUFTS, p, Vector2(32,32), index,1,tint)
+		draw_texture_rect_region(TUFTS,Rect2(p-Vector2(16,32),Vector2(32,32)),Rect2(index*32,0,32,32),tint)
 
 func _flora() -> void:
 	# Keep the original x-major order. Tree, herb and 3x3 clearance
@@ -652,11 +668,16 @@ func _stations() -> void:
 # original culling bounds, including lamps and luminous ores.
 const ROW_COUNT := ceili(float(VIEW_HEIGHT)/T)+3
 const MAX_LIVE := 8
-const ITEMS_PER_ROW := MAX_LIVE*2+1
+# Static spans in a changing row can be split at most once per grid boundary.
+const BLOCK := 16
+const ITEMS_PER_ROW := MAX_LIVE*2+1+ceili(float(VIEW_WIDTH/T+32)/BLOCK)
 
 class TerrainRow:
 	var items: Array[RID] = []
 	var live: Array[Vector2i] = []
+	var live_items: Array[RID] = []
+	var retained: Dictionary[Vector2i,RID] = {}
+	var split := false
 	var y := -1
 	var left := 0
 	var right := 0
@@ -700,13 +721,27 @@ func _terrain() -> void:
 		var above := cells.slice(start-stride,end-stride) if y>0 else PackedByteArray()
 		var below := cells.slice(start+stride,end+stride) if y+1<planet.rows else PackedByteArray()
 		if moved or current!=row.cells or above!=row.above or below!=row.below:
+			row.split = not moved
+			if moved:
+				row.retained.clear()
+			else:
+				# A retained strip also depends on its left neighbour for
+				# side shade, and on the rows above and below for rims.
+				var left := int(row.left>0)
+				for span in row.retained.keys():
+					var a: int = span.x-row.left
+					var b: int = span.y-row.left
+					if current.slice(a,b+left)!=row.cells.slice(a,b+left) \
+							or above.slice(a,b)!=row.above.slice(a,b) \
+							or below.slice(a,b)!=row.below.slice(a,b):
+						row.retained.erase(span)
 			row.cells = current
 			row.above = above
 			row.below = below
 			_rebuild_row(row)
 		for i in row.live.size():
 			var span := row.live[i]
-			terrain_item = row.items[i*2+1]
+			terrain_item = row.live_items[i]
 			RenderingServer.canvas_item_clear(terrain_item)
 			_draw_span(y,maxi(first_x,span.x),mini(last_x,span.y))
 	for i in range(last_y,first_y+ROW_COUNT):
@@ -722,11 +757,15 @@ func _rebuild_row(row: TerrainRow) -> void:
 	var cells := planet.cells
 	row.exposed.clear()
 	var solids := Planet.solid_ids
-	var start := row.y*planet.cols
+	var stride := planet.cols
+	var start := row.y*stride
+	var ids := planet.biomes.ids
 	for x in range(row.left,row.right):
 		var id := cells[start+x]
-		if (id==Planet.EARTH or id==Planet.ROCK or id==Planet.BASALT) and (row.y==0 or not solids[cells[start+x-planet.cols]]):
-			var region_id := planet.biomes.ids[start+x]
+		if id==Planet.AIR:
+			continue
+		if (id==Planet.EARTH or id==Planet.ROCK or id==Planet.BASALT) and (row.y==0 or not solids[cells[start+x-stride]]):
+			var region_id := ids[start+x]
 			var kind := region_kinds[region_id]
 			var layer := region_layers[region_id]
 			if layer!=3 and kind!=Biomes.SNOW and kind!=Biomes.VALE:
@@ -739,20 +778,55 @@ func _rebuild_row(row: TerrainRow) -> void:
 				row.live.append(Vector2i(x,x+1))
 			else:
 				row.live[-1].y = x+1
-	while row.items.size()<row.live.size()*2+1:
-		var item := RenderingServer.canvas_item_create()
-		RenderingServer.canvas_item_set_parent(item,terrain_layer.get_canvas_item())
-		row.items.append(item)
-	for i in row.items.size():
-		RenderingServer.canvas_item_clear(row.items[i])
-		RenderingServer.canvas_item_set_draw_index(row.items[i],row.y*ITEMS_PER_ROW+i)
+	_refresh_strips(row)
+
+# Keep row-major order and the exact live spans and clipping. Each zero
+# entry reserves one slot for an animated span, repainted after rebuilding.
+func _refresh_strips(row: TerrainRow) -> void:
+	var spans: Array[Vector2i] = []
 	var left := row.left
-	for i in row.live.size():
-		terrain_item = row.items[i*2]
-		_draw_span(row.y,left,row.live[i].x)
-		left = row.live[i].y
-	terrain_item = row.items[row.live.size()*2]
-	_draw_span(row.y,left,row.right)
+	for i in row.live.size()+1:
+		var right := row.live[i].x if i<row.live.size() else row.right
+		while left<right:
+			var stop := right
+			if row.split:
+				stop = mini(right,row.left+((left-row.left)/BLOCK+1)*BLOCK)
+			spans.append(Vector2i(left,stop))
+			left = stop
+		if i<row.live.size():
+			spans.append(Vector2i.ZERO)
+			left = row.live[i].y
+	# Reserve unchanged strips before recycling the other items. A newly
+	# inserted live span must not evict a later strip that still matches.
+	var pool := row.items.duplicate()
+	var kept: Dictionary[Vector2i,RID] = {}
+	for span in spans:
+		if row.retained.has(span):
+			var item := row.retained[span]
+			kept[span] = item
+			pool.erase(item)
+	for item in pool:
+		RenderingServer.canvas_item_clear(item)
+	row.retained = kept
+	row.items.clear()
+	row.live_items.clear()
+	for span in spans:
+		if kept.has(span):
+			terrain_item = kept[span]
+		else:
+			if pool.is_empty():
+				terrain_item = RenderingServer.canvas_item_create()
+				RenderingServer.canvas_item_set_parent(terrain_item,terrain_layer.get_canvas_item())
+			else:
+				terrain_item = pool.pop_back()
+			if span==Vector2i.ZERO:
+				row.live_items.append(terrain_item)
+			else:
+				kept[span] = terrain_item
+				_draw_span(row.y,span.x,span.y)
+		RenderingServer.canvas_item_set_draw_index(terrain_item,row.y*ITEMS_PER_ROW+row.items.size())
+		row.items.append(terrain_item)
+	row.items.append_array(pool)
 
 func _terrain_glow(p: Vector2, radius: float, color: Color, alpha: float) -> void:
 	_region(LIGHT,Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),Rect2(Vector2.ZERO,LIGHT.get_size()),Color(color,alpha))
@@ -771,6 +845,9 @@ func _draw_span(y: int, left: int, right: int) -> void:
 	var ids := planet.biomes.ids
 	var forge := planet.forge
 	var ocean := planet.ocean
+	var frontier := planet.frontier
+	var frost := planet.frost
+	var generation := planet.generation
 	var index := y*stride+left
 	for x in range(left,right):
 		var cell_index := index
@@ -799,7 +876,7 @@ func _draw_span(y: int, left: int, right: int) -> void:
 		if id == Planet.COPPER or id == Planet.CRYSTAL or id >= Planet.ALLOY:
 			tint = Color.WHITE
 		var kind := region_kinds[ids[cell_index]]
-		var local := planet.generation and kind!=Biomes.SNOW and kind!=Biomes.VALE
+		var local := generation and kind!=Biomes.SNOW and kind!=Biomes.VALE
 		var natural := id==Planet.EARTH or id==Planet.ROCK or id==Planet.BASALT
 		if forge and natural:
 			var rail: Color = Biomes.ACCENT[kind]
@@ -813,7 +890,7 @@ func _draw_span(y: int, left: int, right: int) -> void:
 			var accent: Color = Biomes.ACCENT[kind]
 			tint *= Color.WHITE.lerp(accent,.68) * (1.38 if id==Planet.EARTH else 1.65)
 			_tile(x,y,Planet.ROCK if id==Planet.EARTH else id,p,tint)
-		elif planet.frost and natural:
+		elif frost and natural:
 			_tile(x,y,Planet.ROCK if id==Planet.EARTH else id,p,Color(.63,1.06,1.32)*tint)
 		else:
 			_tile(x,y,id,p,tint)
@@ -821,7 +898,7 @@ func _draw_span(y: int, left: int, right: int) -> void:
 			_terrain_glow(p + Vector2(8,8), 22, CYAN, .26 + sin(clock * 3 + x) * .09)
 		var above := Planet.AIR if y==0 else cells[cell_index-stride]
 		if above==Planet.AIR or above==Planet.LAMP:
-			if planet.frontier and (id == Planet.EARTH or id == Planet.ROCK or id == Planet.BASALT):
+			if frontier and (id == Planet.EARTH or id == Planet.ROCK or id == Planet.BASALT):
 				var rim: Color = Biomes.ACCENT[kind]
 				_flat_region(terrain_item,Rect2(p,Vector2(16,3)),rim)
 				if planet.forge:
@@ -831,7 +908,7 @@ func _draw_span(y: int, left: int, right: int) -> void:
 			elif planet.ocean and id==Planet.EARTH:
 				_flat_region(terrain_item,Rect2(p,Vector2(16,2)),Color("ffdc9d"))
 			elif local and (id == Planet.EARTH or id == Planet.ROCK or id == Planet.BASALT):
-				_region(LIPS,Rect2(p,Vector2(16,16)),Rect2((x*7%8)*16,(kind if kind<16 else 11 if planet.frost else 6)*16,16,16))
+				_region(LIPS,Rect2(p,Vector2(16,16)),Rect2((x*7%8)*16,(kind if kind<16 else 11 if frost else 6)*16,16,16))
 			elif id == Planet.PACKED_ICE:
 				_region(RIME,Rect2(p,Vector2(16,16)),Rect2((x*7%12)*16,0,16,16))
 			elif id == Planet.EARTH and y <= planet.surface[x]+1:
@@ -1033,6 +1110,9 @@ func _particles() -> void:
 		var pos: Vector2 = part.pos - cam
 		foreground.draw_rect(Rect2(pos.round(),Vector2.ONE*part.size),Color(part.color, minf(1,part.life*5)))
 
+# Preserve double precision until the original per-frame pixel rounding.
+var drop_origins := PackedFloat64Array()
+
 func _weather() -> void:
 	var force: float = game.storm()
 	var icy := planet.frost
@@ -1044,22 +1124,30 @@ func _weather() -> void:
 		roofs.append(VIEW_HEIGHT if roof == -1 else int(roof*T-cam.y))
 	# Nearby edges soften the rain curtain without leaking through a solid roof.
 	var exposure := PackedFloat32Array()
+	var openness := PackedFloat64Array()
+	for roof in roofs:
+		openness.append(smoothstep(0,130,roof))
 	for i in roofs.size():
 		var light := 0.0
 		for j in range(-3,4):
-			light += (4-absi(j))*smoothstep(0,130,roofs[clampi(i+j,0,roofs.size()-1)])
+			light += (4-absi(j))*openness[clampi(i+j,0,roofs.size()-1)]
 		exposure.append(light/16.0)
 	var gust := 12.0*sin(clock*.9)
-	for i in int(force*538)+(115 if icy else 0):
-		var speed := 34+i%43 if icy or planet.frontier else 293+i%131
+	var frontier := planet.frontier
+	var horizon_fade := smoothstep(-90,20,horizon)
+	var count := int(force*538)+(115 if icy else 0)
+	for i in range(drop_origins.size(),count):
+		drop_origins.append(i*97.8+sin(i*37.0)*57)
+	for i in count:
+		var speed := 34+i%43 if icy or frontier else 293+i%131
 		var drift := clock*(44+i%28)+gust if icy else clock*97
-		var x := roundf(fposmod(i*97.8+sin(i*37.0)*57-cam.x-drift,VIEW_WIDTH+18)-9)
+		var x := roundf(fposmod(drop_origins[i]-cam.x-drift,VIEW_WIDTH+18)-9)
 		var y := roundf(fposmod(i*189.2-cam.y+clock*speed,VIEW_HEIGHT+16)-8)
 		var col := floori((x+cam.x)/T)-first_x
 		if col<0 or col>=roofs.size() or y >= roofs[col]:
 			continue
-		var fade := exposure[col]*smoothstep(0,18,roofs[col]-y)*smoothstep(-90,20,horizon)
-		if planet.frontier:
+		var fade := exposure[col]*smoothstep(0,18,roofs[col]-y)*horizon_fade
+		if frontier:
 			var light := Color("ffb35d" if planet.forge else "abffd9",fade*.78)
 			foreground.draw_rect(Rect2(x,y,2,2),light)
 			if i%4==0:
@@ -1079,14 +1167,17 @@ func _draw() -> void:
 	foreground.queue_redraw()
 	painter = self
 	deep_back.visible = not planet.ocean and horizon<=-92
+	RenderingServer.canvas_item_clear(sky_item)
+	RenderingServer.canvas_item_set_visible(sky_item,not planet.ocean)
 	if planet.ocean:
 		_sea()
 	elif horizon > -92:
 		_sky()
 	var cover: float = smoothstep(-90,30,horizon)*game.storm()
 	if cover>0:
-		draw_rect(Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color("a7edf6" if planet.frost else "203663",cover*(.09 if planet.frost else .26)))
-		draw_rect(Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color(.84,.92,1,.06*cover*game.sound.flash))
+		var back := get_canvas_item() if planet.ocean else sky_item
+		RenderingServer.canvas_item_add_rect(back,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color("a7edf6" if planet.frost else "203663",cover*(.09 if planet.frost else .26)))
+		RenderingServer.canvas_item_add_rect(back,Rect2(0,0,VIEW_WIDTH,VIEW_HEIGHT),Color(.84,.92,1,.06*cover*game.sound.flash))
 	_caves()
 	_terrain()
 	if last_y>=Planet.CORE_TOP:
